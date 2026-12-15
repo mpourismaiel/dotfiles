@@ -505,6 +505,20 @@ settings), as its own pane (=menu 13= in =init.qml=, component =cSettings=). A
   the *project directories* scanned for git activity (a folder picker + per-item delete
   with inline confirm) and the *commit-author emails* counted as yours. Persisted as
   =productivityDirs= / =productivityEmails= on the settings =JsonAdapter=.
+- *Keyboard* (page 7) — =KeyboardSettings= over =KeyboardState=: the AULA F75 Max via
+  =aulabridge.py= → =aulactl= (github.com/DonAsako/AulaF75Driver). Loaded only while
+  shown (a =Loader=), and it flips =KeyboardState.watching= so status polls every 4 s
+  only while visible (otherwise every 2 min, and only for the auto clock).
+  /Why whole-section writes:/ the firmware cannot report its keymaps, macros or
+  settings, and =aulactl remap= / =settings= replace the whole layer / packet. So the
+  pill keeps the draft in =settings.aula= and a copy of what the keyboard last
+  accepted in =settings.aula.applied=; *Resync* re-sends those (settings → macros →
+  base → fn → lighting) plus the clock — what a factory reset or a fresh board needs.
+  /Why ffmpeg:/ =aulactl screen= only takes GIFs and cuts nothing; ffmpeg turns stills
+  and videos into a 128×128 centre-cropped GIF and caps the frames (≈1 s per frame
+  over USB), resampling an over-long GIF instead of truncating it. Always =-nostdin=:
+  under a Process ffmpeg otherwise waits on stdin. The screen page (clock vs
+  animation) is switched on the keyboard; the driver has no command for it.
 
 *Config model.* Both optional features ship *off* so a fresh checkout works without an
 org/hledger setup, and neither path is hard-coded — the design goal was a shareable
@@ -521,7 +535,10 @@ directory reaches the Python bridges as a leading =--dir=: =orgbridge= rebinds
 =BASE_DIR=.
 *** Code
 Code: [[file:pill/SettingsMenu.qml][=pill/SettingsMenu.qml=]] ·
-[[file:pill/FeaturePage.qml][=pill/FeaturePage.qml=]]
+[[file:pill/FeaturePage.qml][=pill/FeaturePage.qml=]] ·
+[[file:pill/KeyboardSettings.qml][=pill/KeyboardSettings.qml=]] ·
+[[file:pill/KeyboardState.qml][=pill/KeyboardState.qml=]] ·
+[[file:pill/aulabridge.py][=pill/aulabridge.py=]]
 
 ** AppearanceSettings.qml + ColorField.qml + ColorPicker.qml
 *** Description

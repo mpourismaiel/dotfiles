@@ -54,6 +54,19 @@ FloatingWindow {
         // Done page config (Settings › Productivity)
         property var productivityDirs: ["~/Documents/projects/awesome", "~/Documents/projects/teamwork", "~/work/shledger"]
         property var productivityEmails: ["you@example.com", "you@work.dev"]
+        // AULA F75 Max config (Settings › Keyboard): an effect, a painted WASD
+        // cluster, a few remaps on the base layer and two macros
+        property var aula: ({
+            lighting: { effect: "Breath", color: "#ffb347", colorful: false, brightness: 4, speed: 2 },
+            keyAll: "#1b1208",
+            keyColors: { w: "#ff8a00", a: "#ff8a00", s: "#ff8a00", d: "#ff8a00", esc: "#ff2a2a",
+                         f1: "#ffd400", f2: "#ffd400", f3: "#ffd400", f4: "#ffd400", space: "#00e5ff" },
+            keymaps: { base: { capslock: "esc", f1: "macro:0", f2: "media:mute", lwin: "disabled", pageup: "ctrl+shift+t" }, fn: {} },
+            macros: ["+lctrl c -lctrl 40ms +lctrl v -lctrl", "+lshift h -lshift e l l o"],
+            fw: { disableAltTab: false, disableAltF4: true, disableWin: true, fnToggle: false, sleep: "5m", debounce: 2 },
+            screenFile: "@PW@/kbdemo.gif", screenSlot: 1, maxFrames: 60, fps: 10, clockSlot: 1, autoClock: true,
+            applied: { settings: { sleep: "5m" }, macros: null, base: null, fn: null, light: null }
+        })
         // seed a few emoji favourites so the picker opens on its Favorites tab
         property var emojiFavorites: ["😀", "🔥", "❤️", "🎉", "👍", "🚀", "😂", "✅"]
         // seed a mid-game Tetris so the screenshot shows a real stack, not an empty well
@@ -418,6 +431,12 @@ FloatingWindow {
         { name: "menu-habits-frozenweek", comp: cHabitsFrozen },
         { name: "settings",      comp: cSettings },
         { name: "settings-productivity", comp: cSettingsProd },
+        { name: "settings-keyboard", comp: cSettingsKb },
+        { name: "settings-keyboard-keys", comp: cKbKeys },
+        { name: "settings-keyboard-remap", comp: cKbRemap },
+        { name: "settings-keyboard-macros", comp: cKbMacros },
+        { name: "settings-keyboard-screen", comp: cKbScreen },
+        { name: "settings-keyboard-firmware", comp: cKbFirmware },
         { name: "menu-emoji",    comp: cEmoji },
         { name: "menu-emoji-search", comp: cEmojiSearch },
         { name: "resting-updates", comp: cRestingUpdates },
@@ -946,6 +965,37 @@ FloatingWindow {
     } }
     Component { id: cSettings; MenuHost { pillW: 860; pillH: 580; SettingsMenu { anchors.fill: parent; theme: theme; acc: null; settings: mockSettings; themeSettings: mockThemeSettings; page: 0 } } }
     // the Productivity settings page (project dirs + author emails)
+    // Settings › Keyboard (AULA F75 Max). KeyboardState is real but its bridge is
+    // neutered by shoot.sh, so the connection is seeded here instead.
+    component KbHost: MenuHost {
+        id: kbh
+        property int tab: 0
+        property var seed: null                 // (page) => {} — poke the open tab
+        pillW: 660; pillH: 560
+        KeyboardState {
+            id: kbs
+            settings: mockSettings
+            Component.onCompleted: { kbs.checked = true; kbs.found = true; kbs.connection = "usb"; kbs.access = true; kbs.ffmpeg = true;
+                                     kbs.message = "Lighting set"; kbs.messageOk = true; }
+        }
+        KeyboardSettings {
+            id: kbv
+            anchors.fill: parent
+            theme: theme
+            kb: kbs
+            tab: kbh.tab
+        }
+        Timer { running: true; interval: 120; onTriggered: if (kbh.seed && kbv.page) kbh.seed(kbv.page) }
+    }
+    Component { id: cSettingsKb; MenuHost { pillW: 860; pillH: 580
+        KeyboardState { id: kbs0; settings: mockSettings
+            Component.onCompleted: { kbs0.checked = true; kbs0.found = true; kbs0.connection = "dongle"; kbs0.access = true; kbs0.battery = 76; } }
+        SettingsMenu { anchors.fill: parent; theme: theme; acc: null; settings: mockSettings; themeSettings: mockThemeSettings; kb: kbs0; page: 7 } } }
+    Component { id: cKbKeys; KbHost { tab: 1 } }
+    Component { id: cKbRemap; KbHost { tab: 2; seed: (p) => { p.sel = "pageup"; } } }
+    Component { id: cKbMacros; KbHost { tab: 3 } }
+    Component { id: cKbScreen; KbHost { tab: 4; seed: (p) => { p.info = { ok: true, kind: "gif", frames: 24, fps: 12, width: 240, height: 180 }; } } }
+    Component { id: cKbFirmware; KbHost { tab: 5 } }
     Component { id: cSettingsProd; MenuHost { pillW: 860; pillH: 580; SettingsMenu { anchors.fill: parent; theme: theme; acc: null; settings: mockSettings; themeSettings: mockThemeSettings; page: 4 } } }
     // the emoji picker (menu 16) opened on its Favorites tab (mockSettings seeds a
     // few favourites), plus a search variant (Timer types a query post-load)

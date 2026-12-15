@@ -284,6 +284,16 @@ ShellRoot {
             + "zenity --file-selection --directory 2>/dev/null"];
         if (!folderPickProc.running) folderPickProc.running = true;
     }
+    // pickFile(cb, filter) — same dance for a single file (Settings → Keyboard → Screen)
+    function pickFile(cb, filter) {
+        root._pickCb = cb || null;
+        root.picking = true;
+        var f = filter || "Images and videos (*.gif *.png *.jpg *.jpeg *.webp *.bmp *.mp4 *.webm *.mkv *.mov)";
+        folderPickProc.command = ["sh", "-c",
+            "kdialog --getopenfilename \"$HOME\" \"$1\" 2>/dev/null || "
+            + "zenity --file-selection 2>/dev/null", "pick", f];
+        if (!folderPickProc.running) folderPickProc.running = true;
+    }
     Process {
         id: folderPickProc
         stdout: StdioCollector {
@@ -343,6 +353,11 @@ ShellRoot {
     // ---- system updates (updatebridge.py: twice-daily check, verdict, the
     //      update run + its logs), shared with the lip line, the status icon and
     //      UpdatesMenu. Its one-shot `notify` cues become in-pill cards below. ----
+    // ---- AULA F75 Max (aulabridge.py → aulactl); its view is Settings → Keyboard ----
+    KeyboardState {
+        id: keyboardState
+        settings: settings
+    }
     UpdateState {
         id: updates
         enabled: settings.updatesEnabled
@@ -1168,6 +1183,8 @@ ShellRoot {
             property int diskStaleDays: 180            // a project untouched this long counts as stale
             property bool diskDiscreet: true           // dot out file / game names until asked
             property var diskPlan: []                  // the cleanup plan (item ids), kept across restarts
+            // ---- AULA F75 Max keyboard (KeyboardState, Settings → Keyboard) ----
+            property var aula: ({})                    // draft config + what the keyboard last accepted (see KeyboardState.defaults)
             // ---- productivity / Done page (Settings → Productivity, see DoneState) ----
             property var productivityDirs: []          // project dirs scanned for git activity
             property var productivityEmails: []        // commit-author emails counted as yours
@@ -3967,7 +3984,7 @@ ShellRoot {
     Component { id: cSnake; SnakeMenu { theme: theme; settings: settings } }
     Component { id: cMine; MinesweeperMenu { theme: theme; settings: settings } }
     Component { id: cInvaders; InvadersMenu { theme: theme; settings: settings } }
-    Component { id: cSettings; SettingsMenu { theme: theme; acc: accounts; settings: settings; themeSettings: themeAdapter; picker: root.pickFolder } }
+    Component { id: cSettings; SettingsMenu { theme: theme; acc: accounts; settings: settings; themeSettings: themeAdapter; picker: root.pickFolder; filePicker: root.pickFile; kb: keyboardState } }
     Component { id: cDone; DoneMenu { theme: theme; done: doneState } }
     Component { id: cUpdates; UpdatesMenu { theme: theme; upd: updates; initialId: root.updatesEntry } }
     Component { id: cEmoji; EmojiMenu { theme: theme; settings: settings } }

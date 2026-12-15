@@ -9,6 +9,8 @@ pragma ComponentBehavior: Bound
 //                        the calendar + agenda popup show org items (see OrgAgenda).
 //   • Finance          — enable + pick the hledger repo; off by default. When on,
 //                        the finance menu / nag / calendar finance signals turn on.
+//   • Keyboard         — the AULA F75 Max via aulactl (KeyboardSettings): lighting,
+//                        key colours, remap, macros, screen GIF + clock, firmware.
 // Feature enablement + paths persist in the launcher settings JSON, and theme
 // edits persist in theme.json (both wired in init.qml), so a fresh checkout works
 // with both features off and nothing is hard-coded.
@@ -21,9 +23,11 @@ Item {
     property var settings                  // JsonAdapter (feature flags + dirs)
     property var themeSettings             // JsonAdapter (theme colour overrides)
     property var picker: null              // root.pickFolder(cb) — native folder picker
+    property var filePicker: null          // root.pickFile(cb) — native file picker (Keyboard screen)
+    property var kb: null                  // KeyboardState (Keyboard page)
     signal closeRequested()
 
-    property int page: 0                   // 0 appearance · 1 accounts · 2 org agenda · 3 finance · 4 productivity · 5 habits · 6 updates
+    property int page: 0                   // 0 appearance · 1 accounts · 2 org agenda · 3 finance · 4 productivity · 5 habits · 6 updates · 7 keyboard
     readonly property var pages: [
         { key: "appearance", label: "Appearance",      icon: "palette" },
         { key: "accounts",   label: "Online Accounts", icon: "account_circle" },
@@ -31,7 +35,8 @@ Item {
         { key: "finance",    label: "Finance",         icon: "account_balance_wallet" },
         { key: "productivity", label: "Productivity",  icon: "commit" },
         { key: "habits",     label: "Habit Tracker",   icon: "forest" },
-        { key: "updates",    label: "Updates",         icon: "deployed_code_update" }
+        { key: "updates",    label: "Updates",         icon: "deployed_code_update" },
+        { key: "keyboard",   label: "Keyboard",        icon: "keyboard" }
     ]
 
     // opaque backdrop so the launcher body doesn't bleed through
@@ -267,6 +272,18 @@ Item {
                 path: root.settings ? root.settings.updatesDir : ""
                 onFeatureToggled: (v) => { if (root.settings) root.settings.updatesEnabled = v; }
                 onPathEdited: (v) => { if (root.settings) root.settings.updatesDir = v; }
+            }
+
+            // AULA F75 Max (KeyboardState / aulabridge.py → aulactl)
+            Loader {
+                anchors.fill: parent
+                active: root.page === 7
+                visible: active
+                sourceComponent: KeyboardSettings {
+                    theme: root.theme
+                    kb: root.kb
+                    filePicker: root.filePicker
+                }
             }
         }
     }

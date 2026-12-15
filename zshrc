@@ -49,3 +49,9 @@ unset __conda_setup
 # Added by LM Studio CLI (lms)
 export PATH="$PATH:$HOME/.lmstudio/bin"
 # End of LM Studio CLI section
+
+# The next line updates PATH for the Google Cloud SDK.
+if [ -f '/home/mahdi/google-cloud-sdk/path.zsh.inc' ]; then . '/home/mahdi/google-cloud-sdk/path.zsh.inc'; fi
+
+# The next line enables shell command completion for gcloud.
+if [ -f '/home/mahdi/google-cloud-sdk/completion.zsh.inc' ]; then . '/home/mahdi/google-cloud-sdk/completion.zsh.inc'; fi

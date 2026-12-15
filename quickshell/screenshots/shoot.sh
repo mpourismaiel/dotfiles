@@ -36,11 +36,15 @@ cp "$HERE"/pill/*.qml  "$PW"/
 cp "$HERE"/emaqs/*.qml "$EW"/
 # fill the @OUT@ placeholder (kept out of the repo sources so they're path-agnostic)
 sed -i "s#@OUT@#$OUT#g" "$PW"/harness.qml "$PW"/MockClip.qml
+sed -i "s#@PW@#$PW#g" "$PW"/harness.qml
+# a demo animation for the Settings › Keyboard › Screen preview
+command -v ffmpeg >/dev/null && ffmpeg -nostdin -v error -y -f lavfi -i "testsrc2=size=240x180:rate=12:duration=2" \
+  -vf "split[a][b];[a]palettegen[p];[b][p]paletteuse" "$PW/kbdemo.gif" || true
 
 echo "==> neutering python bridges (DBus safety)"
 for f in "$PW/winbridge.py" "$PW/clipbridge.py" "$PW/orgbridge.py" "$PW/hledgerbridge.py" \
          "$PW/gitbridge.py" "$PW/gcalbridge.py" "$PW/habiqbridge.py" "$PW/updatebridge.py" \
-         "$PW/diskbridge.py" \
+         "$PW/diskbridge.py" "$PW/aulabridge.py" \
          "$EW/fswatch.py" "$EW/emaqsbridge.py" "$EW/agentbridge.py"; do
   [ -e "$f" ] && printf '#!/usr/bin/env python\nimport time\nwhile True: time.sleep(3600)\n' > "$f" || true
 done

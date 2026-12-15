@@ -28,11 +28,8 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
-alias guts-vpn-up="wg-quick up gvpn"
-alias guts-vpn-down="wg-quick down gvpn"
-alias vpn-guts-up="wg-quick up gvpn"
-alias vpn-guts-down="wg-quick down gvpn"
-# alias code="code-insiders"
+# Goodle cloud sdk
+export PATH="$HOME/google-cloud-sdk/bin:$PATH"
 
 # bun completions
 [ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
