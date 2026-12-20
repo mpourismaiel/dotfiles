@@ -65,7 +65,8 @@ CORE_PKGS=(
 # --- optional, per-feature tools ---------------------------------------------
 OPTIONAL_PKGS=(
     spectacle             # screenshots (default grabber)
-    imagemagick           # crop/export captured images
+    python-pyqt6          # Sidecar and whiteboard PNG rendering
+    imagemagick           # other image tools
     gpu-screen-recorder   # screen recording
     hledger git           # finance menu + its git-backed journals
     emacs                 # org-agenda / deadlines (needs a running emacs daemon)

@@ -1,207 +1,249 @@
+// CaptureToolbar.qml — Sidecar follows the selection inside the same keyboard surface.
 pragma ComponentBehavior: Bound
-// CaptureToolbar.qml — the screenshot tool row that the pill morphs into (and the
-// harness renders standalone). Two rows under the header:
-//   • tools + history + finish — select/text/arrow/line/rect/rectFill/draw, then
-//     undo/redo, then fullscreen + copy/save.
-//   • a CONTEXTUAL style row — only the controls the active target supports: colour
-//     for everything, stroke width for shapes, font size for text, a fill toggle +
-//     fill colour for a selected rectangle, and a delete button when one is picked.
-// "Target" = the selected annotation if there is one, else the current draw tool's
-// defaults (see CaptureState.attrType / cur*). Drives a CaptureState; the actual
-// editing happens in the CaptureOverlay.
 import QtQuick
+import QtQuick.Layouts
 
 Item {
     id: bar
-    required property var state
     required property var theme
-
-    implicitHeight: colWrap.implicitHeight + 2 * theme.pad
-    implicitWidth: colWrap.implicitWidth + 2 * theme.pad
-
-    readonly property var tools: [
-        { id: "select",   icon: "arrow_selector_tool", gfill: 0 },
-        { id: "text",     icon: "title",               gfill: 0 },
-        { id: "arrow",    icon: "arrow_outward",       gfill: 0 },
-        { id: "line",     icon: "horizontal_rule",     gfill: 0 },
-        { id: "rect",     icon: "crop_square",         gfill: 0 },
-        { id: "rectFill", icon: "square",              gfill: 1 },
-        { id: "freehand", icon: "draw",                gfill: 0 }
-    ]
-
-    // one square icon button (shared look with the pill's dashboard tiles)
-    component TBtn: Rectangle {
-        id: b
-        property string glyph: ""
-        property bool on: false
-        property bool disabled: false
-        property real gfill: 0
-        signal clicked()
-        width: 30; height: 30; radius: bar.theme.radiusBtn
-        opacity: disabled ? 0.35 : 1
-        color: on ? bar.theme.accentSoft : (ma.containsMouse && !disabled ? bar.theme.bgHover : "transparent")
-        border.color: on ? bar.theme.accent : "transparent"
-        border.width: 1
-        MSym {
-            anchors.centerIn: parent
-            icon: b.glyph
-            size: 19
-            fill: b.gfill
-            color: b.on ? bar.theme.accent : (ma.containsMouse && !b.disabled ? bar.theme.text : bar.theme.textDim)
-        }
-        MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true
-                    cursorShape: b.disabled ? Qt.ArrowCursor : Qt.PointingHandCursor
-                    onClicked: { if (!b.disabled) b.clicked() } }
-        Behavior on color { ColorAnimation { duration: bar.theme.animFast } }
+    required property var state
+    required property var editor
+    property string popup: ""
+    readonly property rect crop: state.region
+    readonly property bool full: crop.width >= width - 1 && crop.height >= height - 1
+    readonly property bool choosing: state.mode === "selecting"
+    readonly property bool tiny: width < tools.width + actions.width + theme.orbitPad * 2
+    readonly property int pad: theme.orbitGap
+    readonly property real mid: crop.x + crop.width / 2
+    readonly property real panelHeight: tools.height + (tiny ? actions.height + pad : 0)
+    readonly property real below: crop.y + crop.height + theme.orbitPad
+    readonly property real above: crop.y - panelHeight - theme.orbitPad
+    readonly property real homeY: below + panelHeight + pad < height ? below
+        : above > header.y + header.height + pad ? above : height - panelHeight - theme.orbitPad
+    property real freeX: -1
+    property real freeY: -1
+    function choose(tool) {
+        bar.editor.forceActiveFocus();
+        state.selected = null;
+        state.tool = tool;
+        popup = "";
     }
-
-    // thin vertical divider between control groups
-    component VDiv: Rectangle {
-        width: 1; height: 24; color: bar.theme.divider
+    function resetPosition() { freeX = -1; freeY = -1; popup = ""; }
+    function clamp(v, size, limit) { return Math.max(pad, Math.min(v, limit - size - pad)); }
+    Connections {
+        target: bar.state
+        function onModeChanged() { bar.resetPosition(); }
+    }
+    component Button: InkButton {
+        theme: bar.theme
+        implicitHeight: bar.theme.inkButton
+    }
+    component Tool: Button {
+        required property var modelData
+        icon: modelData[1]
+        hint: modelData[2]
+        checked: bar.state.tool === modelData[0]
+        onTriggered: bar.choose(modelData[0])
+    }
+    component Island: Rectangle {
+        radius: height / 2
+        color: bar.theme.bg
+        // Consume clicks in the padding as well as over tools.
+        MouseArea { anchors.fill: parent; z: -1 }
+    }
+    component Line: Rectangle {
+        width: 1; height: bar.theme.orbitToolIcon
+        color: bar.theme.border
         anchors.verticalCenter: parent.verticalCenter
     }
 
-    // a row of colour swatches with a live "current" highlight + a picked() signal.
-    component Swatches: Row {
-        id: sw
-        property color current: "#000000"
-        signal picked(color c)
-        spacing: 5
-        Repeater {
-            model: bar.state.palette
-            Rectangle {
-                required property var modelData
-                readonly property bool sel: sw.current == modelData
-                width: 20; height: 20; radius: 10
-                color: modelData
-                border.color: sel ? bar.theme.text : bar.theme.border
-                border.width: sel ? 2 : 1
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: sw.picked(modelData) }
+    Island {
+        id: header
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: bar.theme.orbitPad
+        width: modes.implicitWidth + bar.pad * 2
+        height: modes.implicitHeight + bar.pad * 2
+        visible: !bar.editor._dragging
+        Row {
+            id: modes
+            anchors.centerIn: parent
+            spacing: bar.pad
+            Button {
+                icon: "crop"; label: "Region"; hint: "Redraw region (R)"
+                checked: bar.choosing || !bar.full
+                onTriggered: bar.state.reselectRegion()
+            }
+            Button {
+                icon: "screen"; label: "Screen"; checked: bar.full && !bar.choosing
+                onTriggered: bar.state.selectFullScreen()
+            }
+            Button {
+                icon: "refresh"; label: "Last area"
+                enabled: bar.state.lastArea.width > 1
+                onTriggered: bar.editor.restoreArea()
+            }
+            Line {}
+            Button { icon: "close"; hint: "Cancel (Esc)"; onTriggered: bar.state.cancel() }
+        }
+    }
+    Rectangle {
+        visible: bar.editor.showRegion && !bar.full
+        width: measure.implicitWidth + bar.theme.orbitPad
+        height: bar.theme.orbitControl
+        radius: height / 2
+        color: bar.theme.bg
+        x: bar.clamp(bar.mid - width / 2, width, bar.width)
+        y: bar.crop.y > height + bar.pad * 2 ? bar.crop.y - height - bar.pad : bar.crop.y + bar.pad
+        Text {
+            id: measure
+            anchors.centerIn: parent
+            text: Math.round(bar.crop.width * (bar.state.frozenW || bar.width) / Math.max(1, bar.width))
+                + " × " + Math.round(bar.crop.height * (bar.state.frozenH || bar.height) / Math.max(1, bar.height))
+            color: bar.theme.text
+            font.family: bar.theme.orbitSans
+            font.pixelSize: bar.theme.orbitCaption
+        }
+    }
+    Item {
+        id: sidecar
+        width: bar.tiny ? Math.max(tools.width, actions.width) : tools.width + bar.pad + actions.width
+        height: bar.panelHeight
+        visible: !bar.choosing && !bar.editor._dragging
+        x: bar.clamp(bar.freeX < 0 ? bar.mid - width / 2 : bar.freeX, width, bar.width)
+        y: bar.clamp(bar.freeY < 0 ? bar.homeY : bar.freeY, height, bar.height)
+        Island {
+            id: tools
+            width: line.implicitWidth + bar.pad * 2
+            height: line.implicitHeight + bar.pad * 2
+            Row {
+                id: line
+                anchors.centerIn: parent
+                Item {
+                    width: bar.theme.orbitToolIcon; height: bar.theme.inkButton
+                    OrbitIcon { anchors.centerIn: parent; theme: bar.theme; name: "drag"; color: bar.theme.textDim }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.SizeAllCursor
+                        property point start
+                        onPressed: e => start = mapToItem(sidecar, e.x, e.y)
+                        onPositionChanged: e => {
+                            const p = mapToItem(bar, e.x, e.y);
+                            bar.freeX = Math.max(0, p.x - start.x);
+                            bar.freeY = Math.max(0, p.y - start.y);
+                        }
+                        onDoubleClicked: bar.resetPosition()
+                    }
+                }
+                Repeater {
+                    model: [["select","cursor","Move crop or annotation (V)"],["freehand","pen","Pen (P)"],
+                        ["arrow","arrow","Arrow (A)"],["rect","rect","Rectangle"],["text","text","Text (T)"]]
+                    Tool {}
+                }
+                Button {
+                    hint: "Numbered marker (N)"
+                    checked: bar.state.tool === "number"
+                    onTriggered: bar.choose("number")
+                    Rectangle {
+                        anchors.centerIn: parent
+                        color: bar.state.strokeColor
+                        width: bar.theme.orbitToolIcon + bar.theme.orbitInset
+                        height: width; radius: width / 2
+                        Text { anchors.centerIn: parent; font.family: bar.theme.orbitSans; font.pixelSize: bar.theme.orbitCaption; font.bold: true; color: bar.state.strokeColor.hslLightness > 0.58 ? bar.theme.orbitLightInk : bar.theme.orbitPaper; text: bar.state.nextNumber }
+                    }
+                }
+                Button { icon: "dots"; hint: "More tools"; checked: bar.popup === "more"; onTriggered: bar.popup = checked ? "" : "more" }
+                Line {}
+                Button {
+                    hint: "Colour and style"
+                    checked: bar.popup === "style"
+                    onTriggered: bar.popup = checked ? "" : "style"
+                    Rectangle { anchors.centerIn: parent; width: bar.theme.orbitIcon; height: width; radius: width / 2; color: bar.state.curColor; border.width: 1; border.color: bar.theme.textDim }
+                }
+                Line {}
+                Button { icon: "undo"; hint: "Undo (Ctrl+Z)"; enabled: bar.state.canUndo; onTriggered: bar.state.undoRequested() }
+                Button { icon: "redo"; hint: "Redo (Ctrl+Shift+Z)"; enabled: bar.state.canRedo; onTriggered: bar.state.redoRequested() }
             }
         }
-    }
-
-    // a small −  value  + stepper.
-    component Stepper: Row {
-        id: stp
-        property int value: 0
-        property int minv: 1
-        property int maxv: 30
-        property int step: 1
-        signal changed(int v)
-        spacing: 2
-        TBtn { glyph: "remove"; onClicked: stp.changed(Math.max(stp.minv, stp.value - stp.step)) }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 26; horizontalAlignment: Text.AlignHCenter
-            text: stp.value
-            color: bar.theme.text; font.family: bar.theme.mono; font.pixelSize: bar.theme.fsNormal
+        Island {
+            id: actions
+            x: bar.tiny ? (sidecar.width - width) / 2 : tools.width + bar.pad
+            y: bar.tiny ? tools.height + bar.pad : 0
+            width: finish.implicitWidth + bar.pad * 2
+            height: finish.implicitHeight + bar.pad * 2
+            Row {
+                id: finish
+                anchors.centerIn: parent
+                enabled: !bar.state.busy
+                Button { icon: "board"; label: "Board"; hint: "Open on a new whiteboard page (Ctrl+B)"; onTriggered: bar.state.boardRequested() }
+                Button { icon: "download"; hint: "Save PNG (Ctrl+S)"; onTriggered: bar.state.requestSave() }
+                Button { icon: "copy"; label: "Copy"; hint: "Copy (Ctrl+C)"; prominent: true; onTriggered: bar.state.requestCopy() }
+            }
         }
-        TBtn { glyph: "add"; onClicked: stp.changed(Math.min(stp.maxv, stp.value + stp.step)) }
-    }
-
-    Column {
-        id: colWrap
-        anchors.centerIn: parent
-        spacing: 8
-
-        // header: back chevron + title (replaces the old close button)
-        CaptureHeader { theme: bar.theme; title: "Screenshot"; onBack: bar.state.cancel() }
-
-        // ---- row 1: tools + history + finish ----
-        Row {
-            id: toolRow
-            spacing: 6
-
-            Repeater {
-                model: bar.tools
-                TBtn {
-                    required property var modelData
-                    glyph: modelData.icon
-                    gfill: modelData.gfill
-                    on: bar.state.tool === modelData.id
-                    onClicked: bar.state.tool = modelData.id
+        Island {
+            visible: bar.popup !== ""
+            radius: bar.theme.inkPanel
+            width: panel.implicitWidth + bar.theme.orbitPad
+            height: panel.implicitHeight + bar.theme.orbitPad
+            x: Math.max(0, (tools.width - width) / 2)
+            y: sidecar.y > height + header.height + bar.theme.orbitPad * 2 ? -height - bar.pad : sidecar.height + bar.pad
+            Column {
+                id: panel
+                anchors.centerIn: parent
+                spacing: bar.pad
+                Row {
+                    visible: bar.popup === "more"
+                    Repeater {
+                        model: [["marker","mark","Highlighter"],["line","line","Line"],["rectFill","fill","Filled rectangle"],["erase","erase","Eraser (E)"]]
+                        Tool {}
+                    }
+                    Button { icon: "clear"; hint: "Delete selection"; enabled: !!bar.state.selected; onTriggered: bar.state.deleteSelected() }
+                    Button { icon: "refresh"; label: "Clear"; onTriggered: { bar.editor.clearScene(); bar.popup = ""; } }
+                }
+                Row {
+                    visible: bar.popup === "style"
+                    spacing: bar.pad
+                    Repeater {
+                        model: bar.state.palette
+                        Button {
+                            required property string modelData
+                            hint: "Use " + modelData; checked: bar.state.curColor.toString() === modelData
+                            onTriggered: bar.state.pickColor(modelData)
+                            Rectangle { anchors.centerIn: parent; width: bar.theme.orbitToolIcon; height: width; radius: width / 2; color: parent.modelData; border.width: 1; border.color: bar.theme.textDim }
+                        }
+                    }
+                }
+                Row {
+                    visible: bar.popup === "style"
+                    Button { icon: "minus"; hint: "Smaller"; onTriggered: bar.adjust(-1) }
+                    Button { enabled: false; label: (bar.state.attrHasFont ? bar.state.curFont : bar.state.curWidth) + " px" }
+                    Button { icon: "plus"; hint: "Larger"; onTriggered: bar.adjust(1) }
+                    Button { visible: !!bar.state.selected && bar.state.attrIsRect; icon: "fill"; label: "Fill"; checked: bar.state.curFilled; onTriggered: bar.state.toggleFill() }
+                }
+                Row {
+                    visible: bar.popup === "style" && bar.state.attrIsRect && !!bar.state.selected && bar.state.curFilled
+                    Repeater {
+                        model: bar.state.palette
+                        Button {
+                            required property string modelData
+                            hint: "Fill " + modelData
+                            onTriggered: bar.state.pickFill(modelData)
+                            Rectangle { anchors.centerIn: parent; width: bar.theme.orbitToolIcon; height: width; radius: bar.theme.orbitInset; color: parent.modelData }
+                        }
+                    }
                 }
             }
-
-            VDiv {}
-
-            // ---- undo / redo ----
-            TBtn { glyph: "undo"; disabled: !bar.state.canUndo; onClicked: bar.state.undoRequested() }
-            TBtn { glyph: "redo"; disabled: !bar.state.canRedo; onClicked: bar.state.redoRequested() }
-
-            VDiv {}
-
-            // ---- select the whole screen as the crop ----
-            // (drawing a smaller crop is a drag on empty canvas with the select tool.)
-            TBtn { glyph: "fullscreen"; onClicked: bar.state.selectFullScreen() }
-
-            VDiv {}
-
-            // ---- finish ----
-            TBtn { glyph: "content_copy"; onClicked: bar.state.requestCopy() }
-            TBtn { glyph: "download";     onClicked: bar.state.requestSave() }
         }
-
-        // ---- row 2: contextual style controls (empty when nothing is editable) ----
-        Row {
-            id: styleRow
-            spacing: 6
-            visible: bar.state.attrType !== ""
-
-            // stroke / line / text colour — applies to every target
-            Swatches {
-                anchors.verticalCenter: parent.verticalCenter
-                current: bar.state.curColor
-                onPicked: (c) => bar.state.pickColor(c)
-            }
-
-            // stroke width — shapes only (rect / arrow / line / draw), never text
-            VDiv { visible: bar.state.attrHasStroke }
-            Stepper {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: bar.state.attrHasStroke
-                minv: 1; maxv: 30; step: 1
-                value: bar.state.curWidth
-                onChanged: (v) => bar.state.pickWidth(v)
-            }
-
-            // font size — text only
-            VDiv { visible: bar.state.attrHasFont }
-            Stepper {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: bar.state.attrHasFont
-                minv: 8; maxv: 96; step: 2
-                value: bar.state.curFont
-                onChanged: (v) => bar.state.pickFont(v)
-            }
-
-            // fill toggle + fill colour — a selected rectangle only
-            VDiv { visible: bar.state.attrIsRect && (bar.state.selected !== null) }
-            TBtn {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: bar.state.attrIsRect && (bar.state.selected !== null)
-                glyph: "format_color_fill"
-                gfill: bar.state.curFilled ? 1 : 0
-                on: bar.state.curFilled
-                onClicked: bar.state.toggleFill()
-            }
-            Swatches {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: bar.state.attrIsRect && (bar.state.selected !== null) && bar.state.curFilled
-                current: bar.state.curFill
-                onPicked: (c) => bar.state.pickFill(c)
-            }
-
-            // delete the selected annotation
-            VDiv { visible: bar.state.selected }
-            TBtn {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: bar.state.selected !== null
-                glyph: "delete"
-                onClicked: bar.state.deleteSelected()
-            }
-        }
+    }
+    function adjust(d) {
+        if (state.attrHasFont) state.pickFont(Math.max(8, Math.min(128, state.curFont + d * 2)));
+        else state.pickWidth(Math.max(1, Math.min(32, state.curWidth + d)));
+    }
+    Rectangle {
+        visible: !!bar.state.problem || (bar.choosing && !bar.editor._dragging)
+        anchors.centerIn: parent
+        color: bar.theme.bg; radius: height / 2
+        width: help.implicitWidth + bar.theme.orbitPad * 2
+        height: bar.theme.inkHeader
+        Text { id: help; anchors.centerIn: parent; text: bar.state.problem || "Drag to select an area"; color: bar.theme.text; font.family: bar.theme.orbitSans; font.pixelSize: bar.theme.orbitText }
     }
 }

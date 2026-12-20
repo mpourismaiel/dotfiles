@@ -11,8 +11,8 @@ pragma ComponentBehavior: Bound
 //     `remaining`, keyed by id), and `held` (set while a deck is hovered) pauses
 //     and resets them all. Closing a popup or letting it time out only removes it
 //     from `active` and keeps the (tracked) history copy — we never call
-//     Notification.dismiss()/expire(), which would *destroy* it. Forget/clear set
-//     tracked=false to actually drop a notification from history.
+//     Notification.dismiss()/expire(), which would *destroy* it. When the server
+//     removes a notification (including after an action), retire it from all views.
 //
 // The spec carries no timestamp, so we stamp arrival time ourselves (`stamps`);
 // on a Quickshell reload restored notifications are re-stamped to "now".
@@ -25,6 +25,53 @@ import Quickshell.Services.Notifications
 QtObject {
     id: root
     required property var theme
+    property var settings
+    property bool privateMode: false
+    readonly property var savedKeys: settings?.orbitLater || []
+    readonly property var history: {
+        const items = [];
+        for (const group of grouped)
+            for (const notification of group.items)
+                if (notification) items.push(notification);
+        return items.sort((a, b) => (stamps[b.id] || 0) - (stamps[a.id] || 0));
+    }
+    readonly property var saved: history.filter(n => savedKeys.includes(keyFor(n)))
+    readonly property var inbox: history.filter(n => !savedKeys.includes(keyFor(n)))
+    readonly property int newCount: inbox.length
+    readonly property int savedCount: saved.length
+    readonly property var inboxIcons: {
+        const seen = new Set();
+        const result = [];
+        for (const n of inbox) {
+            if (seen.has(n.appName)) continue;
+            seen.add(n.appName);
+            result.push((n.appIcon || "dialog-information").replace(/\.desktop$/, ""));
+        }
+        return result;
+    }
+
+    // Cache replay keeps ids. Include content so a later fresh daemon cannot
+    // mistake an unrelated notification that reused an id for a saved message.
+    function keyFor(n) {
+        return n.id + ":" + Qt.md5(JSON.stringify([n.appName, n.summary, n.body]));
+    }
+    function isSaved(n) {
+        return !!n && savedKeys.includes(keyFor(n));
+    }
+    function toggleSaved(n) {
+        if (!settings || !n) return;
+        const key = keyFor(n);
+        const next = savedKeys.filter(k => k !== key && !k.startsWith(n.id + ":"));
+        if (!isSaved(n)) {
+            next.push(key);
+            drop(n);
+        }
+        settings.orbitLater = next;
+    }
+    function clearNew() {
+        forgetMany(inbox);
+    }
+
 
     // ---- the server: the capabilities we advertise to apps ----
     readonly property NotificationServer server: NotificationServer {
@@ -44,10 +91,8 @@ QtObject {
     property var stamps: ({})
 
     // ---- active popup stack (newest first) drives the pill morph ----
-    // Per-notification countdowns live HERE (keyed by id), not in the cards: the
-    // deck's Repeater recreates its delegates whenever `active` changes, which
-    // would otherwise reset every timer on each arrival. `held` (set while a deck
-    // is hovered) pauses every countdown and resets them all to full.
+    // Per-notification countdowns live here, keyed by id, so they follow the
+    // notification as its position changes. Hovering pauses and resets them.
     property var active: []
     readonly property var current: active.length ? active[0] : null   // newest
     property bool held: false
@@ -70,6 +115,7 @@ QtObject {
             root.dndBeforeShare = root.dnd;
             root.missedDuringShare = 0;
             root.dnd = true;
+            root.dismissAll();
         } else {
             const n = root.missedDuringShare;
             root.missedDuringShare = 0;
@@ -145,7 +191,7 @@ QtObject {
             return;
         }
         // de-dupe (apps reuse ids to replace): drop any copy, push to the front
-        const a = root.active.filter(x => x.id !== n.id);
+        const a = root.active.filter(x => x && x.id !== n.id);
         a.unshift(n);
         root.active = a;
         root.remaining[n.id] = root.timeoutFor(n);   // start (or restart) its countdown
@@ -239,8 +285,8 @@ QtObject {
 
     // remove from the active stack only (the history copy is untouched)
     function drop(n) {
-        if (!n) return;
-        root.active = root.active.filter(x => x.id !== n.id);
+        if (!n || !root.active.includes(n)) return;
+        root.active = root.active.filter(x => x && x !== n);
         delete root.remaining[n.id];
         // deck just emptied — clear any stuck hover-hold. The morph deck's
         // HoverHandler is destroyed when the last popup goes (notifMorph turns
@@ -249,8 +295,7 @@ QtObject {
         if (root.active.length === 0)
             root.held = false;
     }
-    // close a popup: stop showing it but ALWAYS KEEP it in history (even the X and
-    // even transient notifications — only `forget`/`clearAll` remove from history).
+    // Closing a popup locally, even with X, keeps it in history.
     // We deliberately do NOT call Notification.dismiss()/expire() here — in
     // Quickshell those *destroy* the notification (untracking it), which would wipe
     // the history copy too; the trade-off is the sending app isn't told it closed.
@@ -261,7 +306,11 @@ QtObject {
     function dismiss(n)   { root.closePopup(n); }   // X on a popup
     function expireOne(n) { root.closePopup(n); }   // a countdown elapsed
     // dismiss the whole active popup deck at once (history is kept, like the X)
-    function dismissAll() { for (const n of root.active.slice()) root.closePopup(n); }
+    function dismissAll() {
+        root.active = [];
+        root.remaining = {};
+        root.held = false;
+    }
     function hold(v) {                                // hover: pause + reset every countdown
         root.held = v;
         if (v) {
@@ -270,44 +319,55 @@ QtObject {
         }
     }
 
-    // remove from history entirely (tracked=false == dismiss(): destroys it).
-    // Rebuild *now* rather than waiting for trackedNotificationsChanged: the dying
-    // notification can linger in `values` for a cycle with its content already
-    // cleared, which would flash an empty card in the history (rebuild filters it).
-    function forget(n) { if (n) { root.drop(n); n.tracked = false; root.rebuild(); } }
-    function clearAll() {
-        const all = root.server.trackedNotifications ? root.server.trackedNotifications.values.slice() : [];
-        for (const n of all) n.tracked = false;
-        root.active = [];
-        root.rebuild();
-    }
-    // clear one history group (an app's notifications) at once — like clearAll,
-    // scoped to the group's items (the "Clear" button on a group header).
-    function clearGroup(g) {
-        if (!g || !g.items) return;
-        for (const n of g.items.slice()) { root.drop(n); n.tracked = false; }
-        root.rebuild();
+    // Drop the popup before invoking. A non-resident action can synchronously
+    // remove the notification and its delegate. Resident actions keep their row.
+    function invoke(n, action) {
+        if (!n || !action) return;
+        root.drop(n);
+        action.invoke();
     }
 
-    // ---- watch each tracked notification's `closed` (e.g. the sender closed or
-    //      replaced it) so it leaves the active stack too ----
-    readonly property Instantiator watcher: Instantiator {
-        model: root.server.trackedNotifications
-        delegate: Connections {
-            required property var modelData
-            target: modelData
-            // CloseRequested == the *sending app* withdrew the notification via
-            // CloseNotification — e.g. you opened the app and it cleared the alert.
-            // Treat that as "handled": forget it from history too (not just the
-            // active stack) so the resting app-icon strip / unread badge update
-            // immediately. Expired / user-Dismissed only leave the active stack —
-            // their history copy is kept until the user forgets/clears it.
-            function onClosed(reason) {
-                if (reason === NotificationCloseReason.CloseRequested)
-                    root.forget(modelData);
-                else
-                    root.drop(modelData);
-            }
+    function forget(n) {
+        if (n) n.tracked = false;
+    }
+    function clearAll() {
+        root.dismissAll();
+        forgetMany(root.server.trackedNotifications.values);
+        if (settings) settings.orbitLater = [];
+    }
+    function clearGroup(g) {
+        if (g && g.items) forgetMany(g.items);
+    }
+    // Reconcile a bulk clear once, before control returns to the event loop.
+    property var batchRemoved: null
+    function forgetMany(items) {
+        const removed = new Set();
+        batchRemoved = removed;
+        try {
+            for (const n of items.slice()) forget(n);
+        } finally {
+            batchRemoved = null;
+            if (removed.size) retire(removed);
+        }
+    }
+    function retire(ids) {
+        root.rebuild();
+        if (!settings || !savedKeys.length) return;
+        const keep = savedKeys.filter(key => !ids.has(key.split(":", 1)[0]));
+        if (keep.length !== savedKeys.length) settings.orbitLater = keep;
+    }
+
+    // trackedNotificationsChanged only observes replacement of the model.
+    // Watch removals on the model itself, while the departing object is still
+    // valid. A closed notification cannot be kept as a live QObject in history.
+    readonly property Connections removals: Connections {
+        target: root.server.trackedNotifications
+        function onObjectRemovedPost(n, index) {
+            root.drop(n);
+            delete root.stamps[n.id];
+            const id = String(n.id);
+            if (root.batchRemoved) root.batchRemoved.add(id);
+            else root.retire(new Set([id]));
         }
     }
 

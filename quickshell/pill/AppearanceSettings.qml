@@ -19,6 +19,8 @@ Item {
     required property var theme
     required property var themeSettings     // JsonAdapter { var colors }  (from init.qml)
 
+    property var settings
+    property bool embedded: false
     property string unit: "hex"             // hex | rgb | hsl (colour-input format)
     property string status: ""              // transient footer toast
 
@@ -123,6 +125,7 @@ Item {
     // ======================= fixed title =======================
     Text {
         id: titleText
+        visible: !root.embedded
         anchors.top: parent.top
         anchors.left: parent.left
         text: "Appearance"
@@ -132,6 +135,7 @@ Item {
     }
     Rectangle {
         id: titleRule
+        visible: !root.embedded
         anchors.top: titleText.bottom
         anchors.topMargin: 8
         anchors.left: parent.left
@@ -143,7 +147,7 @@ Item {
     // ======================= scrolling body (everything but title + footer) ==
     Flickable {
         id: scroll
-        anchors.top: titleRule.bottom
+        anchors.top: root.embedded ? parent.top : titleRule.bottom
         anchors.topMargin: 10
         anchors.left: parent.left
         anchors.right: parent.right
@@ -158,6 +162,29 @@ Item {
             width: scroll.width
             spacing: 10
 
+            Rectangle {
+                visible: root.embedded
+                width: body.width
+                height: root.theme.orbitCityHeight
+                radius: root.theme.orbitCard
+                color: root.theme.row
+                Row {
+                    anchors.centerIn: parent
+                    spacing: root.theme.orbitGapWide
+                    Text {
+                        text: "09:41"
+                        color: root.theme.text
+                        font.family: root.theme.orbitClockFamily
+                        font.pixelSize: root.theme.orbitCityTime + root.theme.orbitGapWide
+                    }
+                    OrbitIcon {
+                        theme: root.theme
+                        name: "bookmark"
+                        color: root.theme.accent
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+            }
             Text {
                 width: body.width
                 wrapMode: Text.WordWrap
@@ -166,6 +193,56 @@ Item {
                 color: root.theme.textDim
                 font.family: root.theme.family
                 font.pixelSize: root.theme.fsSmall
+            }
+
+            Row {
+                visible: !!root.settings
+                spacing: root.theme.orbitGap
+                OrbitButton {
+                    theme: root.theme
+                    icon: "label"
+                    label: "Pill labels"
+                    checked: root.settings?.orbitLabels ?? true
+                    onTriggered: root.settings.orbitLabels = !checked
+                }
+                OrbitButton {
+                    theme: root.theme
+                    icon: "screen"
+                    label: "Reduce motion"
+                    checked: root.settings?.orbitReduceMotion ?? false
+                    onTriggered: root.settings.orbitReduceMotion = !checked
+                }
+                OrbitButton {
+                    theme: root.theme
+                    icon: "time"
+                    label: "Recenter"
+                    onTriggered: {
+                        root.settings.orbitPositions = ({});
+                        root.flash("Clock recentered");
+                    }
+                }
+            }
+
+            Row {
+                visible: !!root.settings
+                spacing: root.theme.orbitGap
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Resting height"
+                    color: root.theme.textDim
+                    font.family: root.theme.orbitSans
+                    font.pixelSize: root.theme.orbitText
+                }
+                Repeater {
+                    model: root.theme.orbitRestHeights
+                    OrbitButton {
+                        required property int modelData
+                        theme: root.theme
+                        label: modelData + " px"
+                        checked: root.theme.resolveOrbitRestHeight(root.settings?.orbitRestHeight) === modelData
+                        onTriggered: root.settings.orbitRestHeight = modelData
+                    }
+                }
             }
 
             // ---- clock and agenda design ----

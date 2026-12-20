@@ -6,7 +6,7 @@
 //
 // sine-workspaces — per-window entry point.
 //
-// Wires the store, the per-window controller, the nav-bar strip and the keyboard
+// Wires the store, the per-window controller, the sidebar strip and the keyboard
 // shortcuts together, and keeps them in sync when the Manage page edits config.
 
 import Store from "./store.sys.mjs";
@@ -67,7 +67,6 @@ const { default: Api } = ChromeUtils.importESModule(
       const unobserve = Store.observeConfigChange(async () => {
         await Store.reload();
         controller.onConfigReloaded();
-        strip.render();
       });
 
       try {

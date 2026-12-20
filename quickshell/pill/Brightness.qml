@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 // DBus service (the same backend Plasma's brightness slider/keys use: it drives the
 // internal panel's backlight and external monitors over DDC/CI). Owned once by
 // init.qml and shared with the battery menu (per-display sliders) and the brightness
-// shortcut (step the active monitor). Displays are enumerated on demand (menu open);
+// shortcut (step the active monitor). PowerDevil signals keep the displays current;
 // writes are optimistic + throttled so a slider drag doesn't spawn a qdbus process
 // per pixel or thrash a slow DDC bus.
 import QtQuick
@@ -12,6 +12,9 @@ import Quickshell.Io
 Item {
     id: root
     readonly property string svc: "org.kde.ScreenBrightness"
+    readonly property string objectPath: "/org/kde/ScreenBrightness"
+    readonly property string sliderContext: "quickshell-pill-slider"
+    signal levelChanged(real value)
     // one stable QtObject per display: mutating its `value`/`raw` in place (rather
     // than replacing the `displays` array) keeps the battery menu's Repeater from
     // rebuilding the slider delegate mid-drag — which would drop the mouse grab and
@@ -74,6 +77,33 @@ Item {
     function refresh() { enumProc.running = true; }
     Component.onCompleted: refresh()
 
+    Process {
+        running: true
+        command: ["gdbus", "monitor", "--session", "--dest", root.svc, "--object-path", root.objectPath]
+        stdout: SplitParser {
+            onRead: line => {
+                const change = line.match(/\.BrightnessChanged\s+\('([^']+)',\s*(-?\d+),\s*'[^']*',\s*'([^']*)'\)/);
+                if (change) {
+                    const display = root.displays.find(d => d.name === change[1]);
+                    if (!display) { root.refresh(); return; }
+                    // Slider writes already updated the model. Ignore delayed replies
+                    // for intermediate positions while a slow monitor catches up.
+                    if (change[3] === root.sliderContext) return;
+                    root.updateLevel(display, Number(change[2]));
+                } else if (/\.(DisplayAdded|DisplayRemoved|BrightnessRangeChanged)\b|is owned by/.test(line)) {
+                    root.refresh();
+                }
+            }
+        }
+    }
+
+    function updateLevel(display, raw) {
+        if (display.raw === raw) return;
+        display.raw = raw;
+        display.value = raw / display.max;
+        root.levelChanged(display.value);
+    }
+
     // ---- throttled optimistic writes (slider drag) ----
     // The UI updates instantly (optimistic `displays`); the DBus write is coalesced
     // to one every ~80 ms with a guaranteed trailing flush, so dragging is smooth
@@ -94,7 +124,8 @@ Item {
         const cmds = [];
         for (const p in root._pending)
             cmds.push("qdbus " + root.svc + " " + p +
-                      " org.kde.ScreenBrightness.Display.SetBrightness " + root._pending[p] + " 1");
+                      " org.kde.ScreenBrightness.Display.SetBrightnessWithContext " + root._pending[p] +
+                      " 1 " + root.sliderContext);
         root._pending = ({});
         if (!cmds.length) return;
         writeProc.command = ["sh", "-c", cmds.join("; ")];
@@ -106,8 +137,9 @@ Item {
     function setRatio(disp, ratio) {
         if (!disp) return;
         ratio = Math.max(0, Math.min(1, ratio));
-        disp.raw = Math.round(ratio * disp.max);
-        disp.value = ratio;
+        const raw = Math.round(ratio * disp.max);
+        if (disp.raw === raw) return;
+        root.updateLevel(disp, raw);
         root._pending[disp.path] = disp.raw;
         if (root._cooling) { root._dirty = true; return; }
         root._flush();
@@ -117,7 +149,6 @@ Item {
 
     // ---- brightness shortcut: step the display on the active monitor ----
     Process { id: stepProc }
-    Timer { id: stepRefresh; interval: 150; repeat: false; onTriggered: root.refresh() }
     // map a KWin output name (e.g. "eDP-1", "HDMI-A-1") to a display: internal
     // connectors (eDP/LVDS/DSI) -> the IsInternal display, otherwise the first
     // external one. An empty name (no focused window) falls back to internal.
@@ -142,6 +173,5 @@ Item {
             '[ $n -lt 0 ] && n=0; [ $n -gt $m ] && n=$m; ' +
             'qdbus $svc $p org.kde.ScreenBrightness.Display.SetBrightness $n 1'];
         stepProc.startDetached();
-        stepRefresh.restart();   // pull the new value back if the menu is open
     }
 }

@@ -178,6 +178,11 @@ ACTION_JS = (
     # of the keyboard. Done in-compositor (workspace.activeWindow = w), so it's
     # not subject to focus-stealing prevention the way an external request is.
     '  if (VERB === "activate"){ var a=wins[0];\n'
+    # A previous focus target can outlive a desktop change, especially when
+    # switching to an empty workspace. Restoration must never change desktops.
+    "    if (!a.onAllDesktops && !a.desktops.some(function(d){return d.id===workspace.currentDesktop.id;})) return;\n"
+    "    var current=workspace.activeWindow;\n"
+    '    if (current && current!==a && current.normalWindow && String(current.resourceClass)!=="quickshell") return;\n'
     "    a.minimized=false; workspace.raiseWindow(a); workspace.activeWindow=a; }\n"
     '  else if (VERB === "close"){ for (var i=0;i<wins.length;i++) wins[i].closeWindow(); }\n'
     '  else if (VERB === "minimize"){ var on = !every(function(w){return w.minimized;});\n'

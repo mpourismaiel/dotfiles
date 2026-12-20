@@ -67,7 +67,7 @@ mv "$tmp" "$MODS_JSON"
 echo "  registered sine-workspaces in $(basename "$MODS_JSON")"
 
 echo
-echo "Done. Restart the \"testing 2\" Firefox instance (or Sine → Rebuild) to apply."
+echo "Done. Restart Firefox with profile \"$PROFILE\" to apply."
 
 # --- close the terminal only when asked (SPC p S wrapper passes --close) ---
 # A failed check/deploy exits non-zero above, so we never reach here on failure.

@@ -1,10 +1,16 @@
 # pill — Quickshell top-center overlay
 
-A Quickshell replacement for KDE's panels: one pill at the top-center of every
-monitor that morphs between a collapsed clock, a hovered dashboard, a clicked-open
-control panel (network/volume/bluetooth/battery/calendar/finance/clipboard/
-notification menus), and an app launcher. It is also the machine's freedesktop
-notification daemon. Runs on KDE Plasma 6 / KWin / Wayland.
+The Orbit + Cove overlay for KDE Plasma 6, KWin and Wayland. Satellites show
+time, an upcoming meeting and notification counts flush with the top edge.
+Hover or tap for Windows, Clock, Inbox, Later, Tray, and Tools. The pin beside
+Tools keeps the full bar visible at rest. Unpin to return to Satellites.
+Click the clock for world clocks and Calendar, or right-click for Agenda.
+Drag any capsule
+to fold the group into a movable clock, or choose **Clock only** in Tray.
+Click the small clock to restore the group. Settings → Appearance offers
+18, 24 and 28 px resting heights. Ribbon shows up to three system changes
+in one strip below the pill. Notifications sit just beneath it. Both move
+down as the controls or a panel opens.
 
 **This directory is the source of truth.** The running shell loads a *copy* at
 `~/.config/quickshell/pill/`. Edit here (no live effect), test with
@@ -19,11 +25,31 @@ one section per file here, plus environment facts (which Wayland protocols KWin
 does/doesn't expose, how the pill takes the notification daemon over from
 Plasma). Every source file also starts with a header comment saying what it is.
 
+## Windows, Sidecar and Whiteboard
+
+The Windows taskbar keeps pins on the left. Dots indicate running apps and the
+accent underline marks the active one. Use the count button at either end of
+a group to see extra apps. Click a window title or use its number.
+
+Print Screen opens Sidecar. Select **N** for sequential numbers, **R** to
+redraw the region, and **Ctrl+Z** or **Ctrl+Shift+Z** for annotation history.
+**Board** or **Ctrl+B** sends the cropped, annotated PNG straight to a new
+floating page. Copy and Save also offer **Draw on board** on the notification.
+
+Open **Tools → Whiteboard** or use `qs -p ~/.config/quickshell/pill/init.qml ipc call pill whiteboard`.
+Slate has an opaque backing. Trace lets the live desktop show through. The
+eye hides or restores an imported image. In Trace, **Capture** takes a new
+grab inside the corner marks. Switch between the screen with ink, the bare
+screen and transparent ink before copying, saving or creating a new page.
+
+Install `spectacle`, `python-pyqt6` and `wl-clipboard` for these tools.
+See [CAPTURE.md](CAPTURE.md) for file locations and keyboard controls.
+
 ## Architecture in one paragraph
 
 `init.qml` is the root: one `PanelWindow` per screen plus all shared state
 (settings via `JsonAdapter`, one instance each of the `*State`/bridge-facing QML
-components, the KWin DBus plumbing, action bursts, voice recording, the window
+components, the KWin DBus plumbing, Ribbon, voice recording, the window
 mask). Components receive state via required properties — no singletons.
 `Theme.qml` carries every colour/metric/font. Python "bridges" are long-running
 `Process`es speaking line-JSON on stdout (winbridge, clipbridge) or one-shot
@@ -36,7 +62,9 @@ targets (`qs ipc call pill …` — clipboard/emoji/brightness/volume/voice/expa
 
 QML root & chrome:
 - `init.qml` — root: windows, all shared state, stage morphing, IPC. Regions are documented per-section in the org file.
-- `Theme.qml` — all colours/metrics/timings/fonts ("Terminal 79" amber-phosphor theme).
+- `Theme.qml` — colours, metrics, timings and fonts for Orbit + Cove.
+- `OrbitDock.qml`, `OrbitHeader.qml`, `OrbitButton.qml` — the capsules and sheet chrome.
+- `OrbitWindows.qml`, `OrbitClock.qml`, `OrbitTray.qml`, `OrbitTools.qml` — the redesigned panels.
 - `PillSurface.qml` — edge-attached panel background Shape (convex bottom corners, concave top wings).
 - `CollapsedPill.qml` — resting clock + camera/screencast privacy glyphs.
 - `OnAirWave.qml` — mic equalizer waveform across the pill while on-air.
@@ -54,9 +82,10 @@ Control-panel menus (opened via `win.menu` index in init.qml):
 - `VolumeMenu.qml` — Pipewire devices + per-app streams.
 - `BluetoothMenu.qml` — adapter, scan, connect/pair.
 - `Brightness.qml` + `BatteryMenu.qml` — per-display brightness (KDE DBus) and power devices.
-- `CalendarMenu.qml` (menu 6) — Shamsi/Gregorian month grid + org agenda + Google events; state in `OrgAgenda.qml` and `CalendarEvents.qml`.
-- `EventCard.qml` — one calendar-event card (imminent banner, colour bar, expand-to-detail with location/guests/Join); shared by `CalendarMenu` and `AgendaMenu`.
-- `AgendaMenu.qml` — floating "Agenda" popup: org deadlines (LATE/TODAY/AHEAD) + not-yet-ended calendar events (`EventCard`s), opened by right-clicking the resting pill or its under-line; fed by `OrgAgenda.qml` + `CalendarEvents.qml`.
+- `CalendarMenu.qml` (menu 6) — Gregorian and Shamsi month grid, day agenda, calendar events, transactions and forecasts.
+- `OrbitClock.qml` and `OrbitDaylight.qml` — local and world clocks with a shared date backdrop for Calendar.
+- `EventCard.qml` — event times, meeting status, guests, Join and Open event actions.
+- `AgendaMenu.qml` and `AgendaList.qml` — the right-click agenda and the daily list shared with Clock. `AgendaTask.qml` and `AgendaSection.qml` also appear in Calendar.
 - `AccountsState.qml` + `AccountsMenu.qml` — calendar account manager (KDE, Google OAuth, Proton ICS); `AccountsMenu` is the Online Accounts page of `SettingsMenu`.
 - `SettingsMenu.qml` + `FeaturePage.qml` — the launcher Settings page: sidebar (Online Accounts / Org Agenda / Finance) + per-feature enable toggle & directory field. Org Agenda + Finance ship off; their flags/dirs persist in the launcher settings JSON and gate `OrgAgenda`/`FinanceState`.
 - `FinanceState.qml` + `FinanceMenu.qml` (menu 8) — hledger calendar/forecast/register/balances/wishlist, privacy + evening-nag machines.
@@ -75,7 +104,8 @@ Notifications:
 - `Notifications.qml` — the freedesktop notification server + popup/history/DND state.
 - `NotificationView.qml` — one card (popup, floating and history variants; inline reply).
 - `NotificationStack.qml` — the active-popup deck.
-- `ActionBurstPill.qml` — transient desktop-switch / language / level bursts.
+- `ActionBurstPill.qml` — Ribbon, a single strip above notifications for desktop, keyboard, volume, mute and brightness changes.
+- `RibbonModel.qml` — holds up to three active readings across screens. Each updates and expires independently.
 
 Launcher & menus that float above the pill:
 - `Launcher.qml` — search (KRunner via org.kde.milou) + favourites grid/list + calculator. Regions documented per-section in the org file.

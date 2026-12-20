@@ -34,7 +34,12 @@ LOG=$(mktemp)
 timeout 60 env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen qs -p "$PWD/init.qml" >"$LOG" 2>&1 || true
 sed -i 's/\x1b\[[0-9;]*m//g' "$LOG"
 BAD=$(grep -E 'ERROR|WARN' "$LOG" | grep -v 'Failed to load configuration' \
-        | grep -v 'No PanelWindow backend loaded' || true)
+        | grep -v 'No PanelWindow backend loaded' \
+        | grep -v 'Quickshell was built against Qt' || true)
+# The Qt-version-skew WARN comes from the qs binary (Arch bumped Qt before
+# rebuilding quickshell), not from these sources — show it, but don't fail.
+grep 'Quickshell was built against Qt' "$LOG" >&2 \
+    && echo "note: qs/Qt version skew above is a packaging issue, not a config error" >&2 || true
 if [ -n "$BAD" ]; then
     echo "$BAD" >&2
     fail "qs reported errors (full log: $LOG)"

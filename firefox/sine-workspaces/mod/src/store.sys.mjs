@@ -40,6 +40,7 @@ const DEFAULT_PATH = PathUtils.join(PathUtils.profileDir, ...MOD_DIR, "workspace
 // SessionStore custom-tab-value keys.
 const TAG_KEY = "sine-workspaces-id";
 const MANUAL_KEY = "sine-workspaces-manual";
+const TREE_KEY = "sine-workspaces-tree";
 
 // Pref used purely as a cross-window "config changed" signal (Manage page bumps it).
 const NONCE_PREF = "sine-workspaces.config-nonce";
@@ -72,6 +73,7 @@ const Store = {
       }
       // Persist the seed so the user has an editable copy.
       try {
+        await IOUtils.makeDirectory(PathUtils.parent(CONFIG_PATH), { createAncestors: true });
         await IOUtils.writeJSON(CONFIG_PATH, raw);
       } catch (e) {
         console.warn("[sine-workspaces] could not seed config:", e);
@@ -92,13 +94,17 @@ const Store = {
     return this._config;
   },
 
-  async save() {
-    if (!this._config) return;
-    try {
-      await IOUtils.writeJSON(CONFIG_PATH, this._config);
-    } catch (e) {
-      console.warn("[sine-workspaces] save failed:", e);
-    }
+  async save(config = this._config) {
+    if (!config) return;
+    await IOUtils.writeJSON(CONFIG_PATH, config, { tmpPath: CONFIG_PATH + ".tmp" });
+    this._config = config;
+  },
+
+  // Publish a new workspace only once the write has succeeded. Callers can
+  // then roll back any tabs staged for it if the profile isn't writable.
+  async addWorkspace(workspace) {
+    await this.save({ ...this.config, workspaces: [...this.workspaces, workspace] });
+    this.bumpNonce();
   },
 
   _normalize(raw) {
@@ -147,6 +153,19 @@ const Store = {
   },
 
   // ---- per-tab membership (persisted via SessionStore) --------------------
+
+  treeData(tab) {
+    try {
+      const value = SessionStore.getCustomTabValue(tab, TREE_KEY);
+      return value ? JSON.parse(value) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  setTreeData(tab, data) {
+    SessionStore.setCustomTabValue(tab, TREE_KEY, JSON.stringify(data));
+  },
 
   getTabWorkspace(tab) {
     try {

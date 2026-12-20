@@ -12,6 +12,7 @@ Item {
     // embedded=true when hosted inside SettingsMenu's content pane: the outer page
     // already paints a backdrop and shows a "Settings" header + sidebar, so this
     // component drops its own backdrop/header and fills the pane from the top.
+    property var settings
     property bool embedded: false
     signal closeRequested()
 
@@ -106,6 +107,36 @@ Item {
             id: col
             width: parent.width
             spacing: 8
+
+            Row {
+                width: col.width
+                spacing: root.theme.orbitGap
+                OrbitButton {
+                    theme: root.theme
+                    icon: "refresh"
+                    label: root.acc?.cal?.loading ? "Syncing…" : "Sync now"
+                    enabled: !!root.acc?.cal && !root.acc.cal.loading && !root.acc.busy
+                    onTriggered: root.acc.cal.fetch()
+                }
+                Text {
+                    width: parent.width - x
+                    anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
+                    text: root.acc?.cal?.fetched ? "Last synced " + root.acc.cal.fetched : "No sync recorded"
+                    color: root.theme.textDim
+                    font.family: root.theme.orbitSans
+                    font.pixelSize: root.theme.orbitText
+                }
+            }
+            Text {
+                width: col.width
+                visible: !!root.acc?.cal?.lastError
+                wrapMode: Text.WordWrap
+                text: root.acc?.cal?.lastError || ""
+                color: root.theme.danger
+                font.family: root.theme.orbitSans
+                font.pixelSize: root.theme.orbitText
+            }
 
             // ---- existing accounts ----
             Repeater {
@@ -447,6 +478,30 @@ Item {
                             onClicked: root.protonForm = false
                         }
                         Behavior on color { ColorAnimation { duration: root.theme.animFast } }
+                    }
+                }
+            }
+            Text {
+                visible: !!root.settings && (root.acc?.cal?.calendarKeys.length || 0) > 0
+                text: "Calendars"
+                color: root.theme.text
+                font.family: root.theme.orbitSerif
+                font.pixelSize: root.theme.orbitHeading
+                topPadding: root.theme.orbitGapWide
+            }
+            Repeater {
+                model: root.settings ? root.acc?.cal?.calendarKeys || [] : []
+                OrbitButton {
+                    id: calendarChoice
+                    required property string modelData
+                    width: col.width
+                    theme: root.theme
+                    icon: checked ? "check" : "close"
+                    label: modelData.split("\n").filter(Boolean).filter((name, i, all) => all.indexOf(name) === i).join(" · ")
+                    checked: !root.settings.orbitHiddenCalendars.includes(modelData)
+                    onTriggered: {
+                        const hidden = root.settings.orbitHiddenCalendars;
+                        root.settings.orbitHiddenCalendars = checked ? hidden.concat([modelData]) : hidden.filter(key => key !== modelData);
                     }
                 }
             }

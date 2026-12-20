@@ -17,6 +17,7 @@ Rectangle {
     // shows while the input holds focus.
     readonly property bool kbFocusable: true
     property bool kbFocused: false
+    function clear() { input.clear(); }
     function keyClick() { input.forceActiveFocus(); }
 
     implicitHeight: 34

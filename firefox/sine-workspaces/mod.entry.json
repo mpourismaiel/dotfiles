@@ -2,7 +2,7 @@
   "id": "sine-workspaces",
   "name": "Sine Workspaces",
   "author": "mahdi",
-  "description": "Sidebery-style workspaces for Firefox native vertical tabs: a nav-bar switcher that hides/shows each workspace's tabs (pinned + normal + groups), with URL rules and per-workspace containers.",
+  "description": "Workspaces for Firefox vertical tabs with nested branches, parking, global search, duplicate suggestions, snapshots and container-aware URL rules.",
   "version": "0.1.0",
   "homepage": "",
   "style": {

@@ -1,9 +1,73 @@
-# Quickshell Capture — Screenshot + Screen Record (Flameshot-style, pill-integrated)
+# Sidecar, Whiteboard and screen recording
 
-Design/implementation spec. Personal use, KWin/Wayland/Plasma 6.7, Quickshell 0.3.0.
-This file is the source of truth for the build. Ticked decisions below are final unless the user says otherwise.
+## Current workflow
 
-## ARCHITECTURE (current — fully in the pill)
+Use Print Screen or `qs -p ~/.config/quickshell/pill/init.qml ipc call pill screenshot`.
+Spectacle grabs the current monitor, including any open pill panel. The
+editor freezes that monitor. `screenshotRegion` reuses the last custom
+crop in this session. `captureCancel` leaves the editor.
+
+Drag on a full-screen grab to draw a region. Use the arrow cursor to move
+the selection or an annotation. Drag the grips to resize. Press **R** to
+draw a new region anywhere while retaining the annotations. **Screen**
+restores the whole grab. **Last area** restores the previous custom region.
+Drag the dotted handle to move Sidecar out of the way.
+
+**N** places consecutive numbered markers. **P**, **A**, **T**, **V** and
+**E** select pen, arrow, text, cursor and eraser. More tools include a
+highlighter, straight line and filled rectangle. Pick the colour dot to
+change style. **Ctrl+Z** undoes an annotation, **Ctrl+Shift+Z** and
+**Ctrl+Y** redo it. Numbering resumes after the largest remaining number.
+
+**Ctrl+C** copies the cropped PNG. **Ctrl+S** saves under
+`~/Pictures/Screenshots` and attempts to copy it. The notification can
+open the file or send it to Whiteboard. **Board** or **Ctrl+B** skips the
+notification and opens the annotated crop on a new page directly. Sidecar
+marks become part of the picture. New board strokes stay editable.
+
+## Whiteboard
+
+Tools → Whiteboard or the `whiteboard` IPC command toggles the floating
+board. Drag the header to move it and the bottom right corner to resize it.
+The frame is the only area that takes pointer input. **Esc** dismisses the
+current picker or hides the board. Click the page title to rename it.
+**Ctrl+N** adds a page. Use Page Up and Page Down to switch pages.
+
+Slate has a dark canvas. Trace shows the live desktop with any imported
+picture at half opacity. The eye hides the picture completely and brings
+it back. Use the wheel to zoom around the pointer and middle-drag or hold
+Space to pan. Clear removes this page's strokes and leaves the original
+image. Undo restores the strokes. The laser fades without entering history.
+
+In Trace, **Capture** temporarily hides the board, grabs the monitor
+under the pointer with Spectacle and crops to the four corners. Keep the
+pointer on the same monitor until the preview appears. Preview the same
+frame with ink, without annotations or as transparent ink. **New page**
+keeps the selected composition as a new picture. In Slate, **Export**
+offers the current view, the entire page or transparent ink. **Copy**
+places image/png on the Wayland clipboard. **Save PNG** writes to
+`~/Pictures/Screenshots`.
+
+## Files and dependencies
+
+Install `spectacle`, `wl-clipboard` and `python-pyqt6`. The QML overlay
+owns keyboard focus and renders its composite without toolbars. A one-shot
+`studiobridge.py` job uses QImage and QPainter for native pixel cropping,
+drawing and clipboard output. Preview images and up to 16 clipboard-only
+screenshots live under `$XDG_RUNTIME_DIR/pill-studio`. The shell state
+directory holds `whiteboard.json` and `board-images/`. These include the
+images you send to the board. Hiding or restarting keeps them. Undo stacks
+live only in memory.
+
+Recording continues to use `record`, `recordStop` and the existing
+`RecordControls`, `RecordCanvas` and `RecordController` components.
+
+## Historical design and recording notes
+
+The notes below document earlier versions, including the retired
+screenshot toolbar in the pill. The current editor is described above.
+
+## Original capture architecture
 
 Everything lives in `pill/` (the standalone `capture/` dir was removed). The CONTROLS are a new pill morph;
 the FULLSCREEN part is a separate layer window.

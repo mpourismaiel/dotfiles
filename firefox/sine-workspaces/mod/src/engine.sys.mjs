@@ -21,6 +21,9 @@
 import Store from "./store.sys.mjs";
 import Rules from "./rules.sys.mjs";
 import Containers from "./containers.sys.mjs";
+import { TabTree } from "./tree.sys.mjs";
+import { WorkspaceTools } from "./tools.sys.mjs";
+import { WorkspaceSnapshots } from "./snapshots.sys.mjs";
 
 // Genuine "fresh tab" pages. A bare about:blank / "" is deliberately excluded:
 // Firefox's real new tab is about:newtab/home, so a bare about:blank with no
@@ -31,10 +34,15 @@ export class WorkspacesController {
   constructor(win) {
     this.win = win;
     this.gBrowser = win.gBrowser;
+    this.tree = new TabTree(this);
+    this.tools = new WorkspaceTools(this);
+    this.snapshots = new WorkspaceSnapshots(this);
     this.activeId = null;
     this.lastActiveByWs = new Map(); // wsId -> tab (remembered active tab)
     this.listeners = new Set();
-    this._pendingRule = new WeakSet(); // brand-new tabs awaiting one-shot rule eval
+    // Keep the original selection until the first real navigation, in case
+    // a typed URL routes away. Never retain a closed source tab.
+    this._pendingRule = new WeakMap();
     this._adopt = null; // { wsId, manual } for the next tab WE open (see #openTab)
     this._switching = false;
     this._boundHandlers = {};
@@ -72,17 +80,22 @@ export class WorkspacesController {
     }
     Store.setLastActiveId(this.activeId);
 
+    this.tree.init();
     this.#wire();
     this.applyVisibility();
     this.emit();
   }
 
   destroy() {
+    this.tools.destroy();
+    this.tree.destroy();
     const c = this.gBrowser.tabContainer;
     c.removeEventListener("TabOpen", this._boundHandlers.open);
     c.removeEventListener("TabClose", this._boundHandlers.close);
     c.removeEventListener("TabSelect", this._boundHandlers.select);
     c.removeEventListener("TabGrouped", this._boundHandlers.grouped);
+    this._restoreAddTab?.();
+    this._restoreRemoveTab?.();
     if (this._tabsProgress) this.gBrowser.removeTabsProgressListener(this._tabsProgress);
     this.listeners.clear();
   }
@@ -99,6 +112,8 @@ export class WorkspacesController {
     c.addEventListener("TabClose", this._boundHandlers.close);
     c.addEventListener("TabSelect", this._boundHandlers.select);
     c.addEventListener("TabGrouped", this._boundHandlers.grouped);
+    this.#installOpenHandler();
+    this.#installCloseHandler();
 
     // Rule fallback for new tabs whose URL wasn't known when they opened (a
     // Ctrl+T tab the user then types into): evaluate once, on the first real
@@ -107,22 +122,23 @@ export class WorkspacesController {
       onLocationChange: (browser, webProgress, _request, location, _flags) => {
         if (!webProgress?.isTopLevel) return;
         const tab = this.gBrowser.getTabForBrowser(browser);
-        if (!tab || !this._pendingRule.has(tab)) return;
+        if (!tab) return;
         const spec = location?.spec || "";
+        this.tools.navigated(tab, spec);
+        if (!this._pendingRule.has(tab)) return;
         if (!spec || spec === "about:blank" || NEWTAB.has(spec)) return;
+        const pending = this._pendingRule.get(tab);
         this._pendingRule.delete(tab); // creation-only: evaluate exactly once
         if (Store.isManual(tab)) return;
         const hit = Rules.match(Store.workspaces, spec);
-        if (!hit) return;
-        // The page has committed, so reopening it in the rule's container
-        // reloads it — fine for the first navigation of a fresh tab.
-        this.#route(tab, {
-          wsId: hit.workspace.id,
-          containerId: Rules.containerFor(hit),
-          url: spec,
-          follow: tab.selected,
-        });
-        this.emit();
+        if (!hit) return this.tools.track(tab, spec);
+        // Removing the old tab inside this callback destroys the native
+        // progress listener while Firefox is still dispatching the event.
+        this.win.setTimeout(() => {
+          if (!tab.isOpen || tab.linkedBrowser !== browser || Store.isManual(tab) ||
+              !Store.hasWorkspace(hit.workspace.id)) return;
+          this.#route(tab, hit, spec, pending);
+        }, 0);
       },
     };
     this.gBrowser.addTabsProgressListener(this._tabsProgress);
@@ -135,11 +151,10 @@ export class WorkspacesController {
     return () => this.listeners.delete(cb);
   }
 
-  emit() {
-    this.#refreshSuccessor();
+  emit(snapshot = null) {
     for (const cb of this.listeners) {
       try {
-        cb(this);
+        cb(this, snapshot);
       } catch (e) {
         console.warn("[sine-workspaces] listener error:", e);
       }
@@ -148,15 +163,28 @@ export class WorkspacesController {
 
   // ---- queries -------------------------------------------------------------
 
-  #isLoaded(tab) {
-    return !tab.hasAttribute("pending") && !tab.hasAttribute("discarded");
+  isLoaded(tab) {
+    return tab.isOpen && !!tab.linkedPanel &&
+      !tab.hasAttribute("pending") && !tab.hasAttribute("discarded");
   }
 
+  // gBrowser.tabs already follows strip order (pins, then flattened groups).
   #tabsFor(wsId) {
-    // Pinned first, then by tab position — the order the shortcuts count from.
-    return [...this.gBrowser.tabs]
-      .filter((t) => !t.closing && (Store.getTabWorkspace(t) || Store.defaultId) === wsId)
-      .sort((a, b) => (b.pinned - a.pinned) || (a.index - b.index));
+    return this.gBrowser.tabs.filter(
+      (t) => !t.closing && (Store.getTabWorkspace(t) || Store.defaultId) === wsId
+    );
+  }
+
+  // Short-lived so native moves, restores and pin changes need no cache invalidation.
+  workspaceTabs() {
+    const snapshot = new Map();
+    for (const tab of this.gBrowser.tabs) {
+      if (tab.closing) continue;
+      const id = Store.getTabWorkspace(tab) || Store.defaultId;
+      if (!snapshot.has(id)) snapshot.set(id, []);
+      snapshot.get(id).push(tab);
+    }
+    return snapshot;
   }
 
   count(wsId) {
@@ -175,32 +203,53 @@ export class WorkspacesController {
   // additionally call hideTab for normal tabs to get proper internal semantics
   // (excluded from Ctrl+Tab, alltabs menu, etc.).
   #setTabHidden(tab, hidden) {
+    hidden ||= this.tree.hidden(tab);
     if (hidden) {
       if (tab.selected) return; // never hide the active tab
-      tab.setAttribute("sine-ws-hidden", "true");
-      if (!tab.pinned) {
+      if (!tab.hasAttribute("sine-ws-hidden")) tab.setAttribute("sine-ws-hidden", "true");
+      if (!tab.pinned && !tab.hidden) {
         try { this.gBrowser.hideTab(tab); } catch (_e) { /* ignore */ }
       }
     } else {
-      tab.removeAttribute("sine-ws-hidden");
-      if (!tab.pinned) {
+      if (tab.hasAttribute("sine-ws-hidden")) tab.removeAttribute("sine-ws-hidden");
+      if (!tab.pinned && tab.hidden) {
         try { this.gBrowser.showTab(tab); } catch (_e) { /* ignore */ }
       }
     }
   }
 
+  syncVisibility(tab) {
+    this.#setTabHidden(tab, (Store.getTabWorkspace(tab) || Store.defaultId) !== this.activeId);
+  }
+
   applyVisibility() {
-    for (const tab of this.gBrowser.tabs) {
-      const wid = Store.getTabWorkspace(tab) || Store.defaultId;
-      this.#setTabHidden(tab, wid !== this.activeId);
-    }
+    for (const tab of this.gBrowser.tabs) this.syncVisibility(tab);
     this.#updateGroups();
   }
 
-  #updateGroups() {
-    let groups = [];
+  select(tab) {
+    if (!tab?.isOpen) return;
+    this.tools.rememberLazyURL(tab);
+    this.tree.reveal(tab);
+    if (tab.group?.collapsed) tab.group.collapsed = false;
+    this.#setTabHidden(tab, false);
+    this.gBrowser.selectedTab = tab;
+  }
+
+  focusOutside(tabs) {
+    const active = this.gBrowser.selectedTab;
+    if (!tabs.includes(active)) return true;
+    const next = this.#nextLoadedNeighbor(active, new Set(tabs)) || this.#freshTab(this.activeId);
+    if (!next) return false;
+    this.select(next);
+    this.emit();
+    return next.selected;
+  }
+
+  #updateGroups(affected = null) {
+    let groups;
     try {
-      groups = this.gBrowser.tabGroups || [];
+      groups = affected || this.gBrowser.tabGroups || [];
     } catch (_e) {
       return;
     }
@@ -209,7 +258,7 @@ export class WorkspacesController {
         const allHidden = [...group.tabs].every(
           (t) => t.hidden || t.hasAttribute("sine-ws-hidden")
         );
-        group.hidden = allHidden;
+        if (group.hidden !== allHidden) group.hidden = allHidden;
       } catch (_e) {
         /* best-effort */
       }
@@ -264,7 +313,9 @@ export class WorkspacesController {
   // unless the whole group is going with them.
   #detachFromGroups(tabs, wsId) {
     const moving = new Set(tabs);
-    for (const tab of tabs) {
+    // ungroupTab inserts directly after the folder on every call.
+    // Detach from the end so a partial folder keeps its original order.
+    for (const tab of [...tabs].sort((a, b) => b.index - a.index)) {
       const group = tab.group;
       if (!group || this.#groupWorkspace(group, tab) === wsId) continue;
       if ((group.tabs || []).every((t) => moving.has(t))) continue;
@@ -283,81 +334,143 @@ export class WorkspacesController {
     if (wsId === this.activeId) return;
 
     const prevSel = this.gBrowser.selectedTab;
-    const prevIndex = prevSel?.index ?? 0;
-    if (prevSel && Store.getTabWorkspace(prevSel) === this.activeId) {
-      this.lastActiveByWs.set(this.activeId, prevSel);
+    const snapshot = this.workspaceTabs();
+    const leaving = snapshot.get(this.activeId) || [];
+    const entering = snapshot.get(wsId) || [];
+    if (leaving.includes(prevSel)) this.lastActiveByWs.set(this.activeId, prevSel);
+
+    // Create a fallback before touching visibility. A failed open should leave
+    // the current workspace intact, and a discarded tab must never be selected.
+    const target = this.#loadedTarget(wsId, entering) || this.#freshTab(wsId);
+    if (!target) return;
+    if (!entering.includes(target)) {
+      entering.push(target);
+      snapshot.set(wsId, entering);
     }
 
     this._switching = true;
     try {
-      this.activeId = wsId;
-      Store.setLastActiveId(wsId);
-      // Show the target workspace's tabs first so we can safely select one.
-      for (const tab of this.#tabsFor(wsId)) this.#setTabHidden(tab, false);
-      this.#pickAndSelect(wsId, prevIndex);
-      // Now hide everything that isn't in the active workspace.
-      for (const tab of this.gBrowser.tabs) {
-        const wid = Store.getTabWorkspace(tab) || Store.defaultId;
-        if (wid !== this.activeId) this.#setTabHidden(tab, true);
+      // Selection may flush layout. Swap the lists first, keeping the old
+      // selection visible until Firefox accepts the new one. The target now
+      // has its final neighbors when Firefox scrolls it into view.
+      const groups = new Set();
+      for (const tab of leaving) {
+        if (tab !== prevSel) this.#setTabHidden(tab, true);
+        if (tab.group) groups.add(tab.group);
       }
-      this.#updateGroups();
+      for (const tab of entering) {
+        this.#setTabHidden(tab, false);
+        if (tab.group) groups.add(tab.group);
+      }
+      this.#updateGroups(groups);
+      this.gBrowser.selectedTab = target;
+      if (this.gBrowser.selectedTab !== target) {
+        // Firefox can refuse a switch during a modal dialog.
+        this.applyVisibility();
+        return;
+      }
+      this.activeId = wsId;
+      this.lastActiveByWs.set(wsId, target);
+      Store.setLastActiveId(wsId);
+      if (prevSel && prevSel !== target) {
+        this.#setTabHidden(prevSel, true);
+        if (prevSel.group) this.#updateGroups([prevSel.group]);
+      }
     } finally {
       this._switching = false;
     }
-    this.emit();
+    this.emit(snapshot);
   }
 
-  // The active-tab resolution cascade (see grill answers #5 and #6).
-  #pickAndSelect(wsId, refIndex) {
-    const inWs = this.#tabsFor(wsId);
-
-    // 0. Empty workspace → open a fresh tab in it (q6). Must come before the
-    //    "all-unloaded → jump elsewhere" branch, which is only for non-empty ones.
-    if (inWs.length === 0) {
-      const fresh = this.newTabInWorkspace(wsId, { select: false });
-      if (fresh) this.gBrowser.selectedTab = fresh;
-      return;
+  // Use the destination's own remembered position. On a tie prefer the next
+  // tab. Only an explicit user selection may wake a pending/discarded page.
+  #loadedTarget(wsId, tabs) {
+    const index = Math.max(0, tabs.indexOf(this.lastActiveByWs.get(wsId)));
+    for (let distance = 0; distance < tabs.length; distance++) {
+      const next = tabs[index + distance];
+      if (next && !this.tree.hidden(next) && this.isLoaded(next)) return next;
+      const prev = tabs[index - distance];
+      if (distance && prev && !this.tree.hidden(prev) && this.isLoaded(prev)) return prev;
     }
-
-    // 1. Remembered last-active tab, if still valid.
-    let target = this.lastActiveByWs.get(wsId);
-    if (!this.#valid(target, wsId)) target = null;
-
-    // 2. Closest loaded tab in the workspace.
-    if (!target) target = this.#closest(inWs.filter((t) => this.#isLoaded(t)), refIndex);
-
-    // 3. Closest tab in the workspace even if unloaded — selecting loads it.
-    //    (This is the common case right after a restart, when session-restore
-    //    brings tabs back lazy/discarded. We always land IN the target workspace.)
-    if (!target) target = this.#closest(inWs, refIndex);
-
-    // 4. Absolute fallback (shouldn't happen for a non-empty ws): fresh tab.
-    if (!target) target = this.newTabInWorkspace(wsId, { select: false });
-
-    if (target) this.gBrowser.selectedTab = target;
-  }
-
-  #valid(tab, wsId) {
-    return (
-      tab &&
-      !tab.closing &&
-      this.gBrowser.tabs.includes(tab) &&
-      (Store.getTabWorkspace(tab) || Store.defaultId) === wsId
-    );
-  }
-
-  #closest(tabs, refIndex) {
-    if (!tabs.length) return null;
-    return tabs.reduce((best, t) =>
-      Math.abs(t.index - refIndex) < Math.abs(best.index - refIndex) ? t : best
-    );
+    return null;
   }
 
   // ---- tab lifecycle -------------------------------------------------------
 
+  // Resolve known URLs BEFORE insertion. A TabOpen listener alone is too
+  // late: Firefox has already joined the opener's folder by then. Preserve
+  // the original load (including its principal, referrer and POST data).
+  #installOpenHandler() {
+    const browser = this.gBrowser;
+    const add = browser.addTab;
+    const wrapped = (url, options = {}) => {
+      if (this._adopt || options.insertTab === false || options.createLazyBrowser ||
+          options.skipLoad || options.pinned || typeof url !== "string") {
+        return add.call(browser, url, options);
+      }
+      const fresh = NEWTAB.has(url);
+      if (!fresh && (!url || url === "about:blank" || /^(about|chrome|resource):/i.test(url))) {
+        return add.call(browser, url, options);
+      }
+
+      const opts = { ...options };
+      const external = !!opts.fromExternal;
+      const related = opts.relatedToCurrent ?? !!opts.referrerInfo?.originalReferrer;
+      const opener = opts.openerBrowser && browser.getTabForBrowser(opts.openerBrowser);
+      // Ctrl+T has no opener. Use the selection for position, independently
+      // of Firefox's related-tab rules for inheriting the page's container.
+      const source = opener || browser.selectedTab;
+      const group = opts.tabGroup || source?.group;
+      const origin = this.#groupWorkspace(group) || Store.getTabWorkspace(source) || this.activeId;
+      const hit = fresh ? null : Rules.match(Store.workspaces, url);
+      const wsId = hit?.workspace.id || origin;
+      const def = Store.getWorkspace(wsId)?.containerId;
+      let container = null;
+      if (hit) container = Rules.containerFor(hit);
+      else if (external || (!opener && !related)) container = Number(def || 0);
+      if (external) container ??= 0;
+
+      // Preserve explicit containers. For external links Firefox's guessed
+      // context isn't an explicit choice, so enforce the destination exactly.
+      let provisional = false;
+      if ((external || !opts.userContextId) && container != null &&
+          (container === 0 || Containers.exists(container))) {
+        opts.userContextId = container;
+        provisional = fresh && !!container;
+      }
+      let parent = null;
+      if (wsId !== origin) {
+        // Firefox uses tabGroup ?? openerTab.group. A false value opts out
+        // of inheritance, and an explicit index bypasses insertAfterCurrent.
+        opts.tabGroup = false;
+        opts.elementIndex = undefined;
+        opts.tabIndex = Infinity;
+      } else if (source?.isOpen && !opts.bulkOrderedOpen && !external &&
+                 opts.tabIndex == null && opts.elementIndex == null &&
+                 (!opts.tabGroup || opts.tabGroup === source.group)) {
+        const child = !fresh && (opener || related);
+        const anchor = child ? source : this.tree.branch(source).at(-1);
+        opts.tabIndex = source.pinned ? browser.pinnedTabCount
+          : (anchor.splitview?.tabs.at(-1) || anchor).index + 1;
+        opts.tabGroup = source.pinned ? false : source.group;
+        if (!source.pinned && !source.splitview) {
+          parent = child ? source : this.tree.parent(source);
+        }
+      }
+      opts.eventDetail = {
+        ...opts.eventDetail,
+        sineWorkspace: { wsId, provisional, fresh, parent, url },
+      };
+      return add.call(browser, url, opts);
+    };
+    browser.addTab = wrapped;
+    this._restoreAddTab = () => {
+      if (browser.addTab === wrapped) browser.addTab = add;
+    };
+  }
+
   #onTabOpen(tab, detail) {
-    // A tab we opened ourselves (#openTab: the API, container reopens) comes
-    // pre-routed — tag it and skip rules / container defaults / placement.
+    // Internal opens and restored tabs already have an explicit destination.
     const adopt = this._adopt;
     if (adopt) {
       this._adopt = null;
@@ -365,123 +478,83 @@ export class WorkspacesController {
       Store.setManual(tab, adopt.manual);
       return;
     }
-    // Restored / duplicated tabs already carry a persisted tag — keep it.
-    if (Store.getTabWorkspace(tab)) return;
+    if (Store.getTabWorkspace(tab)) {
+      this.tree.scheduleRestore();
+      this.emit();
+      return;
+    }
 
-    // A tab opened inside a folder (e.g. a link from a grouped tab) belongs to
-    // the folder's workspace.
-    Store.setTabWorkspace(tab, this.#groupWorkspace(tab.group, tab) || this.activeId);
+    const plan = detail?.sineWorkspace;
+    const wsId = plan?.wsId || this.#groupWorkspace(tab.group, tab) || this.activeId;
+    Store.setTabWorkspace(tab, wsId);
     Store.setManual(tab, false);
-    this._pendingRule.add(tab);
-
-    // Captured now because Firefox can clear openerTab as related tabs chain.
-    const opener = tab.openerTab || null;
-    const external = !!detail?.fromExternal;
-    // Deferred so it runs after Firefox finishes inserting the tab and has
-    // put the destination URL in userTypedValue.
-    this.win.setTimeout(() => this.#routeNewTab(tab, opener, external), 0);
+    if (plan?.parent) this.tree.attach(tab, plan.parent);
+    if (!plan || plan.fresh) {
+      this._pendingRule.set(tab, {
+        source: this.gBrowser.selectedTab ? new WeakRef(this.gBrowser.selectedTab) : null,
+        provisional: plan?.provisional,
+      });
+    }
+    if (wsId !== this.activeId) this.#setTabHidden(tab, true);
+    if (plan && !plan.fresh) this.tools.track(tab, plan.url, { opening: true });
+    // Firefox selects foreground opens after TabOpen. External launches
+    // should also follow when the caller initially opened in the background.
+    if (detail?.fromExternal) {
+      this.win.setTimeout(() => {
+        if (tab.isOpen && !tab.selected && !Store.isManual(tab)) this.gBrowser.selectedTab = tab;
+      }, 0);
+    }
     this.emit();
   }
 
-  // Decide where a fresh tab lives. Its URL is known now for links (external
-  // or from a page): the first matching rule picks workspace + container.
-  // With no match it stays in its workspace (the active one, or its folder's)
-  // and — unless it was opened FROM a page, which inherits that page's
-  // container — gets the workspace's default container. External links always
-  // take you to wherever they land; so does a selected tab a rule moves.
-  // For external links the container is authoritative (none if neither rule
-  // nor workspace names one): Firefox otherwise guesses one from tabs already
-  // open on the same host (URILoadingHelper.guessUserContextId).
-  #routeNewTab(tab, opener, external) {
-    try {
-      if (!tab || tab.closing || !this.gBrowser.tabs.includes(tab)) return;
-      const browser = tab.linkedBrowser;
-      const pending = browser?.userTypedValue || "";
-      const spec = browser?.currentURI?.spec ?? "";
-      const url = pending || (spec !== "about:blank" && !NEWTAB.has(spec) ? spec : "");
-
-      let wsId = Store.getTabWorkspace(tab) || this.activeId;
-      let containerId = null;
-      let matched = false;
-      if (url) {
-        this._pendingRule.delete(tab); // the one-shot rule evaluation is now
-        const hit = Store.isManual(tab) ? null : Rules.match(Store.workspaces, url);
-        if (hit) {
-          matched = true;
-          wsId = hit.workspace.id;
-          containerId = Rules.containerFor(hit);
-        }
-      }
-      if (!matched && !opener) {
-        const def = Store.getWorkspace(wsId)?.containerId;
-        containerId = def ? Number(def) : null;
-      }
-      // A reopen needs a destination that hasn't committed yet: the typed /
-      // external URL, or a genuine new-tab page. A bare about:blank with no
-      // destination is a special trusted tab (Customize Toolbar, view-source)
-      // and is left alone.
-      const reopenUrl = pending || (NEWTAB.has(spec) ? "about:newtab" : "");
-
-      const t = this.#route(tab, {
-        wsId,
-        containerId: external ? containerId ?? 0 : containerId,
-        force: external,
-        url: reopenUrl,
-        follow: external || (matched && tab.selected),
-      });
-      this.#placeNewTab(t, opener);
-      this.emit();
-    } catch (e) {
-      console.warn("[sine-workspaces] routeNewTab failed:", e);
+  // Late URL (e.g. typing into Ctrl+T). Only a workspace default can be
+  // overridden by a rule once the tab already has a container.
+  #route(tab, hit, url, { source, provisional }) {
+    const wsId = hit.workspace.id;
+    const containerId = Rules.containerFor(hit);
+    const origin = Store.getTabWorkspace(tab);
+    const previous = source?.deref();
+    if (wsId !== origin && this.lastActiveByWs.get(origin) === tab &&
+        previous?.isOpen && Store.getTabWorkspace(previous) === origin) {
+      this.lastActiveByWs.set(origin, previous);
     }
-  }
-
-  // Put a tab in workspace `wsId` and (if it has none yet) container
-  // `containerId`. A tab's container can't change in place, so that reopens
-  // `url` in a new tab at the same spot and closes the old one. A tab that
-  // already has a container (a Multi-Account-Containers site assignment, an
-  // explicit "open in container") keeps it — that also rules out reopen
-  // ping-pong with MAC — unless `force` (external links: containerId is then
-  // exact, 0 meaning none). `follow` selects the tab and switches to its
-  // workspace; otherwise a tab landing in another workspace is hidden.
-  // Returns the (possibly new) tab.
-  #route(tab, { wsId, containerId, url, follow, force = false }) {
     let t = tab;
     const current = parseInt(tab.getAttribute("usercontextid") || "0", 10);
-    const wanted = force
-      ? containerId !== current && (containerId === 0 || Containers.exists(containerId))
-      : containerId > 0 && current === 0 && Containers.exists(containerId);
+    const wanted = containerId != null && containerId !== current &&
+      (provisional || current === 0) &&
+      (containerId === 0 || Containers.exists(containerId));
     if (wanted && url) {
       t = this.#reopen(tab, url, { userContextId: containerId, wsId, manual: false }) || tab;
     }
     if (Store.getTabWorkspace(t) !== wsId) {
-      this.#detachFromGroups([t], wsId);
+      this.tree.separate([t]);
+      if (t.group) this.gBrowser.ungroupTab(t);
       Store.setTabWorkspace(t, wsId);
+      this.moveToWorkspaceEnd(t);
     }
-    if (follow) {
-      if (!t.selected) this.gBrowser.selectedTab = t; // #onTabSelect switches
-      else if (wsId !== this.activeId) this.#activate(wsId, t);
-    } else {
-      this.#setTabHidden(t, wsId !== this.activeId);
-    }
+    // Only a container replacement is about to load this address again.
+    this.tools.track(t, url, { opening: t !== tab });
+    if (t.selected && wsId !== this.activeId) return this.#activate(wsId, t);
+    this.#setTabHidden(t, wsId !== this.activeId);
     this.#updateGroups();
-    return t;
+    this.emit();
   }
 
-  // Replace `tab` with a fresh one loading `url` in another container: same
-  // position, same folder, same selection. Returns the new tab (null on error).
+  // The old folder and index only make sense inside the same workspace.
   #reopen(tab, url, { userContextId, wsId, manual }) {
+    const local = wsId === (Store.getTabWorkspace(tab) || Store.defaultId);
     const newTab = this.#openTab(url, {
       wsId,
       manual,
       userContextId,
-      tabIndex: tab.index + 1,
-      tabGroup: tab.group || undefined,
+      tabIndex: local ? tab.index + 1 : Infinity,
+      tabGroup: local ? tab.group : false,
       inBackground: !tab.selected,
     });
     if (!newTab) return null;
+    if (local) this.tree.replace(tab, newTab);
     if (tab.selected) this.gBrowser.selectedTab = newTab;
-    this.gBrowser.removeTab(tab);
+    this.gBrowser.removeTab(tab, { animate: false, skipSessionStore: true });
     return newTab;
   }
 
@@ -498,41 +571,6 @@ export class WorkspacesController {
     }
   }
 
-  // Place a freshly-opened tab within its workspace. Skips pinned and grouped
-  // tabs (respect the group). A link-opened tab goes next to its opener when
-  // both share a workspace; otherwise (blank tabs, rule-moved tabs) it goes to
-  // the end of its workspace.
-  #placeNewTab(tab, opener) {
-    try {
-      if (!tab || tab.closing || tab.pinned || tab.group) return;
-      if (!this.gBrowser.tabs.includes(tab)) return;
-      const wsOf = (t) => Store.getTabWorkspace(t) || Store.defaultId;
-      if (opener && !opener.closing && this.gBrowser.tabs.includes(opener) && wsOf(opener) === wsOf(tab)) {
-        this.#placeAfterOpener(tab, opener);
-      } else {
-        this.moveToWorkspaceEnd(tab);
-      }
-    } catch (e) {
-      console.warn("[sine-workspaces] placeNewTab failed:", e);
-    }
-  }
-
-  // A link-opened tab sits immediately after the tab it came from. If that tab
-  // is pinned, the link tab can't live among the pinned tabs, so it's prepended
-  // to the workspace's non-pinned tabs instead.
-  #placeAfterOpener(tab, opener) {
-    const wsId = Store.getTabWorkspace(tab) || Store.defaultId;
-    if (opener.pinned) {
-      const normals = this.#tabsFor(wsId).filter((t) => t !== tab && !t.pinned);
-      if (!normals.length) return; // tab is the only non-pinned one — already fine
-      const first = normals[0]; // #tabsFor sorts by index ascending
-      if (tab.index > first.index) this.gBrowser.moveTabTo(tab, { tabIndex: first.index });
-    } else {
-      const target = tab.index > opener.index ? opener.index + 1 : opener.index;
-      if (tab.index !== target) this.gBrowser.moveTabTo(tab, { tabIndex: target });
-    }
-  }
-
   // Move a tab so it sits just after the last (non-pinned) tab of its
   // workspace. No-op when there are no other normal tabs (Firefox already
   // appends at the end). Public: the script API uses it to order tabs.
@@ -540,7 +578,7 @@ export class WorkspacesController {
     const wsId = Store.getTabWorkspace(tab) || Store.defaultId;
     const peers = this.#tabsFor(wsId).filter((t) => t !== tab && !t.pinned);
     if (!peers.length) return;
-    const last = peers[peers.length - 1]; // #tabsFor sorts by index ascending
+    const last = peers[peers.length - 1];
     const target = tab.index > last.index ? last.index + 1 : last.index;
     if (tab.index !== target) {
       this.gBrowser.moveTabTo(tab, { tabIndex: target, forceUngrouped: !tab.group });
@@ -548,60 +586,79 @@ export class WorkspacesController {
   }
 
   #onTabClose(tab) {
+    this.tree.remove(tab);
     this.lastActiveByWs.forEach((v, k) => {
       if (v === tab) this.lastActiveByWs.delete(k);
     });
-    // If the active tab is closing, choose its replacement ourselves — the
-    // closest still-loaded tab in the workspace — rather than leaving whatever
-    // positional neighbor Firefox selects, which may be an unloaded tab.
-    // If the active tab of the current workspace is closing, re-pick per cascade.
-    // (Firefox usually beats us to it via the successor tab we keep set — see
-    // #refreshSuccessor — but this covers the cases where it doesn't, e.g. the
-    // workspace just went empty.)
-    if (tab.selected && (Store.getTabWorkspace(tab) || Store.defaultId) === this.activeId) {
-      this.win.setTimeout(() => {
-        const sel = this.gBrowser.selectedTab;
-        if (!sel || (Store.getTabWorkspace(sel) || Store.defaultId) !== this.activeId) {
-          this.#pickAndSelect(this.activeId, tab.index);
-          this.applyVisibility();
-        }
-        this.emit();
-      }, 0);
-    } else {
-      this.emit();
-    }
+    this.emit();
   }
 
-  // Keep the selected tab's "successor" pointed at the closest still-loaded tab
-  // in its workspace. Firefox selects a closing tab's successor first of all
-  // (tabbrowser._findTabToBlurTo), so this makes closing the active tab land on
-  // the nearest loaded neighbor (a pinned tab counts) instead of whatever
-  // positional — possibly unloaded — tab Firefox would otherwise pick. Falls
-  // back to the closest tab of any load state; clears the successor if the tab
-  // is alone in its workspace (so an empty workspace is handled by #onTabClose).
-  #refreshSuccessor() {
-    try {
-      const tab = this.gBrowser.selectedTab;
-      if (!tab || tab.closing) return;
-      const wsId = Store.getTabWorkspace(tab) || Store.defaultId;
-      const peers = this.#tabsFor(wsId).filter((t) => t !== tab && !t.closing);
-      let succ = this.#closest(peers.filter((t) => this.#isLoaded(t)), tab.index);
-      if (!succ) succ = this.#closest(peers, tab.index);
-      this.gBrowser.setSuccessor(tab, succ || null);
-    } catch (e) {
-      console.warn("[sine-workspaces] refreshSuccessor failed:", e);
+  // Use visible strip order, so collapsed folders and other workspaces
+  // cannot steal focus. A move can take several neighboring tabs with it.
+  #nextLoadedNeighbor(tab, moving = null) {
+    const tabs = this.gBrowser.tabs;
+    const index = tabs.indexOf(tab);
+    const eligible = t => !moving?.has(t) && t.visible &&
+      !t.hasAttribute("sine-ws-hidden") && this.isLoaded(t) &&
+      (Store.getTabWorkspace(t) || Store.defaultId) === this.activeId;
+    for (let i = index + 1; i < tabs.length; i++) {
+      if (eligible(tabs[i])) return tabs[i];
     }
+    for (let i = index - 1; i >= 0; i--) {
+      if (eligible(tabs[i])) return tabs[i];
+    }
+    return null;
+  }
+
+  // Firefox chooses before TabClose. Set the successor immediately before
+  // native removal, so a reorder, discard, pin or restore cannot leave it stale.
+  // This also avoids rescanning every tab on every selection or badge change.
+  #installCloseHandler() {
+    const browser = this.gBrowser;
+    const remove = browser.removeTab;
+    const wrapped = (tab, options) => {
+      if (!tab?.selected || tab.closing || this._switching || this.win.closed) {
+        return remove.call(browser, tab, options);
+      }
+      let target = this.#nextLoadedNeighbor(tab);
+      // Firefox considers a window with only hidden peers empty. Keep those
+      // workspaces intact, but honor native behavior for the actual last tab.
+      let fresh = null;
+      if (!target && browser.tabs.some((t) => t !== tab && t.isOpen)) {
+        fresh = this.#freshTab(this.activeId);
+        target = fresh;
+      }
+      if (!target) return remove.call(browser, tab, options);
+      const previous = browser.getSuccessor(tab);
+      browser.setSuccessor(tab, target);
+      try {
+        return remove.call(browser, tab, options);
+      } finally {
+        // A beforeunload prompt may have cancelled the close.
+        if (tab.isConnected && !tab.closing) {
+          browser.setSuccessor(tab, previous?.isConnected ? previous : null);
+          if (fresh?.isConnected && !fresh.selected && fresh.isEmptyIgnoringLoad) {
+            remove.call(browser, fresh, { animate: false, skipSessionStore: true });
+          }
+        }
+      }
+    };
+    browser.removeTab = wrapped;
+    this._restoreRemoveTab = () => {
+      if (browser.removeTab === wrapped) browser.removeTab = remove;
+    };
   }
 
   #onTabSelect(tab) {
+    this.tools.selected(tab);
     if (this._switching) return;
+    this.tree.reveal(tab);
     // Selecting a tab that lives in another workspace switches to that workspace.
     const wid = Store.getTabWorkspace(tab) || Store.defaultId;
     if (wid !== this.activeId && Store.hasWorkspace(wid)) {
       this.#activate(wid, tab);
     } else {
       this.lastActiveByWs.set(this.activeId, tab);
-      this.#refreshSuccessor();
     }
   }
 
@@ -619,6 +676,7 @@ export class WorkspacesController {
   // Move a tab into a workspace. `manual` marks it sticky (rules stop touching it).
   assignTab(tab, wsId, manual = true) {
     if (!Store.hasWorkspace(wsId)) return;
+    if (Store.getTabWorkspace(tab) !== wsId) this.tree.separate([tab]);
     this.#detachFromGroups([tab], wsId);
     Store.setTabWorkspace(tab, wsId);
     if (manual) Store.setManual(tab, true);
@@ -638,38 +696,46 @@ export class WorkspacesController {
     );
     if (!list.length) return;
 
-    const movedActive = list.includes(this.gBrowser.selectedTab);
-    const refIndex = this.gBrowser.selectedTab?.index ?? 0;
+    const active = this.gBrowser.selectedTab;
+    let replacement = null;
+    if (wsId !== this.activeId && list.includes(active)) {
+      replacement = this.#nextLoadedNeighbor(active, new Set(list)) || this.#freshTab(this.activeId);
+      if (!replacement) return;
+    }
 
+    if (list.some(t => Store.getTabWorkspace(t) !== wsId)) this.tree.separate(list);
     this.#detachFromGroups(list, wsId);
     for (const tab of list) {
       Store.setTabWorkspace(tab, wsId);
       Store.setManual(tab, true);
     }
 
-    if (movedActive && wsId !== this.activeId) {
-      this.#pickAndSelect(this.activeId, refIndex);
-    }
+    if (replacement) this.gBrowser.selectedTab = replacement;
 
     for (const tab of list) this.#setTabHidden(tab, wsId !== this.activeId);
     this.#updateGroups();
     this.emit();
   }
 
+  // Explicit insertion at the end prevents Firefox inheriting the selected
+  // tab's folder, even with browser.tabs.insertAfterCurrent enabled.
+  #freshTab(wsId) {
+    const id = Store.getWorkspace(wsId)?.containerId;
+    const userContextId = id && Containers.exists(id) ? Number(id) : 0;
+    const tab = this.#openTab("about:newtab", {
+      wsId, userContextId, tabIndex: Infinity, inBackground: true,
+    });
+    if (tab) {
+      this._pendingRule.set(tab, { provisional: !!userContextId });
+    }
+    return tab;
+  }
+
   newTabInWorkspace(wsId, { select = true } = {}) {
-    const ws = Store.getWorkspace(wsId);
-    const opts = {};
-    if (ws?.containerId && Containers.exists(ws.containerId)) {
-      opts.userContextId = Number(ws.containerId);
-    }
-    const tab = this.#addTab("about:newtab", opts);
+    const tab = this.#freshTab(wsId);
     if (!tab) return null;
-    Store.setTabWorkspace(tab, wsId);
-    Store.setManual(tab, false);
-    if (select) {
-      this.#setTabHidden(tab, false);
-      this.gBrowser.selectedTab = tab;
-    }
+    if (select) this.gBrowser.selectedTab = tab;
+    else this.#setTabHidden(tab, wsId !== this.activeId);
     this.emit();
     return tab;
   }
@@ -682,21 +748,24 @@ export class WorkspacesController {
 
   // Open URLs straight into a workspace (+ container, + folder) without
   // touching selection. `lazy` tabs don't load until clicked. Returns the tabs.
-  openTabs(entries, { wsId, userContextId = 0, group = null, lazy = true }) {
+  openTabs(entries, { wsId, userContextId = 0, group = null, lazy = true, restoring = false }) {
     const tabs = [];
-    for (const { url, title } of entries) {
+    for (const entry of entries) {
+      const { url, title } = entry;
       const lazyOk = lazy && !/^about:/i.test(url);
       const tab = this.#openTab(url, {
         wsId,
         manual: true,
-        userContextId,
-        tabGroup: group || undefined,
+        userContextId: restoring ? entry.userContextId : userContextId,
+        tabIndex: Infinity,
+        tabGroup: group || false,
         inBackground: true,
         createLazyBrowser: lazyOk,
         lazyTabTitle: lazyOk ? title || url : undefined,
       });
       if (!tab) continue;
-      if (!group) this.moveToWorkspaceEnd(tab);
+      // When restoring, the entire workspace is already in strip order.
+      if (!group && !restoring) this.moveToWorkspaceEnd(tab);
       this.#setTabHidden(tab, wsId !== this.activeId);
       tabs.push(tab);
     }

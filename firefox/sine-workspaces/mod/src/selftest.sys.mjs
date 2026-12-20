@@ -32,13 +32,12 @@ export function runSelfTest(win, controller, strip) {
   try {
     const doc = win.document;
     const el = doc.getElementById("sine-workspaces-strip");
-    const navbar = doc.getElementById("nav-bar");
 
     // 1. Strip placement.
     if (!el) {
       console.error(`${P} FAIL: strip element not found in DOM`);
     } else {
-      const host = doc.getElementById("nav-bar-customization-target") || navbar;
+      const host = el.parentNode;
       const kids = [...host.children].map((c) => c.id || c.tagName);
       console.log(
         `${P} strip OK — host=${host.id}, chips=${el.children.length}, ` +
@@ -46,7 +45,7 @@ export function runSelfTest(win, controller, strip) {
       );
       console.log(`${P} host order: ${kids.join(", ")}`);
       console.log(
-        `${P} chip labels: ${[...el.children].map((c) => c.getAttribute("label")).join(" | ")}`
+        `${P} chip labels: ${[...el.children].map((c) => c.getAttribute("tooltiptext")).join(" | ")}`
       );
     }
 
@@ -102,18 +101,22 @@ export function runSelfTest(win, controller, strip) {
       console.log(`${P} pinned-tab test skipped (no eligible tab)`);
     }
 
-    // 6. Unloaded-tab switch (issue #1): discard the target workspace's tabs
-    //    while we're away, then switch to it — must land there with a tab active,
-    //    NOT bounce to another workspace.
+    // 6. A visible tab alone isn't enough. Verify that every original tab
+    // stays asleep and exactly one fresh tab wins the selection.
     controller.switchTo(firstId);
-    for (const tt of controller.orderedTabs(targetId)) {
+    const originals = controller.orderedTabs(targetId);
+    for (const tt of originals) {
       if (!tt.selected) {
         try { win.gBrowser.discardBrowser(tt); } catch (_e) { /* ignore */ }
       }
     }
     controller.switchTo(targetId);
     const s6 = snapshot(controller);
-    const ok4 = s6.active === targetId && s6.visible >= 1;
+    const selected = win.gBrowser.selectedTab;
+    const ok4 = s6.active === targetId && Store.getTabWorkspace(selected) === targetId &&
+      originals.length > 0 && !originals.includes(selected) &&
+      s6.counts[targetId] === originals.length + 1 &&
+      originals.every(t => t.hasAttribute("pending") && !t.linkedPanel);
     console.log(`${P} unloaded-switch ${JSON.stringify(s6)} ${ok4 ? "PASS" : "FAIL"}`);
     controller.switchTo(firstId);
 

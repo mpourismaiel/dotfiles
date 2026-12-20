@@ -1,12 +1,8 @@
+// CalendarMenu.qml — Gregorian and Shamsi month grid with the selected day's
+// events, Org tasks, finance entries and forecast actions.
 pragma ComponentBehavior: Bound
-// CalendarMenu.qml — month calendar pane (win.menu === 6), opened from the
-// dashboard date/time. 7 rows (weekday headers + 6 weeks) with ISO week numbers
-// and adjacent-month fill days; Gregorian primary + Shamsi (Jalaali) subtext, a
-// header toggle swaps which drives the grid. Today selected on open. Two detached
-// roving squares (faded-gray hover + accent-soft selection) slide between cells.
-// Right panel: the selected day in both calendars + its Org agenda (from the Emacs
-// daemon via OrgAgenda), with agenda dots on days and a + button to open the agenda.
 import QtQuick
+import QtQuick.Layouts
 
 Item {
     id: root
@@ -15,6 +11,8 @@ Item {
     property var fin                          // FinanceState (may be null)
     property var cal                          // CalendarEvents state (may be null)
     property var habits                       // HabitState (may be null)
+    property bool canGoBack: false
+    signal backRequested()
     signal closeRequested()
     signal financeRequested()                 // header wallet button → finance menu
     signal habitsRequested()                  // header plant button → habit tracker
@@ -27,21 +25,15 @@ Item {
     property int jM: 1
     property string selKey: ""                 // selected day, "YYYY-MM-DD" (Gregorian)
     property string todayKey: ""
-    property int hoverIdx: -1                   // hovered cell (0..41) or -1
     property double nowMs: Date.now()           // wall-clock for the imminent-event banner (ticked below)
 
-    // ---- geometry ----
-    readonly property int detailW: 280
-    readonly property int headerH: 26          // menu header row
-    readonly property int gap: root.theme.gap
-    readonly property int leftW: root.width - detailW - gap
-    readonly property int gridTop: headerH + gap
-    readonly property int gridH: root.height - gridTop
-    readonly property int weekNumW: 30
-    readonly property int wdHeadH: 24
-    readonly property real cellW: (leftW - weekNumW) / 7
-    readonly property real cellH: (gridH - wdHeadH) / 6
-    readonly property int cellInset: 4
+    implicitHeight: theme.orbitCalendarHeight - theme.orbitPad * 2
+    readonly property real gap: theme.orbitGapWide
+    readonly property bool narrow: width < theme.orbitDayWidth * 2 - theme.orbitControl
+    readonly property real gridTop: theme.orbitControl + gap
+    readonly property real gridHeight: Math.max(0, height - gridTop)
+    readonly property real cellWidth: Math.max(0, (grid.width - theme.orbitWeekWidth) / 7)
+    readonly property real cellHeight: Math.max(0, (grid.height - theme.orbitControl) / 6)
 
     // ---- calendar labels ----
     readonly property var gMonths: ["January","February","March","April","May","June","July","August","September","October","November","December"]
@@ -118,10 +110,6 @@ Item {
     // ================= helpers =================
     function pad2(n) { return n < 10 ? "0" + n : "" + n; }
     function dateKey(y, m, d) { return y + "-" + pad2(m) + "-" + pad2(d); }
-    function ordinal(n) {
-        var s = ["th","st","nd","rd"], v = n % 100;
-        return n + (s[(v - 20) % 10] || s[v] || s[0]);
-    }
     function isoWeek(y, m, d) {
         var t = new Date(Date.UTC(y, m - 1, d));
         var day = (t.getUTCDay() + 6) % 7;             // Mon=0
@@ -197,6 +185,7 @@ Item {
     // ================= actions =================
     function select(key) {
         root.selKey = key;
+        agenda.contentY = 0;
         if (root.org) root.org.loadDay(key);
         if (root.fin) root.fin.loadDay(key);
     }
@@ -239,7 +228,7 @@ Item {
             if (gm > 12) { gm = 1; gy += 1; } else if (gm < 1) { gm = 12; gy -= 1; }
             root.gM = gm; root.gY = gy;
         }
-        slideT.x = delta > 0 ? 34 : -34;
+        slideT.x = delta * root.theme.orbitControl;
         gridWrap.opacity = 0;
         slideAnim.restart();
         root.loadRange();
@@ -249,7 +238,8 @@ Item {
         root.gY = t.getFullYear(); root.gM = t.getMonth() + 1;
         var j = root.toJalaali(root.gY, root.gM, t.getDate());
         root.jY = j.jy; root.jM = j.jm;
-        root.select(root.dateKey(root.gY, root.gM, t.getDate()));
+        root.todayKey = root.dateKey(root.gY, root.gM, t.getDate());
+        root.select(root.todayKey);
         root.loadRange();
     }
     function toggleCalendar() {
@@ -261,6 +251,7 @@ Item {
             root.gY = root.sel.y; root.gM = root.sel.m;
             root.primary = "greg";
         }
+        root.loadRange();
     }
     // ask Org (and finance) for the set of days-with-entries across the grid
     function loadRange() {
@@ -288,925 +279,420 @@ Item {
     // privacy off — the wallet header button and every finance signal key off this.
     readonly property bool showFin: !!root.fin && root.fin.enabled && !root.fin.privacy
 
-    Component.onCompleted: {
-        var t = new Date();
-        root.todayKey = root.dateKey(t.getFullYear(), t.getMonth() + 1, t.getDate());
-        root.gY = t.getFullYear(); root.gM = t.getMonth() + 1;
-        var j = root.toJalaali(root.gY, root.gM, t.getDate());
-        root.jY = j.jy; root.jM = j.jm;
-        root.select(root.todayKey);
-        root.loadRange();
-    }
-
-    // tick the wall-clock ~3×/min so an event's "imminent" banner appears and
-    // clears on time, without a heavy per-second tick.
+    Component.onCompleted: goToday()
     Timer {
         interval: 20000
         running: true
         repeat: true
-        onTriggered: root.nowMs = Date.now()
+        onTriggered: {
+            root.nowMs = Date.now();
+            root.todayKey = Qt.formatDate(new Date(root.nowMs), "yyyy-MM-dd");
+        }
     }
 
-    // ================= header =================
-    MenuHeader {
+    // Dated entries lead, then active and completed undated items. Priority
+    // breaks ties after completion status within each group.
+    readonly property var dayTasks: {
+        const items = root.showOrg ? (root.org.dayItems || []).slice() : [];
+        const priority = { A: 3, B: 2, C: 1 };
+        items.sort((a, b) => Number(!!b.dated) - Number(!!a.dated)
+            || Number(!!a.done) - Number(!!b.done)
+            || (priority[b.priority] || 0) - (priority[a.priority] || 0));
+        return items;
+    }
+    readonly property string gregorian: sel.d + " " + gMonths[sel.m - 1] + " " + sel.y
+    readonly property string shamsi: sel.jd + " " + jMonths[sel.jm - 1] + " " + sel.jy
+    readonly property bool shamsiFirst: primary === "shamsi"
+
+    OrbitHeader {
         id: header
+        width: parent.width
         theme: root.theme
         title: root.title
-        navArrows: true
-        onBack: root.closeRequested()
-        onPrev: root.shiftMonth(-1)
-        onNext: root.shiftMonth(1)
-
-        // Gregorian ⇄ Shamsi toggle
+        canGoBack: root.canGoBack
+        onBack: root.backRequested()
+        onClose: root.closeRequested()
+        OrbitButton { theme: root.theme; icon: "left"; accessibleName: "Previous month"; onTriggered: root.shiftMonth(-1) }
+        OrbitButton { theme: root.theme; label: "Today"; onTriggered: root.goToday() }
+        OrbitButton { theme: root.theme; icon: "right"; accessibleName: "Next month"; onTriggered: root.shiftMonth(1) }
         Rectangle {
-            readonly property bool kbFocusable: true
-            property bool kbFocused: false
-            function keyClick() { root.toggleCalendar(); }
-            width: calToggleTxt.implicitWidth + 20
-            height: 24
-            radius: root.theme.radiusBtn
-            anchors.verticalCenter: parent.verticalCenter
-            color: (calToggleMa.containsMouse || kbFocused) ? root.theme.rowHi : root.theme.row
-            Text {
-                id: calToggleTxt
-                anchors.centerIn: parent
-                text: root.primary === "shamsi" ? "Shamsi" : "Gregorian"
-                color: root.theme.textDim
-                font.family: root.theme.mono
-                font.pixelSize: root.theme.fsSmall
-                font.letterSpacing: root.theme.labelSpacing
-                font.capitalization: Font.AllUppercase
+            visible: !root.narrow
+            color: root.theme.row
+            height: root.theme.orbitControl
+            width: modes.implicitWidth
+            radius: height / 2
+            Row {
+                id: modes
+                OrbitButton {
+                    theme: root.theme
+                    label: "Gregorian"
+                    quiet: true
+                    tab: true
+                    checked: !root.shamsiFirst
+                    onTriggered: if (!checked) root.toggleCalendar()
+                }
+                OrbitButton {
+                    theme: root.theme
+                    label: "Shamsi"
+                    quiet: true
+                    tab: true
+                    checked: root.shamsiFirst
+                    onTriggered: if (!checked) root.toggleCalendar()
+                }
             }
-            MouseArea {
-                id: calToggleMa
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggleCalendar()
-            }
-            Behavior on color { ColorAnimation { duration: root.theme.animFast } }
         }
-
-        // plant — switch to the habit tracker (win.menu 19); sits next to the
-        // wallet. Only present when the Habit Tracker feature is enabled.
-        Rectangle {
-            visible: root.habits && root.habits.enabled
-            readonly property bool kbFocusable: root.habits && root.habits.enabled
-            property bool kbFocused: false
-            function keyClick() { root.habitsRequested(); }
-            width: 24
-            height: 24
-            radius: root.theme.radiusBtn
-            anchors.verticalCenter: parent.verticalCenter
-            color: (habBtnMa.containsMouse || kbFocused) ? root.theme.rowHi : "transparent"
-            MSym {
-                anchors.centerIn: parent
-                icon: "potted_plant"
-                size: 16
-                color: habBtnMa.containsMouse ? root.theme.text : root.theme.textDim
-            }
-            MouseArea {
-                id: habBtnMa
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.habitsRequested()
-            }
-            Behavior on color { ColorAnimation { duration: root.theme.animFast } }
+        OrbitButton {
+            visible: root.narrow
+            theme: root.theme
+            icon: "agenda"
+            accessibleName: root.shamsiFirst ? "Switch to Gregorian" : "Switch to Shamsi"
+            onTriggered: root.toggleCalendar()
         }
-
-        // wallet — switch to the finance menu (win.menu 8); sits immediately left
-        // of Today. Only present when the Finance feature is enabled (Settings).
-        Rectangle {
-            visible: root.fin && root.fin.enabled
-            readonly property bool kbFocusable: root.fin && root.fin.enabled
-            property bool kbFocused: false
-            function keyClick() { root.financeRequested(); }
-            width: 24
-            height: 24
-            radius: root.theme.radiusBtn
-            anchors.verticalCenter: parent.verticalCenter
-            color: (finBtnMa.containsMouse || kbFocused) ? root.theme.rowHi : "transparent"
-            MSym {
-                anchors.centerIn: parent
-                icon: "account_balance_wallet"
-                size: 16
-                color: finBtnMa.containsMouse ? root.theme.text : root.theme.textDim
-            }
-            MouseArea {
-                id: finBtnMa
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.financeRequested()
-            }
-            Behavior on color { ColorAnimation { duration: root.theme.animFast } }
-        }
-
-        // Today
-        Rectangle {
-            id: todayBtn
-            readonly property bool kbFocusable: true
-            property bool kbFocused: false
-            function keyClick() { root.goToday(); }
-            width: todayTxt.implicitWidth + 20
-            height: 24
-            radius: root.theme.radiusBtn
-            anchors.verticalCenter: parent.verticalCenter
-            color: (todayMa.containsMouse || todayBtn.kbFocused) ? root.theme.accent : root.theme.accentSoft
-            Text {
-                id: todayTxt
-                anchors.centerIn: parent
-                text: "Today"
-                color: (todayMa.containsMouse || todayBtn.kbFocused) ? "#ffffff" : root.theme.accent
-                font.family: root.theme.mono
-                font.pixelSize: root.theme.fsSmall
-                font.letterSpacing: root.theme.labelSpacing
-                font.capitalization: Font.AllUppercase
-            }
-            MouseArea {
-                id: todayMa
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.goToday()
-            }
-            Behavior on color { ColorAnimation { duration: root.theme.animFast } }
-        }
+        OrbitButton { visible: !!root.habits?.enabled; theme: root.theme; icon: "plant"; accessibleName: "Habit tracker"; onTriggered: root.habitsRequested() }
+        OrbitButton { visible: !!root.fin?.enabled; theme: root.theme; icon: "wallet"; accessibleName: "Finance"; onTriggered: root.financeRequested() }
     }
 
-    // ================= left: the month grid =================
     Item {
         id: grid
-        x: 0
         y: root.gridTop
-        width: root.leftW
-        height: root.gridH
-
-        // weekday column headers
+        width: Math.max(0, root.width - detail.width - root.theme.orbitPad)
+        height: root.gridHeight
+        clip: true
         Row {
-            x: root.weekNumW
-            width: root.leftW - root.weekNumW
-            height: root.wdHeadH
+            x: root.theme.orbitWeekWidth
             Repeater {
                 model: root.weekLabels
-                delegate: Item {
-                    id: wdCell
-                    required property var modelData
-                    width: root.cellW
-                    height: root.wdHeadH
-                    Text {
-                        anchors.centerIn: parent
-                        text: wdCell.modelData
-                        color: root.theme.faint
-                        font.family: root.theme.mono
-                        font.pixelSize: root.theme.fsSmall
-                        font.letterSpacing: root.theme.labelSpacing
-                        font.capitalization: Font.AllUppercase
-                    }
+                Text {
+                    required property string modelData
+                    width: root.cellWidth
+                    height: root.theme.orbitControl
+                    text: modelData
+                    color: root.theme.textDim
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    font.family: root.theme.orbitSans
+                    font.pixelSize: root.theme.orbitCaption
+                    font.weight: Font.Medium
                 }
             }
         }
-
-        // wrapper for the week-numbers + day cells, slid/faded on month change
         Item {
             id: gridWrap
-            x: 0
-            y: root.wdHeadH
-            width: root.leftW
-            height: root.gridH - root.wdHeadH
+            y: root.theme.orbitControl
+            width: parent.width
+            height: Math.max(0, parent.height - y)
             transform: Translate { id: slideT }
-
             ParallelAnimation {
                 id: slideAnim
-                NumberAnimation { target: slideT; property: "x"; to: 0; duration: root.theme.anim; easing.type: Easing.OutCubic }
-                NumberAnimation { target: gridWrap; property: "opacity"; to: 1; duration: root.theme.anim }
+                NumberAnimation { target: slideT; property: "x"; to: 0; duration: root.theme.orbitAnimation; easing.type: Easing.OutCubic }
+                NumberAnimation { target: gridWrap; property: "opacity"; to: 1; duration: root.theme.orbitHover }
             }
-
-            // week numbers (italic serif rail, like the reference)
             Repeater {
                 model: root.view.weekNos
-                delegate: Text {
-                    id: wkNo
+                Text {
                     required property int index
-                    required property var modelData
-                    x: 0
-                    y: wkNo.index * root.cellH
-                    width: root.weekNumW
-                    height: root.cellH
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: wkNo.modelData
+                    required property int modelData
+                    y: index * root.cellHeight
+                    width: root.theme.orbitWeekWidth
+                    height: root.cellHeight
+                    text: modelData
                     color: root.theme.faint
-                    font.family: root.theme.serif
-                    font.italic: true
-                    font.pixelSize: root.theme.fsNormal
+                    font.family: root.theme.orbitSans
+                    font.pixelSize: root.theme.orbitDateSmall
+                    verticalAlignment: Text.AlignVCenter
+                    horizontalAlignment: Text.AlignHCenter
                 }
             }
 
-            // detached hover square (faded gray) — mirrors the dashboard indicator
+            // Move one selection surface across the grid. The alternate date,
+            // source dots and today's ring stay attached to their own cells.
             Rectangle {
-                id: hoverSq
-                readonly property int col: root.hoverIdx >= 0 ? root.hoverIdx % 7 : 0
-                readonly property int rw: root.hoverIdx >= 0 ? Math.floor(root.hoverIdx / 7) : 0
-                x: root.weekNumW + col * root.cellW + root.cellInset
-                y: rw * root.cellH + root.cellInset
-                width: root.cellW - root.cellInset * 2
-                height: root.cellH - root.cellInset * 2
-                radius: root.theme.radiusSmall
-                color: root.theme.bgHover
-                opacity: root.hoverIdx >= 0 ? 1 : 0
-                visible: opacity > 0
-                Behavior on x { NumberAnimation { duration: root.theme.animFast; easing.type: Easing.OutCubic } }
-                Behavior on y { NumberAnimation { duration: root.theme.animFast; easing.type: Easing.OutCubic } }
-                Behavior on opacity { NumberAnimation { duration: root.theme.animFast } }
+                visible: root.selIdx >= 0
+                x: root.theme.orbitWeekWidth + (root.selIdx % 7) * root.cellWidth + root.theme.orbitCalendarInset
+                y: Math.floor(root.selIdx / 7) * root.cellHeight + root.theme.orbitCalendarInset
+                width: Math.max(0, root.cellWidth - root.theme.orbitCalendarInset * 2)
+                height: Math.max(0, root.cellHeight - root.theme.orbitCalendarInset * 2)
+                radius: root.theme.orbitCard
+                color: root.theme.accent
+                Behavior on x { NumberAnimation { duration: root.theme.orbitHover; easing.type: Easing.OutCubic } }
+                Behavior on y { NumberAnimation { duration: root.theme.orbitHover; easing.type: Easing.OutCubic } }
             }
-
-            // detached selection square (launcher-hover accent-soft)
-            Rectangle {
-                id: selSq
-                readonly property int col: root.selIdx >= 0 ? root.selIdx % 7 : 0
-                readonly property int rw: root.selIdx >= 0 ? Math.floor(root.selIdx / 7) : 0
-                x: root.weekNumW + col * root.cellW + root.cellInset
-                y: rw * root.cellH + root.cellInset
-                width: root.cellW - root.cellInset * 2
-                height: root.cellH - root.cellInset * 2
-                radius: root.theme.radiusSmall
-                color: root.theme.accentSoft
-                border.color: root.theme.accent
-                border.width: 1
-                opacity: root.selIdx >= 0 ? 1 : 0
-                visible: opacity > 0
-                Behavior on x { NumberAnimation { duration: root.theme.animFast; easing.type: Easing.OutCubic } }
-                Behavior on y { NumberAnimation { duration: root.theme.animFast; easing.type: Easing.OutCubic } }
-                Behavior on opacity { NumberAnimation { duration: root.theme.animFast } }
-            }
-
-            // today ring (only when today isn't the selected cell)
-            Rectangle {
-                visible: root.todayIdx >= 0 && root.todayIdx !== root.selIdx
-                x: root.weekNumW + (root.todayIdx >= 0 ? root.todayIdx % 7 : 0) * root.cellW + root.cellInset
-                y: (root.todayIdx >= 0 ? Math.floor(root.todayIdx / 7) : 0) * root.cellH + root.cellInset
-                width: root.cellW - root.cellInset * 2
-                height: root.cellH - root.cellInset * 2
-                radius: root.theme.radiusSmall
-                color: "transparent"
-                border.color: root.theme.borderStrong
-                border.width: 1
-            }
-
-            // day cells
             Repeater {
                 model: root.view.cells
-                delegate: Item {
+                Item {
                     id: cell
                     required property int index
                     required property var modelData
-                    x: root.weekNumW + (index % 7) * root.cellW
-                    y: Math.floor(index / 7) * root.cellH
-                    width: root.cellW
-                    height: root.cellH
-
+                    readonly property bool chosen: root.selIdx === index
+                    readonly property bool today: root.todayIdx === index
+                    readonly property bool tight: height < root.theme.orbitRowHeight + root.theme.orbitInset
+                    x: root.theme.orbitWeekWidth + (index % 7) * root.cellWidth
+                    y: Math.floor(index / 7) * root.cellHeight
+                    width: root.cellWidth
+                    height: root.cellHeight
+                    opacity: modelData.inMonth || chosen || over.hovered ? 1 : 0.45
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.key
+                    Accessible.onPressAction: root.pickCell(modelData)
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: root.theme.orbitCalendarInset
+                        color: over.hovered && !cell.chosen ? root.theme.rowHi : "transparent"
+                        radius: root.theme.orbitCard
+                        border.width: cell.today && !cell.chosen ? 1 : 0
+                        border.color: root.theme.accent
+                        Behavior on color { ColorAnimation { duration: root.theme.orbitHover } }
+                    }
                     Column {
                         anchors.centerIn: parent
-                        spacing: 1
+                        anchors.verticalCenterOffset: -root.theme.orbitCalendarInset
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: cell.modelData.primaryDay
-                            color: cell.modelData.inMonth ? root.theme.text : root.theme.faint
-                            font.family: root.theme.serif
-                            font.pixelSize: root.theme.fsLarge + 5
+                            color: cell.chosen ? root.theme.orbitLightInk : cell.today ? root.theme.accent : root.theme.text
+                            font.family: root.theme.orbitSans
+                            font.pixelSize: cell.tight ? root.theme.orbitText : root.theme.orbitDateSize
+                            font.weight: Font.DemiBold
                         }
                         Text {
+                            visible: !cell.tight
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: cell.modelData.subDay
-                            color: cell.modelData.inMonth ? root.theme.textDim : root.theme.faint
-                            font.family: root.theme.mono
-                            font.pixelSize: root.theme.fsSmall - 1
+                            color: cell.chosen ? root.theme.orbitLightInk : root.theme.textDim
+                            font.family: root.theme.orbitSans
+                            font.pixelSize: root.theme.orbitDateSmall
                         }
                     }
-
-                    // dots, centered as a row: vermillion/green = agenda,
-                    // filled gold = a real finance entry, hollow gold = a
-                    // forecast (expected) payment or income on that day.
+                    component Marker: Rectangle {
+                        required property color tint
+                        property bool ring: false
+                        width: root.theme.orbitDateDot
+                        height: width
+                        radius: width / 2
+                        color: ring ? "transparent" : border.color
+                        border.color: cell.chosen ? root.theme.orbitLightInk : tint
+                        border.width: ring ? 1 : 0
+                    }
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 4
-                        spacing: 3
-                        Rectangle {
+                        anchors.bottomMargin: root.theme.orbitGap
+                        spacing: root.theme.orbitCalendarInset
+                        Marker {
                             visible: root.showOrg && root.org.hasItems(cell.modelData.key)
-                            width: 4
-                            height: 4
-                            radius: 2
-                            // pastel-green when every dated todo that day is done,
-                            // else the accent dot; adjacent-month days stay faint.
-                            color: !cell.modelData.inMonth ? root.theme.faint
-                                 : (root.org && root.org.allDone(cell.modelData.key)) ? root.theme.success
-                                 : root.theme.accent
+                            tint: root.showOrg && root.org.allDone(cell.modelData.key) ? root.theme.success : root.theme.accent
                         }
-                        // filled gold: the day has real finance entries
-                        Rectangle {
-                            visible: root.showFin && root.fin.hasItems(cell.modelData.key)
-                            width: 4
-                            height: 4
-                            radius: 2
-                            color: !cell.modelData.inMonth ? root.theme.faint : root.theme.money
-                        }
-                        // hollow gold ring: a forecast entry falls on this day
-                        Rectangle {
-                            visible: root.showFin && root.fin.hasForecast(cell.modelData.key)
-                            width: 4
-                            height: 4
-                            radius: 2
-                            color: "transparent"
-                            border.width: 1
-                            border.color: !cell.modelData.inMonth ? root.theme.faint : root.theme.money
-                        }
-                        // soft-blue: the day has Google Calendar events (hidden under
-                        // finance privacy / DND, like the finance dots)
-                        Rectangle {
-                            visible: root.showCal && root.cal.hasEvents(cell.modelData.key)
-                            width: 4
-                            height: 4
-                            radius: 2
-                            color: !cell.modelData.inMonth ? root.theme.faint : root.theme.event
-                        }
+                        Marker { visible: root.showCal && root.cal.hasEvents(cell.modelData.key); tint: root.theme.event }
+                        Marker { visible: root.showFin && root.fin.hasItems(cell.modelData.key); tint: root.theme.money }
+                        Marker { visible: root.showFin && root.fin.hasForecast(cell.modelData.key); tint: root.theme.money; ring: true }
                     }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: root.hoverIdx = cell.index
-                        onExited: if (root.hoverIdx === cell.index) root.hoverIdx = -1
-                        onClicked: root.pickCell(cell.modelData)
-                    }
+                    HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.pickCell(cell.modelData) }
                 }
             }
         }
     }
 
-    // ================= right: selected-day detail + agenda =================
     Item {
         id: detail
-        x: root.leftW + root.gap
+        width: Math.min(root.theme.orbitDayWidth, root.width * 0.46)
+        anchors.right: parent.right
         y: root.gridTop
-        width: root.detailW
-        height: root.gridH
-
-        // primary-calendar line (weekday, month day-ordinal, year)
-        Text {
-            id: dLine1
-            anchors.top: parent.top
+        height: root.gridHeight
+        OrbitDaylight {
+            id: dateCard
+            theme: root.theme
             width: parent.width
-            wrapMode: Text.WordWrap
-            text: root.primary === "shamsi"
-                ? (root.jWeekdays[root.sel.dow] + "، " + root.sel.jd + " " + root.jMonths[root.sel.jm - 1] + " " + root.sel.jy)
-                : (root.gWeekdays[root.sel.dow] + ", " + root.gMonths[root.sel.m - 1] + " " + root.ordinal(root.sel.d) + ", " + root.sel.y)
-            color: root.theme.text
-            font.family: root.theme.serif
-            font.pixelSize: root.theme.fsLarge + 5
-            lineHeight: 0.95
-        }
-        // secondary-calendar line
-        Text {
-            id: dLine2
-            anchors.top: dLine1.bottom
-            anchors.topMargin: 4
-            text: root.primary === "shamsi"
-                ? (root.gWeekdays[root.sel.dow] + ", " + root.gMonths[root.sel.m - 1] + " " + root.sel.d + ", " + root.sel.y)
-                : (root.sel.jd + " " + root.jMonths[root.sel.jm - 1] + " " + root.sel.jy)
-            color: root.theme.textDim
-            font.family: root.theme.family
-            font.pixelSize: root.theme.fsNormal
-        }
-
-        Rectangle {
-            id: dRule
-            anchors.top: dLine2.bottom
-            anchors.topMargin: root.theme.gap
-            width: parent.width
-            height: 1
-            color: root.theme.divider
-        }
-
-        // Org agenda title + open-in-Emacs button
-        Item {
-            id: agendaHead
-            anchors.top: dRule.bottom
-            anchors.topMargin: root.showOrg ? root.theme.gap : 0
-            width: parent.width
-            visible: root.showOrg
-            height: root.showOrg ? 24 : 0
-            Text {
-                anchors.left: parent.left
+            height: root.theme.orbitDayHeight
+            Column {
+                x: root.theme.orbitButtonPad
+                width: parent.width - x * 2
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Org agenda"
-                color: root.theme.faint
-                font.family: root.theme.mono
-                font.pixelSize: root.theme.fsSmall
-                font.letterSpacing: root.theme.labelSpacing
-                font.capitalization: Font.AllUppercase
-            }
-            Rectangle {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: 24
-                height: 24
-                radius: root.theme.radiusBtn
-                color: openMa.containsMouse ? root.theme.rowHi : "transparent"
-                MSym {
-                    anchors.centerIn: parent
-                    icon: "open_in_new"
-                    size: 16
-                    color: openMa.containsMouse ? root.theme.text : root.theme.textDim
+                spacing: root.theme.orbitCalendarInset
+                Text {
+                    text: root.shamsiFirst ? root.jWeekdays[root.sel.dow] : root.gWeekdays[root.sel.dow]
+                    color: root.theme.orbitPaper
+                    font.family: root.theme.orbitSans
+                    font.pixelSize: root.theme.orbitCaption
                 }
-                MouseArea {
-                    id: openMa
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: if (root.org) root.org.openAgenda(root.selKey)
+                Text {
+                    width: parent.width
+                    text: root.shamsiFirst ? root.shamsi : root.gregorian
+                    elide: Text.ElideRight
+                    color: root.theme.orbitPaper
+                    font.family: root.theme.orbitSerif
+                    font.pixelSize: root.theme.orbitCityTime
                 }
-                Behavior on color { ColorAnimation { duration: root.theme.animFast } }
+                Text {
+                    text: root.shamsiFirst ? root.gregorian : root.shamsi
+                    color: root.theme.orbitPaper
+                    font.family: root.theme.orbitSans
+                    font.pixelSize: root.theme.orbitCaption
+                }
             }
         }
-
-        // agenda entries — TODOs first, then everything else
         Flickable {
-            anchors.top: agendaHead.bottom
-            anchors.topMargin: 6
+            id: agenda
+            anchors.top: dateCard.bottom
+            anchors.topMargin: root.theme.orbitGap
             anchors.bottom: parent.bottom
             width: parent.width
-            contentHeight: agendaCol.height
+            contentHeight: entries.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
             clip: true
             Column {
-                id: agendaCol
-                width: parent.width
-                spacing: 8
-
-                Repeater {
-                    model: {
-                        var items = (root.showOrg && root.org.dayItems) ? root.org.dayItems.slice() : [];
-                        // group order: dated (scheduled/deadline) first, then the
-                        // active undated todos, then done undated todos last — a
-                        // done dated item still sorts above the undated todos.
-                        function grp(it) {
-                            if (it.dated)
-                                return 0;
-                            return it.done ? 2 : 1;
-                        }
-                        // within a group, higher priority (A > B > C > none) first
-                        function pri(p) {
-                            return p === "A" ? 3 : p === "B" ? 2 : p === "C" ? 1 : 0;
-                        }
-                        items.sort(function (a, b) {
-                            var g = grp(a) - grp(b);
-                            if (g !== 0)
-                                return g;
-                            // active before done within a group (a done dated
-                            // item sinks below its still-open siblings)
-                            var d = (a.done ? 1 : 0) - (b.done ? 1 : 0);
-                            if (d !== 0)
-                                return d;
-                            return pri(b.priority) - pri(a.priority);
-                        });
-                        return items;
-                    }
-                    delegate: Row {
-                        id: agendaRow
-                        required property var modelData
-                        width: agendaCol.width
-                        spacing: 8
-
-                        readonly property bool isTodo: !!(modelData.todo && modelData.todo.length)
-                        // optimistic tick state: clicking sets `doneOverride` so
-                        // the row animates at once, before the Emacs round-trip
-                        // and reload land (-1 follow model, 0 active, 1 done).
-                        property int doneOverride: -1
-                        readonly property bool isDone: agendaRow.doneOverride === -1 ? !!modelData.done : (agendaRow.doneOverride === 1)
-                        // heading text is already clean from orgbridge; just
-                        // collapse any stray double spaces.
-                        readonly property string heading: ("" + (modelData.text || "")).replace(/\s{2,}/g, " ").trim()
-                        // Deadline / scheduled kind, shown as the pill's own dim
-                        // label instead of Emacs's inline "Deadline:" text.
-                        readonly property string kind: {
-                            var ty = ("" + (modelData.type || "")).toLowerCase();
-                            if (ty.indexOf("deadline") !== -1)
-                                return "Deadline";
-                            if (ty.indexOf("scheduled") !== -1)
-                                return "Scheduled";
-                            return "";
-                        }
-                        // #A → 3 bars, #B → 2, #C → 1, colour-coded by urgency
-                        readonly property int priCount: modelData.priority === "A" ? 3 : modelData.priority === "B" ? 2 : modelData.priority === "C" ? 1 : 0
-                        readonly property color priColor: modelData.priority === "A" ? root.theme.accent : modelData.priority === "B" ? "#d9a441" : root.theme.textDim
-
-                        // todos get a tickable checkbox; plain timestamp entries
-                        // keep the small dot. Clicking a checkbox flips done state.
-                        Item {
-                            width: 16
-                            height: 16
-                            anchors.top: parent.top
-                            anchors.topMargin: 3
-                            Rectangle {
-                                visible: agendaRow.isTodo
-                                anchors.centerIn: parent
-                                width: 14
-                                height: 14
-                                radius: 4
-                                color: agendaRow.isDone ? root.theme.accent : "transparent"
-                                border.width: 1
-                                border.color: agendaRow.isDone ? root.theme.accent : root.theme.faint
-                                Behavior on color { ColorAnimation { duration: root.theme.anim } }
-                                Behavior on border.color { ColorAnimation { duration: root.theme.anim } }
-                                MSym {
-                                    anchors.centerIn: parent
-                                    icon: "check"
-                                    fill: 1
-                                    size: 11
-                                    color: root.theme.bg
-                                    // pops in when ticked, shrinks away when un-ticked
-                                    opacity: agendaRow.isDone ? 1 : 0
-                                    scale: agendaRow.isDone ? 1 : 0.4
-                                    Behavior on opacity { NumberAnimation { duration: root.theme.animFast } }
-                                    Behavior on scale { NumberAnimation { duration: root.theme.anim; easing.type: Easing.OutBack } }
-                                }
-                            }
-                            Rectangle {
-                                visible: !agendaRow.isTodo
-                                anchors.centerIn: parent
-                                width: 5
-                                height: 5
-                                radius: 2.5
-                                color: root.theme.faint
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: agendaRow.isTodo && !!agendaRow.modelData.file
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (!root.org)
-                                        return;
-                                    agendaRow.doneOverride = agendaRow.isDone ? 0 : 1;
-                                    root.org.toggleDone(agendaRow.modelData.file, agendaRow.modelData.pos);
-                                }
-                            }
-                        }
-
-                        Column {
-                            width: agendaCol.width - 52
-                            spacing: 2
-                            Text {
-                                visible: agendaRow.kind.length > 0
-                                text: agendaRow.kind
-                                color: root.theme.textDim
-                                font.family: root.theme.mono
-                                font.pixelSize: root.theme.fsSmall
-                                font.letterSpacing: root.theme.labelSpacing
-                                font.capitalization: Font.AllUppercase
-                            }
-                            Text {
-                                id: hd
-                                width: parent.width
-                                wrapMode: Text.WordWrap
-                                text: agendaRow.heading
-                                color: agendaRow.isDone ? root.theme.faint : root.theme.text
-                                font.family: root.theme.family
-                                font.pixelSize: root.theme.fsNormal
-                                Behavior on color { ColorAnimation { duration: root.theme.anim } }
-
-                                // strikethrough that sweeps across as it's ticked
-                                // (animated width beats the instant font.strikeout).
-                                Rectangle {
-                                    anchors.left: parent.left
-                                    y: hd.font.pixelSize * 0.62
-                                    height: 1
-                                    radius: 0.5
-                                    color: root.theme.faint
-                                    width: agendaRow.isDone ? Math.min(hd.contentWidth, hd.width) : 0
-                                    opacity: agendaRow.isDone ? 1 : 0
-                                    Behavior on width { NumberAnimation { duration: root.theme.anim; easing.type: Easing.OutCubic } }
-                                    Behavior on opacity { NumberAnimation { duration: root.theme.animFast } }
-                                }
-                            }
-                        }
-
-                        // priority marks — 1–3 stacked 4px lines (reserve the
-                        // slot even when empty so headings stay aligned).
-                        Column {
-                            width: 20
-                            spacing: 2
-                            anchors.top: parent.top
-                            anchors.topMargin: 6
-                            Repeater {
-                                model: agendaRow.priCount
-                                delegate: Rectangle {
-                                    anchors.right: parent.right
-                                    width: 14
-                                    height: 4
-                                    radius: 1
-                                    color: agendaRow.priColor
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    visible: root.showOrg && (!root.org.dayItems || root.org.dayItems.length === 0)
-                    text: "Nothing scheduled."
-                    color: root.theme.faint
-                    font.family: root.theme.family
-                    font.italic: true
-                    font.pixelSize: root.theme.fsNormal
-                }
-
-                // ---- the day's Google Calendar events (from CalendarEvents; each
-                //      row is collapsed by default and expands to its location,
-                //      description, guests and a Join button). The whole section
-                //      hides under finance privacy / DND (root.showCal). ----
-                Rectangle {
+                id: entries
+                width: agenda.width
+                spacing: root.theme.orbitGap
+                AgendaSection {
                     visible: root.showCal
-                    width: agendaCol.width
-                    height: 1
-                    color: root.theme.divider
-                }
-                Item {
-                    visible: root.showCal
-                    width: agendaCol.width
-                    height: 20
-                    Text {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "Calendar"
-                        color: root.theme.faint
-                        font.family: root.theme.mono
-                        font.pixelSize: root.theme.fsSmall
-                        font.letterSpacing: root.theme.labelSpacing
-                        font.capitalization: Font.AllUppercase
-                    }
-                    // refetch — refreshes the shown month's window from Google;
-                    // the icon spins while a fetch is in flight.
-                    Rectangle {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 24
-                        height: 24
-                        radius: root.theme.radiusBtn
-                        color: refetchMa.containsMouse ? root.theme.rowHi : "transparent"
-                        MSym {
-                            anchors.centerIn: parent
-                            icon: "refresh"
-                            size: 16
-                            color: refetchMa.containsMouse ? root.theme.text : root.theme.textDim
-                            RotationAnimation on rotation {
-                                running: !!(root.cal && root.cal.loading)
-                                loops: Animation.Infinite
-                                from: 0; to: 360
-                                duration: 900
-                            }
+                    theme: root.theme
+                    width: parent.width
+                    title: "Events"
+                    count: root.calEvents.length
+                    OrbitButton {
+                        theme: root.theme
+                        icon: "refresh"
+                        quiet: true
+                        accessibleName: "Refresh events"
+                        enabled: !root.cal?.loading
+                        onTriggered: root.cal.fetch(root.view.cells[0].key, root.view.cells[41].key)
+                        RotationAnimation on rotation {
+                            running: !!root.cal?.loading && !root.theme.orbitReduceMotion
+                            loops: Animation.Infinite
+                            from: 0
+                            to: 360
+                            duration: root.theme.orbitMotion * 3
                         }
-                        MouseArea {
-                            id: refetchMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.cal) root.cal.fetch(root.view.cells[0].key,
-                                                                    root.view.cells[41].key)
-                        }
-                        Behavior on color { ColorAnimation { duration: root.theme.animFast } }
+                        onEnabledChanged: if (enabled) rotation = 0
                     }
                 }
-                // sign-in / fetch error, if any (helps spot a re-consent need)
                 Text {
-                    visible: root.showCal && !!(root.cal && root.cal.lastError)
-                          && root.calEvents.length === 0
-                    width: agendaCol.width
-                    wrapMode: Text.WordWrap
-                    text: root.cal ? root.cal.lastError : ""
-                    color: root.theme.faint
-                    font.family: root.theme.mono
-                    font.pixelSize: root.theme.fsSmall - 1
-                }
-                Text {
-                    visible: root.showCal && root.calEvents.length === 0
-                          && !(root.cal && root.cal.lastError)
-                    text: "No events."
-                    color: root.theme.faint
-                    font.family: root.theme.family
-                    font.italic: true
-                    font.pixelSize: root.theme.fsNormal
+                    visible: root.showCal && (!!root.cal?.lastError || !root.calEvents.length)
+                    width: parent.width
+                    text: root.cal?.lastError || (root.cal?.loading ? "Refreshing events…" : "No events scheduled.")
+                    textFormat: Text.PlainText
+                    color: root.cal?.lastError ? root.theme.danger : root.theme.textDim
+                    wrapMode: Text.Wrap
+                    font.family: root.theme.orbitSans
+                    font.pixelSize: root.theme.orbitText
                 }
                 Repeater {
                     model: root.showCal ? root.calEvents : []
-                    delegate: EventCard {
-                        // the Repeater injects modelData into EventCard's required
-                        // property; the rest of the card's state comes from here.
+                    EventCard {
                         theme: root.theme
-                        width: agendaCol.width
+                        width: entries.width
                         nowMs: root.nowMs
-                        showAccount: !!(root.cal && root.cal.accounts.length > 1)
+                        showAccount: (root.cal?.accounts?.length || 0) > 1
                     }
                 }
-
-                // ---- the day's finance entries (from FinanceState; whole
-                //      section hides under privacy) ----
-                Rectangle {
-                    visible: root.showFin && root.fin.dayItems.length > 0
-                    width: agendaCol.width
-                    height: 1
-                    color: root.theme.divider
-                }
-                Item {
-                    visible: root.showFin && root.fin.dayItems.length > 0
-                    width: agendaCol.width
-                    height: 20
-                    Text {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "Finance"
-                        color: root.theme.faint
-                        font.family: root.theme.mono
-                        font.pixelSize: root.theme.fsSmall
-                        font.letterSpacing: root.theme.labelSpacing
-                        font.capitalization: Font.AllUppercase
+                AgendaSection {
+                    visible: root.showOrg
+                    width: parent.width
+                    theme: root.theme
+                    title: "Org agenda"
+                    count: root.dayTasks.length
+                    OrbitButton {
+                        theme: root.theme
+                        quiet: true
+                        icon: "leave"
+                        accessibleName: "Open day in Emacs"
+                        onTriggered: root.org.openAgenda(root.selKey)
                     }
-                    // currency chip — same shared displayCurrency the finance menu cycles
-                    Rectangle {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: calCurTxt.implicitWidth + 14
-                        height: 18
-                        radius: root.theme.radiusBtn
-                        color: calCurMa.containsMouse ? root.theme.rowHi : root.theme.row
-                        border.width: 1
-                        border.color: root.fin && root.fin.displayCurrency !== "native"
-                                    ? root.theme.money : "transparent"
-                        Text {
-                            id: calCurTxt
-                            anchors.centerIn: parent
-                            text: root.fin ? root.fin.currencyLabel : "As-is"
-                            color: root.fin && root.fin.displayCurrency !== "native"
-                                 ? root.theme.money : root.theme.textDim
-                            font.family: root.theme.mono
-                            font.pixelSize: root.theme.fsSmall - 1
-                            font.letterSpacing: root.theme.labelSpacing
-                            font.capitalization: Font.AllUppercase
-                        }
-                        MouseArea {
-                            id: calCurMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.fin) root.fin.cycleCurrency()
-                        }
-                        Behavior on color { ColorAnimation { duration: root.theme.animFast } }
+                }
+                Repeater {
+                    model: root.dayTasks
+                    AgendaTask {
+                        required property var modelData
+                        entry: modelData
+                        theme: root.theme
+                        width: entries.width
+                        onOpen: root.org.gotoItem(entry.file, entry.pos)
+                        onToggle: root.org.toggleDone(entry.file, entry.pos)
+                    }
+                }
+                Text {
+                    visible: root.showOrg && !root.dayTasks.length
+                    text: "No agenda entries."
+                    color: root.theme.textDim
+                    font.family: root.theme.orbitSans
+                    font.pixelSize: root.theme.orbitText
+                }
+                AgendaSection {
+                    visible: root.showFin && (!!root.fin.dayItems.length || !!root.selForecast.length)
+                    width: parent.width
+                    theme: root.theme
+                    title: "Finance"
+                    OrbitButton {
+                        theme: root.theme
+                        label: root.fin?.currencyLabel || "As-is"
+                        checked: !!root.fin && root.fin.displayCurrency !== "native"
+                        onTriggered: root.fin.cycleCurrency()
                     }
                 }
                 Repeater {
                     model: root.showFin ? root.fin.dayItems : []
-                    delegate: Item {
-                        id: finRow
-                        required property var modelData
-                        width: agendaCol.width
-                        height: Math.max(finDesc.height, finAmt.height)
-                        Text {
-                            id: finDesc
-                            anchors.left: parent.left
-                            width: parent.width - 116
-                            wrapMode: Text.WordWrap
-                            text: finRow.modelData.description
-                            color: root.theme.text
-                            font.family: root.theme.family
-                            font.pixelSize: root.theme.fsNormal
-                        }
-                        Text {
-                            id: finAmt
-                            anchors.right: parent.right
-                            width: 110
-                            horizontalAlignment: Text.AlignRight
-                            text: (finRow.modelData.kind === "expense" ? "−"
-                                 : finRow.modelData.kind === "income" ? "+" : "")
-                                + (root.fin ? root.fin.fmtAmount(finRow.modelData.amount, finRow.modelData.currency) : "")
-                            color: finRow.modelData.kind === "expense" ? root.theme.danger
-                                 : finRow.modelData.kind === "income" ? root.theme.good
-                                 : root.theme.textDim
-                            font.family: root.theme.mono
-                            font.pixelSize: root.theme.fsSmall
-                        }
-                    }
+                    Transaction {}
                 }
-
-                // ---- the day's forecast (periodic) occurrences — each is a
-                //      tickable row that opens the finance menu's add form
-                //      prefilled, so the user can confirm/adjust it into a real
-                //      transaction (hides under privacy). ----
-                Rectangle {
+                AgendaSection {
                     visible: root.selForecast.length > 0
-                    width: agendaCol.width
-                    height: 1
-                    color: root.theme.divider
-                }
-                Item {
-                    visible: root.selForecast.length > 0
-                    width: agendaCol.width
-                    height: 20
-                    Text {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "Upcoming"
-                        color: root.theme.faint
-                        font.family: root.theme.mono
-                        font.pixelSize: root.theme.fsSmall
-                        font.letterSpacing: root.theme.labelSpacing
-                        font.capitalization: Font.AllUppercase
-                    }
+                    width: parent.width
+                    theme: root.theme
+                    title: "Upcoming"
                 }
                 Repeater {
                     model: root.selForecast
-                    delegate: Row {
-                        id: fcRow
-                        required property var modelData
-                        width: agendaCol.width
-                        spacing: 8
-
-                        // gold checkbox — ticking opens the prefilled add form
-                        // (its state is transient: the row navigates away on click)
-                        Item {
-                            width: 16
-                            height: 16
-                            anchors.top: parent.top
-                            anchors.topMargin: 3
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: 14
-                                height: 14
-                                radius: 4
-                                color: fcCheckMa.containsMouse ? root.theme.money : "transparent"
-                                border.width: 1
-                                border.color: root.theme.money
-                                Behavior on color { ColorAnimation { duration: root.theme.animFast } }
-                                MSym {
-                                    anchors.centerIn: parent
-                                    icon: "check"
-                                    fill: 1
-                                    size: 11
-                                    color: root.theme.bg
-                                    opacity: fcCheckMa.containsMouse ? 1 : 0
-                                    scale: fcCheckMa.containsMouse ? 1 : 0.4
-                                    Behavior on opacity { NumberAnimation { duration: root.theme.animFast } }
-                                    Behavior on scale { NumberAnimation { duration: root.theme.anim; easing.type: Easing.OutBack } }
-                                }
-                            }
-                            MouseArea {
-                                id: fcCheckMa
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.confirmForecast(fcRow.modelData)
-                            }
-                        }
-
-                        Column {
-                            width: agendaCol.width - 24 - 110 - 16
-                            spacing: 1
-                            Text {
-                                width: parent.width
-                                wrapMode: Text.WordWrap
-                                text: fcRow.modelData.description
-                                color: root.theme.text
-                                font.family: root.theme.family
-                                font.pixelSize: root.theme.fsNormal
-                            }
-                            // the category it will post to (dim subtext)
-                            Text {
-                                visible: !!fcRow.modelData.account
-                                width: parent.width
-                                elide: Text.ElideLeft
-                                text: fcRow.modelData.account
-                                color: root.theme.faint
-                                font.family: root.theme.mono
-                                font.pixelSize: root.theme.fsSmall - 1
-                            }
-                        }
-
-                        Text {
-                            width: 110
-                            anchors.top: parent.top
-                            anchors.topMargin: 1
-                            horizontalAlignment: Text.AlignRight
-                            text: (fcRow.modelData.kind === "expense" ? "−"
-                                 : fcRow.modelData.kind === "income" ? "+" : "")
-                                + (root.fin ? root.fin.fmtAmount(fcRow.modelData.amount, fcRow.modelData.currency) : "")
-                            color: root.theme.money
-                            font.family: root.theme.mono
-                            font.pixelSize: root.theme.fsSmall
-                        }
-                    }
+                    Transaction { forecast: true }
                 }
             }
+        }
+    }
+
+    component Transaction: RowLayout {
+        id: transaction
+        required property var modelData
+        property bool forecast: false
+        width: entries.width
+        spacing: root.theme.orbitGap
+        OrbitButton {
+            visible: transaction.forecast
+            theme: root.theme
+            icon: "check"
+            accessibleName: "Confirm " + transaction.modelData.description
+            onTriggered: root.confirmForecast(transaction.modelData)
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            spacing: root.theme.orbitCalendarInset
+            Text {
+                Layout.fillWidth: true
+                text: transaction.modelData.description || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: root.theme.text
+                font.family: root.theme.orbitSans
+                font.pixelSize: root.theme.orbitText
+            }
+            Text {
+                visible: transaction.forecast && !!transaction.modelData.account
+                Layout.fillWidth: true
+                text: transaction.modelData.account || ""
+                elide: Text.ElideLeft
+                color: root.theme.textDim
+                font.family: root.theme.orbitSans
+                font.pixelSize: root.theme.orbitCaption
+            }
+        }
+        Text {
+            readonly property string kind: transaction.modelData.kind || ""
+            text: (kind === "expense" ? "−" : kind === "income" ? "+" : "")
+                + root.fin.fmtAmount(transaction.modelData.amount, transaction.modelData.currency)
+            color: transaction.forecast ? root.theme.money : kind === "expense" ? root.theme.danger
+                : kind === "income" ? root.theme.good : root.theme.textDim
+            font.family: root.theme.orbitSans
+            font.pixelSize: root.theme.orbitText
+            font.weight: Font.DemiBold
         }
     }
 }

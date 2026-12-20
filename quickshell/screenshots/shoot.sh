@@ -14,6 +14,7 @@
 #                                                       #   skips emaqs + contact sheets)
 #         SHOT_DIR=/path/to/build shoot.sh             # override the build dir
 #
+# Set SHOT_CONTACT_SHEETS=0 to skip large montage files during validation.
 # The target arg is for the quick per-edit loop while iterating on one pane; run the
 # no-arg full pass when you're done to confirm nothing else regressed.
 set -euo pipefail
@@ -50,7 +51,7 @@ for f in "$PW/winbridge.py" "$PW/clipbridge.py" "$PW/orgbridge.py" "$PW/hledgerb
 done
 
 RUN() { env WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
-            QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=kde qs -p "$1"; }
+            QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME="${SHOT_PLATFORM_THEME:-kde}" qs -p "$1"; }
 export -f RUN
 
 # emaqs + contact sheets only in a full pass — a targeted run is pill-only and
@@ -74,7 +75,7 @@ fi
 ( cd "$PW" && timeout 90 bash -c 'RUN harness.qml' ) 2>&1 \
   | sed 's/\x1b\[[0-9;]*m//g' | grep -iE 'error|warning' | grep -viE 'qt\.qpa' || true
 
-if [ -z "$TARGET" ]; then
+if [ -z "$TARGET" ] && [ "${SHOT_CONTACT_SHEETS:-1}" != 0 ]; then
   echo "==> building contact sheets"
   cd "$OUT"
   if ls pill-*.png >/dev/null 2>&1; then

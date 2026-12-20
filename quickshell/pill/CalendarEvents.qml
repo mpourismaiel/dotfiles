@@ -10,8 +10,17 @@ import Quickshell.Io
 
 QtObject {
     id: root
-    property var events: []            // normalized events across all accounts
-    property var dayMap: ({})          // "YYYY-MM-DD" -> true (any event that day)
+    property var hiddenCalendars: []
+    property var cachedEvents: []
+    readonly property var calendarKeys: [...new Set(cachedEvents.map(calendarKey))].sort()
+    function calendarKey(event) { return (event.account || "") + "\n" + (event.calendar || event.account || ""); }
+    readonly property var events: cachedEvents.filter(event => !hiddenCalendars.includes(calendarKey(event)))            // normalized events across all accounts
+    readonly property var dayMap: {
+        const days = {};
+        for (const event of events)
+            for (const day of event.days || []) days[day] = true;
+        return days;
+    }
     property bool loading: false
     property string lastError: ""      // first error from the last fetch, if any
     property string fetched: ""        // "YYYY-MM-DD HH:MM" of the last fetch
@@ -23,13 +32,7 @@ QtObject {
         var env = null;
         try { env = JSON.parse(text); } catch (e) { env = null; }
         if (!env) return;
-        root.events = env.events || [];
-        var m = {};
-        for (var i = 0; i < root.events.length; i++) {
-            var ds = root.events[i].days || [];
-            for (var j = 0; j < ds.length; j++) m[ds[j]] = true;
-        }
-        root.dayMap = m;
+        root.cachedEvents = env.events || [];
         root.accounts = env.accounts || [];
         if (env.window) { root.winStart = env.window[0]; root.winEnd = env.window[1]; }
         if (env.fetched) root.fetched = env.fetched;

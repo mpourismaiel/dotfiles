@@ -1,5 +1,5 @@
 /*
- * sine-workspaces — nav-bar strip styling + workspace tab hiding.
+ * sine-workspaces — workspace chips, native tab trees, search and snapshots.
  * Loaded into browser.xhtml via the mod's `style.chrome` entry.
  */
 
@@ -97,3 +97,113 @@ tab-group:not(:has(.tabbrowser-tab:not([sine-ws-hidden="true"]))) {
   --tab-pinned-margin-inline-expanded: var(--tab-margin-inline-pinned-expanded);
   --tab-pinned-expanded-background-width: var(--tab-background-width-pinned-expanded);
 }
+
+/* Indent real tabs only when the vertical strip has room to show their text. */
+#tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:not([pinned]) .tab-content {
+  margin-inline-start: var(--sine-tree-indent, 0px);
+}
+.sine-tree-toggle {
+  appearance: none;
+  border: none;
+  border-radius: 4px;
+  margin: 0 3px 0 -4px;
+  padding: 2px 3px;
+  min-width: 17px;
+  background: transparent;
+  color: inherit;
+  font: menu;
+  cursor: pointer;
+}
+.sine-tree-toggle:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+#tabbrowser-tabs:not([orient="vertical"][expanded]) .sine-tree-toggle { display: none; }
+
+/* Search, snapshot library and action notices live in Firefox chrome. */
+.sine-ws-dialog, .sine-ws-notice {
+  --sw-accent: var(--natsumi-accent-color, AccentColor);
+  --sw-line: color-mix(in srgb, currentColor 16%, transparent);
+  background: var(--arrowpanel-background, Canvas);
+  color: var(--arrowpanel-color, CanvasText);
+  border: 1px solid var(--sw-line);
+  box-shadow: 0 12px 40px #0004;
+  border-radius: 14px;
+  font: menu;
+  font-size: 14px;
+  box-sizing: border-box;
+  padding: 16px;
+}
+.sine-ws-dialog {
+  position: fixed;
+  inset: 12vh 0 auto;
+  margin: 0 auto;
+  width: min(560px, 92vw);
+  max-height: 82vh;
+  overflow: auto;
+}
+.sine-ws-dialog::backdrop { background: #0004; }
+.sine-ws-dialog header, .sine-ws-notice:popover-open, .sine-ws-dialog .sine-ws-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sine-ws-dialog header {
+  justify-content: space-between;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.sine-ws-dialog .sine-ws-actions { margin: 12px 0; }
+.sine-ws-actions > :is(span, input) { flex: 1; min-width: 0; }
+.sine-ws-actions button { white-space: nowrap; }
+.sine-ws-dialog[inert] { cursor: progress; opacity: .8; }
+.sine-ws-dialog input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  padding: 10px 12px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-radius: 8px;
+  border: 1px solid var(--sw-line);
+}
+.sine-ws-dialog input:focus { outline: 2px solid var(--sw-accent); }
+.sine-ws-dialog button, .sine-ws-notice button {
+  appearance: none;
+  border: none;
+  border-radius: 7px;
+  font: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: inherit;
+  cursor: pointer;
+  padding: 7px 10px;
+}
+.sine-ws-results { margin: 12px 0; max-height: 48vh; overflow-y: auto; }
+.sine-ws-results button {
+  display: block;
+  width: 100%;
+  background: transparent;
+  text-align: start;
+  padding: 10px;
+}
+.sine-ws-dialog :is(small, span), .sine-ws-notice span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sine-ws-dialog small, .sine-ws-dialog footer {
+  font-size: 12px;
+  opacity: .76;
+  margin-top: 3px;
+}
+.sine-ws-dialog footer { border-top: 1px solid var(--sw-line); padding-top: 12px; white-space: pre-wrap; }
+.sine-ws-dialog button:hover, .sine-ws-dialog button[aria-selected], .sine-ws-notice button:hover {
+  background: color-mix(in srgb, var(--sw-accent) 24%, transparent);
+}
+.sine-ws-notice {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  margin: 0;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+}
+.sine-ws-notice button { white-space: nowrap; }

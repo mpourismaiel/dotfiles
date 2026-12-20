@@ -15,6 +15,13 @@ Item {
     readonly property var current: active.length ? active[0] : null
     readonly property bool anyReply: active.some(n => n && n.hasInlineReply)
 
+    readonly property var inbox: grouped.reduce((rows, group) => rows.concat(group.items), [])
+    readonly property var saved: []
+    readonly property int newCount: inbox.length
+    readonly property int savedCount: saved.length
+    readonly property bool privateMode: false
+    readonly property bool screenShare: false
+    function clearNew() {}
     function rebuild() {}
     function clearAll() {}
     function clearGroup(g) {}
@@ -23,6 +30,7 @@ Item {
     function dismiss(n) {}
     function forget(n) {}
     function drop(n) {}
+    function invoke(n, action) { if (n && action) action.invoke(); }
     function timeoutFor(n) { return 5000; }
     function progressFor(n) { return 0.62; }
     function relTime(id) { return id === "1" ? "just now" : id === "2" ? "4m ago" : "1h ago"; }

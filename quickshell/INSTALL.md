@@ -72,7 +72,7 @@ dependency list. Package names are Arch's; translate as needed for your distro.
 
 | Feature | Needs |
 | --- | --- |
-| Screenshots | `spectacle` (default grabber) + `imagemagick` (crop/export) |
+| Screenshots and Whiteboard | `spectacle` for KDE grabs, `python-pyqt6` for PNG rendering and `wl-clipboard` for copy |
 | Screen recording | `gpu-screen-recorder` |
 | Finance menu | `hledger` + `git` (git-backed journals) — off by default; enable in the launcher **Settings** page |
 | Org agenda / deadlines | `emacs` running as a daemon (`emacsclient`) — off by default; enable in **Settings** |

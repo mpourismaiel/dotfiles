@@ -26,7 +26,7 @@ PILL_STATES=(resting resting-rec resting-due resting-meeting clock-styles deadli
              resting-updates dashboard-updates notif-updates menu-updates menu-updates-hold menu-updates-run \
              menu-updates-ask menu-updates-key menu-updates-done menu-updates-failed \
              disk-overview disk-projects disk-caches disk-games-veiled disk-files disk-review disk-done \
-             menu-notifhistory notif-stack power-hush power-blaze power-ledger power-split)
+             menu-notifhistory notif-stack power-hush power-blaze power-ledger power-split ribbon)
 
 echo "==> running shoot.sh"
 if ! bash "$HERE/shoot.sh" 2>&1 | grep -iE 'error|warning' | grep -viE 'qt\.qpa'; then :; else

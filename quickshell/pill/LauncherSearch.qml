@@ -29,8 +29,21 @@ Item {
     property string query: ""
 
     // Parent-facing API (keeps Launcher.qml the owner of keyboard navigation).
-    readonly property alias count: resultsList.count
-    function positionAt(i) { resultsList.positionViewAtIndex(i, ListView.Contain); }
+    readonly property int count: resultsList.count
+    readonly property int cols: resultsGrid.cols
+    function positionAt(i) {
+        if (launcher.showGrid) resultsGrid.positionViewAtIndex(i, GridView.Contain);
+        else resultsList.positionViewAtIndex(i, ListView.Contain);
+    }
+    function activate(model, index, event, item) {
+        if (event.button === Qt.RightButton) {
+            const entry = launcher.entryForResult(model);
+            if (entry) {
+                const position = item.mapToItem(launcher, event.x, event.y);
+                launcher.appMenuRequested(entry, launcher.isFav(entry), launcher.isPinned(entry), position.x, position.y);
+            }
+        } else if (runIndex(index)) launcher.launched();
+    }
     function runIndex(i) { return krunner.run(krunner.index(i, 0)); }
 
     // The exact backend Plasma's launcher / KRunner / Overview use: every enabled
@@ -47,6 +60,7 @@ Item {
     // name or QIcon, both via Kirigami.Icon), title and subtext.
     ListView {
         id: resultsList
+        visible: !search.launcher.showGrid
 
         anchors.fill: parent
         model: krunner
@@ -160,6 +174,59 @@ Item {
 
         }
 
+    }
+
+    GridView {
+        id: resultsGrid
+        visible: search.launcher.showGrid
+        anchors.fill: parent
+        model: krunner
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        readonly property int cols: Math.max(2, Math.floor(width / 108))
+        cellWidth: Math.floor(width / cols)
+        cellHeight: search.theme.orbitAppHeight + search.theme.orbitPad
+        delegate: Item {
+            id: result
+            required property var model
+            required property int index
+            width: resultsGrid.cellWidth
+            height: resultsGrid.cellHeight
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: search.theme.orbitInset
+                radius: search.theme.orbitTile
+                color: result.index === search.launcher.currentIndex || hover.containsMouse
+                    ? search.theme.accentDim : search.theme.row
+                Column {
+                    anchors.centerIn: parent
+                    width: parent.width - search.theme.orbitGap
+                    spacing: search.theme.orbitGap
+                    Kirigami.Icon {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        implicitWidth: search.theme.orbitAppIcon
+                        implicitHeight: implicitWidth
+                        source: result.model.decoration
+                    }
+                    Text {
+                        width: parent.width
+                        text: result.model.display || ""
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        color: search.theme.text
+                        font.family: search.theme.orbitSans
+                        font.pixelSize: search.theme.orbitText
+                    }
+                }
+                MouseArea {
+                    id: hover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: event => search.activate(result.model, result.index, event, hover)
+                }
+            }
+        }
     }
 
 }

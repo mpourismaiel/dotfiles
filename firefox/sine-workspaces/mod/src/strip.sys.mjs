@@ -2,11 +2,11 @@
 // @ignorecache
 // ==/UserScript==
 //
-// sine-workspaces — the nav-bar workspace strip.
+// sine-workspaces — vertical-tabs workspace strip with a nav-bar fallback.
 //
-// Injects a centered row of workspace chips into #nav-bar (icon + live tab count,
-// workspace name as tooltip, active chip highlighted). Left-click switches; right
-// -click opens a small menu (Unload all tabs / Manage workspaces).
+// Adds workspace chips above the pinned tabs (icon + live tab count,
+// workspace name as tooltip, active chip highlighted). Right-click for search,
+// snapshots, unloading and workspace management.
 
 import Store from "./store.sys.mjs";
 
@@ -20,6 +20,8 @@ export class WorkspacesStrip {
     this.doc = win.document;
     this.controller = controller;
     this.strip = null;
+    this._chips = new Map();
+    this._config = null;
     this.menuTargetWs = null;
     this._unsub = null;
     this._observer = null;
@@ -40,7 +42,7 @@ export class WorkspacesStrip {
     this.strip.setAttribute("align", "center");
 
     this.#buildMenu();
-    this._unsub = this.controller.onChange(() => this.render());
+    this._unsub = this.controller.onChange((_, snapshot) => this.render(snapshot));
     this.render();
 
     // Attach into the DOM, then keep watching so it survives update hiccups:
@@ -121,6 +123,7 @@ export class WorkspacesStrip {
     this._observer?.disconnect();
     this._observer = null;
     this.strip?.remove();
+    this._chips.clear();
     this.doc.getElementById(MENU_ID)?.remove();
   }
 
@@ -141,7 +144,19 @@ export class WorkspacesStrip {
     manage.setAttribute("label", "Manage workspaces…");
     manage.addEventListener("command", () => this.openManage());
 
-    menu.append(unload, manage);
+    const search = this.doc.createXULElement("menuitem");
+    search.setAttribute("label", "Find a tab…");
+    search.setAttribute("acceltext", "Ctrl+Shift+F");
+    search.addEventListener("command", () => this.controller.tools.search());
+    const snapshots = this.controller.snapshots;
+    const save = this.doc.createXULElement("menuitem");
+    save.setAttribute("label", "Save workspace snapshot…");
+    save.addEventListener("command", () => snapshots.prompt(this.menuTargetWs));
+    const library = this.doc.createXULElement("menuitem");
+    library.setAttribute("label", "Workspace snapshots…");
+    library.addEventListener("command", () => snapshots.library());
+    save.disabled = library.disabled = !snapshots.available;
+    menu.append(search, unload, save, library, manage);
     popupset.appendChild(menu);
   }
 
@@ -161,9 +176,32 @@ export class WorkspacesStrip {
         });
   }
 
-  render() {
+  // Manage replaces the configuration on reload. Ordinary tab events only
+  // need to update the existing chips, using one set of counts for the window.
+  render(snapshot = null) {
     if (!this.strip) return;
-    while (this.strip.firstChild) this.strip.firstChild.remove();
+    if (this._config !== Store.config || this._chips.size !== Store.workspaces.length) {
+      this.#buildChips();
+    }
+    const tabs = snapshot || this.controller.workspaceTabs();
+    for (const [id, { chip, badge }] of this._chips) {
+      const active = id === this.controller.activeId;
+      if (active !== chip.hasAttribute("active")) {
+        if (active) chip.setAttribute("active", "true");
+        else chip.removeAttribute("active");
+      }
+      const count = tabs.get(id)?.length || 0;
+      if (badge.getAttribute("value") !== String(count)) {
+        badge.setAttribute("value", String(count));
+        badge.hidden = count === 0;
+      }
+    }
+  }
+
+  #buildChips() {
+    this._config = Store.config;
+    this._chips.clear();
+    this.strip.replaceChildren();
 
     // Global badge background color (empty → theme accent via the CSS fallback).
     const badgeColor = Store.config?.badgeColor || "";
@@ -177,7 +215,6 @@ export class WorkspacesStrip {
       chip.className = "sine-ws-chip";
       chip.setAttribute("align", "center");
       chip.setAttribute("tooltiptext", ws.name);
-      if (ws.id === this.controller.activeId) chip.setAttribute("active", "true");
       if (ws.color) chip.style.setProperty("--sine-ws-color", ws.color);
 
       const icon = this.doc.createXULElement("label");
@@ -186,13 +223,10 @@ export class WorkspacesStrip {
       chip.append(icon);
 
       // Tab count as a small badge at the top-right of the icon (hidden when 0).
-      const n = this.controller.count(ws.id);
-      if (n > 0) {
-        const count = this.doc.createXULElement("label");
-        count.className = "sine-ws-chip-count";
-        count.setAttribute("value", String(n));
-        chip.append(count);
-      }
+      const badge = this.doc.createXULElement("label");
+      badge.className = "sine-ws-chip-count";
+      chip.append(badge);
+      this._chips.set(ws.id, { chip, badge });
 
       chip.addEventListener("click", (e) => {
         if (e.button === 0) this.controller.switchTo(ws.id);

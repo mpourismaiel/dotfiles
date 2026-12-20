@@ -3,9 +3,9 @@ pragma ComponentBehavior: Bound
 // Brightness in the pill; no singletons). Holds the mode machine, the selected
 // region, the active annotation tool + its style, and the swappable grab seam.
 //
-// THE FILE SEAM (see ../capture/PLAN.md): everything here works on a *file*.
+// Spectacle writes a PNG. Sidecar and the harness both use the file seam.
 // `grab()` shells out to a swappable grabber (`grabCmd`) that must write a PNG
-// to `grabPath` and print nothing but that path; when it lands we set
+// to `grabPath`. On success we set
 // `frozenSource` and the overlay freezes on it. The whole annotation editor
 // downstream is testable headlessly against any PNG — the harness sets
 // `frozenSource` directly and never calls a live grabber.
@@ -15,11 +15,19 @@ import Quickshell.Io
 
 QtObject {
     id: root
+    required property var theme
 
     // ---- mode machine -------------------------------------------------------
     // screenshot: idle -> grabbing -> selecting (draw region on frozen img) -> annotating
     // record:     idle -> recConfig (transparent overlay: region + options) -> recording
     property string mode: "idle"          // idle | grabbing | selecting | annotating | recConfig | recording
+    readonly property bool editing: mode === "selecting" || mode === "annotating"
+    property rect lastArea: Qt.rect(0, 0, 0, 0)
+    property int nextNumber: 1
+    property string problem: ""
+    property bool busy: false
+    signal boardRequested()
+    signal boardReady(string path, string screenName, int w, int h)
     readonly property bool active: mode !== "idle"
     readonly property bool isRecord: mode === "recConfig" || mode === "recording"
 
@@ -28,7 +36,7 @@ QtObject {
     property real frozenW: 0               // natural pixel size of the grab
     property real frozenH: 0
 
-    // ---- region (in frozen-image pixels) ------------------------------------
+    // ---- region (in logical overlay coordinates) ------------------------------------
     property rect region: Qt.rect(0, 0, 0, 0)
     readonly property bool hasRegion: region.width > 1 && region.height > 1
     // set by a full-screen grab: the overlay pre-selects the WHOLE screen and jumps
@@ -45,15 +53,11 @@ QtObject {
     // ---- annotation tool + style -------------------------------------------
     // select = move/resize/delete existing; the rest create on press-drag.
     property string tool: "select"         // select | text | arrow | line | rect | rectFill | freehand
-    property color strokeColor: "#e6402e"  // stroke / line / text colour (the "next draw" default)
-    property color fillColor: "#e6402e"    // rect interior colour default
-    property int   strokeWidth: 4
-    property int   fontSize: 22
-    // the palette offered in the toolbar (first = default)
-    readonly property var palette: [
-        "#e6402e", "#f5a623", "#f8e71c", "#2ecc71",
-        "#3aa0ff", "#b06bff", "#ffffff", "#1b1712"
-    ]
+    property color strokeColor: palette[0]
+    property color fillColor: palette[0]
+    property int strokeWidth: theme.inkDefaultWidth
+    property int fontSize: theme.inkTextSize
+    readonly property var palette: theme.shotPalette
 
     // ---- attribute context: what the toolbar's style controls act on --------
     // With something selected the controls edit THAT annotation; otherwise they set
@@ -95,14 +99,14 @@ QtObject {
     // portal on a machine where it works, or a KWin ScreenShot2 helper). Spectacle
     // needs the Wayland env, which it inherits from the running qs instance.
     // `-m` = current monitor (the one under the cursor when the hotkey fires).
-    property string grabPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/qs-capture-grab.png"
+    property string grabPath: (Quickshell.env("XDG_RUNTIME_DIR") || Quickshell.stateDir) + "/qs-capture-grab.png"
     property string grabCmd: "spectacle -b -n -m -o %o"
     property int _grabSeq: 0
 
     // ---- signals for the host (pill) ---------------------------------------
     signal copied()                        // finished -> image on clipboard
     signal saved(string path)              // finished -> written to disk (+copied)
-    signal shotReady(string path)          // cropped PNG written -> host shows the card
+    signal shotReady(string path, bool copiedToClipboard)          // cropped PNG written -> host shows the card
     signal cancelled()
     signal grabFailed(string why)
     signal clearAnnotations()              // overlay destroys all placed annotations
@@ -116,9 +120,7 @@ QtObject {
     // kept in sync by the overlay so the toolbar can enable/disable the buttons.
     property bool canUndo: false
     property bool canRedo: false
-    // the toolbar now lives in the PILL, which can't reach the fullscreen canvas
-    // item directly, so copy/save is a signal the canvas listens for (it owns the
-    // grabToImage). "" = copy only; a path = save there + copy.
+    // Sidecar and keyboard shortcuts share the same export request.
     signal exportRequested(string savePath)
 
     property string saveDir: (Quickshell.env("HOME") || "") + "/Pictures/Screenshots"
@@ -127,7 +129,7 @@ QtObject {
         const d = new Date();
         const p = (n) => (n < 10 ? "0" : "") + n;
         root.exportRequested(root.saveDir + "/Screenshot_" + d.getFullYear() + p(d.getMonth()+1)
-            + p(d.getDate()) + "_" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + ".png");
+            + p(d.getDate()) + "_" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + "_" + d.getMilliseconds() + ".png");
     }
 
     // ---- lifecycle ----------------------------------------------------------
@@ -138,17 +140,20 @@ QtObject {
     // capture an expanded dashboard / open menu); it collapses only once the grab
     // lands and we enter selecting/annotating (host onModeChanged skips "grabbing").
     function beginScreenshot() {
+        if (busy || isRecord || grabber.running) return;
+        if (editing) { reselectRegion(); return; }
         root.reset();
         root.shotMode = "full";
         root.mode = "grabbing";
         root.grab();
     }
 
-    // region screenshot: grab, then REUSE the last committed crop (straight to the
-    // toolbar) — or draw a fresh one if there is no previous region. reset() keeps
-    // the region, so it's still there to reuse.
+    // A full-screen shot never replaces the last custom crop.
     function beginScreenshotRegion() {
+        if (busy || isRecord || grabber.running) return;
+        if (editing) { reselectRegion(); return; }
         root.reset();
+        root.region = lastArea;
         root.shotMode = "region";
         root.mode = "grabbing";
         root.grab();
@@ -158,6 +163,7 @@ QtObject {
     // region (optional) + configure sources, then the record button fires the
     // RecordController. The pill hotkey / IPC `record` calls this.
     function beginRecord() {
+        if (busy || isRecord || grabber.running) return;
         root.reset();
         // region + all record options (sources / quality / webcam) are PRESERVED
         // across recordings: the region persists here (like screenshots), and the
@@ -168,7 +174,13 @@ QtObject {
 
     // re-draw the crop region without losing annotations (toolbar "reselect").
     // an explicit reselect draws by hand, so it does NOT re-apply the full default.
-    function reselectRegion() { root.pendingFull = false; root.mode = "selecting"; }
+    function reselectRegion() {
+        if (busy) return;
+        selected = null;
+        tool = "select";
+        pendingFull = false;
+        mode = "selecting";
+    }
 
     // select the WHOLE screen as the crop (toolbar fullscreen button). Reuses the
     // pendingFull seam: the overlay commits Qt.rect(0,0,width,height) the moment it
@@ -190,6 +202,8 @@ QtObject {
     function reset() {
         root.selected = null;
         root.tool = "select";
+        root.nextNumber = 1;
+        root.problem = "";
         root.pendingFull = false;
         root.frozenSource = "";
         root.mode = "idle";
@@ -197,6 +211,7 @@ QtObject {
     }
 
     function cancel() {
+        if (busy) return;
         root.reset();
         root.cancelled();
     }
@@ -244,7 +259,7 @@ QtObject {
     function grab() {
         root._grabSeq += 1;
         grabber.command = ["sh", "-c",
-            root.grabCmd.replace("%o", "'" + root.grabPath + "'")];
+            root.grabCmd.replace("%o", '"$1"'), "pill-grab", root.grabPath];
         grabber.running = true;
     }
     property Process grabber: Process {
@@ -255,6 +270,7 @@ QtObject {
         // and prints nothing). The `#seq` fragment forces the Image to reload even
         // though grabPath is constant; QUrl drops the fragment when opening the file.
         onExited: (code) => {
+            if (root.mode !== "grabbing") return;
             if (code === 0) {
                 root.frozenW = 0; root.frozenH = 0;
                 root.frozenSource = "";

@@ -7,9 +7,10 @@ pragma ComponentBehavior: Bound
 // Annotations are drawn over the WHOLE frozen image (they are NOT clipped to the
 // region — the region only CROPS the final composite). So the exportable content
 // is `shot` (frozen image + annotations, no dim/border); export grabs it and crops
-// to the region with ImageMagick, then copies / saves. Everything runs against any
+// to the region in studiobridge.py, then copies, saves or opens a board. Everything runs against any
 // PNG in `state.frozenSource`, so the harness drives it with a fixture.
 import QtQuick
+import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 
@@ -25,10 +26,37 @@ Item {
     // which drives a single overlay against a fixture.
     property bool primary: true
 
-    property string saveDir: (Quickshell.env("HOME") || "") + "/Pictures/Screenshots"
-    property string outPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/qs-capture-out.png"
-    property string fullPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/qs-capture-full.png"
-
+    property string fullPath: (Quickshell.env("XDG_RUNTIME_DIR") || Quickshell.stateDir) + "/qs-capture-full.png"
+    readonly property bool full: r.width >= width - 1 && r.height >= height - 1
+    function restoreArea() {
+        const a = state.lastArea;
+        const w = Math.min(a.width, width), h = Math.min(a.height, height);
+        if (w > 1 && h > 1)
+            state.commitRegion(Qt.rect(Math.max(0, Math.min(width - w, a.x)), Math.max(0, Math.min(height - h, a.y)), w, h));
+    }
+    function rememberArea() {
+        if (primary && showRegion && !full && !_dragging && state.mode === "annotating")
+            state.lastArea = r;
+    }
+    onRChanged: rememberArea()
+    function fitLastArea() {
+        if (primary && state.shotMode === "region" && state.mode === "annotating"
+                && width > 1 && height > 1 && (r.x+r.width > width || r.y+r.height > height))
+            restoreArea();
+    }
+    onWidthChanged: Qt.callLater(fitLastArea)
+    onHeightChanged: Qt.callLater(fitLastArea)
+    Connections {
+        target: overlay.state
+        function onModeChanged() {
+            if (!overlay.primary || !overlay.state.editing) return;
+            overlay.forceActiveFocus();
+            if (overlay.state.mode === "annotating") {
+                overlay.rememberArea();
+                Qt.callLater(overlay.fitLastArea);
+            }
+        }
+    }
     focus: true
     // apply the full-screen default as soon as the grab is flagged AND we're sized.
     // The fullscreen window is mapped/sized AFTER the grab lands (and after the frozen
@@ -45,25 +73,37 @@ Item {
         running: overlay.state.pendingFull && overlay.primary
         onTriggered: overlay._applyFullDefault()
     }
-    Keys.onEscapePressed: overlay.state.cancel()
+    Keys.onEscapePressed: {
+        if (sidecar.popup) sidecar.popup = "";
+        else if (state.mode === "selecting" && showRegion) state.commitRegion(r);
+        else state.cancel();
+    }
     Keys.onPressed: (e) => {
+        if (state.busy) { e.accepted = true; return; }
         if (e.modifiers & Qt.ControlModifier) {
+            if (e.key === Qt.Key_B) { state.boardRequested(); e.accepted = true; return; }
             if (e.key === Qt.Key_C) { overlay.state.requestCopy(); e.accepted = true; }
             else if (e.key === Qt.Key_S) { overlay.state.requestSave(); e.accepted = true; }
             // Ctrl+Z undo, Ctrl+Shift+Z / Ctrl+Y redo
             else if (e.key === Qt.Key_Z && (e.modifiers & Qt.ShiftModifier)) { overlay._redo(); e.accepted = true; }
             else if (e.key === Qt.Key_Z) { overlay._undo(); e.accepted = true; }
             else if (e.key === Qt.Key_Y) { overlay._redo(); e.accepted = true; }
+        } else if (e.key === Qt.Key_R) {
+            state.reselectRegion(); e.accepted = true;
+        } else if (state.mode === "annotating" && [Qt.Key_V, Qt.Key_P, Qt.Key_N, Qt.Key_A, Qt.Key_T, Qt.Key_E].includes(e.key)) {
+            sidecar.choose(({V:"select", P:"freehand", N:"number", A:"arrow", T:"text", E:"erase"})[String.fromCharCode(e.key)]);
+            e.accepted = true;
         } else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace)
                    && overlay.state.selected && overlay.state.tool === "select") {
             overlay.state.deleteSelected(); e.accepted = true;
         }
     }
-    // the pill toolbar / Ctrl+C/S ask the state to export; the canvas (which owns
+    // Sidecar and Ctrl+C/S ask the state to export. The canvas (which owns
     // grabToImage) does the work here.
     Connections {
         target: overlay.state
-        function onExportRequested(savePath) { overlay._export(savePath); }
+        function onExportRequested(savePath) { overlay._export(savePath, false); }
+        function onBoardRequested() { overlay._export("", true); }
     }
 
     readonly property rect r: overlay.state.region
@@ -86,7 +126,13 @@ Item {
             fillMode: Image.Stretch
             asynchronous: false
             cache: false
-            onStatusChanged: if (status === Image.Ready) {
+            onStatusChanged: if (status === Image.Error && overlay.primary) {
+                Qt.callLater(() => {
+                    if (frozen.status !== Image.Error || !overlay.state.editing) return;
+                    overlay.state.grabFailed("Could not open the captured image");
+                    overlay.state.reset();
+                });
+            } else if (status === Image.Ready) {
                 if (overlay.state.frozenW === 0) {
                     overlay.state.frozenW = sourceSize.width;
                     overlay.state.frozenH = sourceSize.height;
@@ -113,10 +159,28 @@ Item {
                 property var draft: null
                 onPressed: (e) => {
                     const t = overlay.state.tool, st = overlay.state;
-                    if (t === "freehand") {
+                    sidecar.popup = "";
+                    overlay.forceActiveFocus();
+                    if (t === "erase") {
+                        const victim = overlay._annAt(e.x, e.y);
+                        if (victim) { st.selected = null; overlay._remove(victim); overlay._commit(); }
+                        return;
+                    }
+                    if (t === "number") {
+                        const d = overlay.theme.inkStep;
+                        st.selected = null;
+                        overlay._create({
+                            state: st, theme: overlay.theme, annType: "number",
+                            textValue: String(st.nextNumber), annColor: st.strokeColor,
+                            x1: e.x - d/2, y1: e.y - d/2, x2: e.x + d/2, y2: e.y + d/2
+                        });
+                        overlay._commit();
+                        return;
+                    }
+                    if (t === "freehand" || t === "marker") {
                         creator.draft = overlay._create({
-                            state: st, theme: overlay.theme, annType: "freehand",
-                            annColor: st.strokeColor, annWidth: st.strokeWidth,
+                            state: st, theme: overlay.theme, annType: t,
+                            annColor: st.strokeColor, annWidth: st.strokeWidth * (t === "marker" ? 5 : 1),
                             x1: e.x, y1: e.y, x2: e.x, y2: e.y, points: [{ x: e.x, y: e.y }]
                         });
                         st.selected = creator.draft;
@@ -139,15 +203,15 @@ Item {
                 }
                 onPositionChanged: (e) => {
                     if (!creator.draft || overlay.state.tool === "text") return;
-                    if (overlay.state.tool === "freehand") { creator.draft.addPoint(e.x, e.y); return; }
+                    if (creator.draft.isFreehand) { creator.draft.addPoint(e.x, e.y); return; }
                     creator.draft.x2 = e.x; creator.draft.y2 = e.y;
                 }
                 onReleased: () => {
                     const d = creator.draft; creator.draft = null;
                     if (!d) return;
                     const t = overlay.state.tool;
-                    if (t === "text") { d.beginEditIfText(); overlay.state.tool = "select"; overlay._commit(); return; }
-                    if (t === "freehand") {
+                    if (t === "text") { d.beginEditIfText(); overlay.state.tool = "select"; return; }
+                    if (d.isFreehand) {
                         if ((d.points || []).length < 2) { overlay._remove(d); overlay.state.selected = null; }
                         else overlay._commit();
                         return;
@@ -162,8 +226,7 @@ Item {
             // Border grips fine-tune the crop without a full re-select. It lives
             // INSIDE annLayer, declared before the annotations (which createObject
             // appends after it), so annotations always stack ON TOP — grabbing one
-            // to drag/resize is preferred over the region grips. Resize-only (no
-            // middle drag) keeps the interior free for annotating.
+            // to drag/resize is preferred over the region grips. A selection can also move.
             ResizeHandles {
                 theme: overlay.theme
                 // only with the SELECT tool — a creation tool (rect/arrow/text) needs
@@ -174,7 +237,7 @@ Item {
                 rect_: overlay.state.region
                 boundW: overlay.width; boundH: overlay.height
                 minW: 20; minH: 20
-                moveEnabled: false
+                moveEnabled: !overlay.full
                 onChanged: (r) => overlay.state.region = r
             }
         }
@@ -213,6 +276,7 @@ Item {
     property real _sx: 0
     property real _sy: 0
     property bool _dragging: false
+    property rect _previous
     MouseArea {
         id: rubber
         anchors.fill: parent
@@ -221,6 +285,8 @@ Item {
         // keep their own); the crosshair only shows while actually dragging a crop.
         cursorShape: Qt.CrossCursor
         onPressed: (e) => {
+            if (overlay.state.busy) return;
+            sidecar.popup = "";
             overlay._dragging = false;
             if (overlay.state.mode === "annotating") {
                 // creation tools (rect/arrow/text) always draw an annotation — fall
@@ -231,20 +297,26 @@ Item {
                 // (fine-tune the crop); anywhere else on empty canvas a drag draws a
                 // FRESH region — so a smaller crop is one drag away even from the
                 // full-screen default (which leaves no dim to grab).
-                if (overlay._annAt(e.x, e.y) || overlay._nearCropBorder(e.x, e.y)) {
+                if (overlay._annAt(e.x, e.y) || overlay._nearCropBorder(e.x, e.y)
+                    || (!overlay.full && e.x >= overlay.r.x && e.x < overlay.r.x + overlay.r.width && e.y >= overlay.r.y && e.y < overlay.r.y + overlay.r.height)) {
                     e.accepted = false; return;
                 }
             }
+            overlay.forceActiveFocus();
+            overlay._previous = overlay.r;
             overlay._sx = e.x; overlay._sy = e.y;
         }
         onPositionChanged: (e) => {
             if (!overlay._dragging && Math.abs(e.x - overlay._sx) + Math.abs(e.y - overlay._sy) < 6)
                 return;                       // ignore sub-pixel jitter so a click stays a click
             overlay._dragging = true;
-            overlay.state.region = Qt.rect(Math.min(overlay._sx, e.x), Math.min(overlay._sy, e.y),
-                                           Math.abs(e.x - overlay._sx), Math.abs(e.y - overlay._sy));
+            const x = Math.max(0, Math.min(overlay.width, e.x));
+            const y = Math.max(0, Math.min(overlay.height, e.y));
+            overlay.state.region = Qt.rect(Math.min(overlay._sx, x), Math.min(overlay._sy, y),
+                                           Math.abs(x - overlay._sx), Math.abs(y - overlay._sy));
         }
         onReleased: () => {
+            if (overlay._dragging && !overlay.showRegion) overlay.state.region = overlay._previous;
             if (overlay._dragging)
                 overlay.state.commitRegion(overlay.state.region);            // new crop
             else if (overlay.state.mode === "selecting" && overlay.showRegion)
@@ -252,10 +324,35 @@ Item {
             else if (overlay.state.mode === "annotating")
                 overlay.state.selected = null;                               // click on dim deselects
             overlay._dragging = false;
+            overlay.rememberArea();
         }
     }
+    CaptureToolbar {
+        id: sidecar
+        anchors.fill: parent
+        editor: overlay
+        state: overlay.state
+        theme: overlay.theme
+        enabled: !overlay.exporting
+    }
+    function clearScene() {
+        if (_anns.length) { _clearAnns(); _commit(); }
+    }
 
-    Component { id: annProto; AnnItem { } }
+    Component {
+        id: annProto
+        AnnItem {
+            id: note
+            onEditEnded: {
+                if (!note.textValue.trim()) {
+                    overlay.state.selected = null;
+                    overlay._remove(note);
+                }
+                overlay._commit();
+                overlay.forceActiveFocus();
+            }
+        }
+    }
 
     // ---- annotation bookkeeping + undo/redo ---------------------------------
     // Annotations are stable QML objects (see AnnItem); we hold explicit refs in
@@ -270,19 +367,18 @@ Item {
 
     function _create(props) {
         const o = annProto.createObject(annLayer, props);
-        if (o) overlay._anns.push(o);
+        if (o) { o.z = state.nextAnnZ(); overlay._anns.push(o); }
         return o;
     }
     function _remove(o) {
         const i = overlay._anns.indexOf(o);
         if (i >= 0) overlay._anns.splice(i, 1);
-        if (o) o.destroy();
+        if (o) { o.visible = false; o.destroy(); }
     }
     function _clearAnns() {
-        for (let i = overlay._anns.length - 1; i >= 0; i--)
-            if (overlay._anns[i]) overlay._anns[i].destroy();
+        if (primary) overlay.state.selected = null;
+        for (const item of overlay._anns) { item.visible = false; item.destroy(); }
         overlay._anns = [];
-        overlay.state.selected = null;
     }
     function _snapshot() {
         const out = [];
@@ -316,8 +412,11 @@ Item {
         if (overlay.state._annZ < maxZ) overlay.state._annZ = maxZ;
     }
     function _commit() {
+        const snapshot = overlay._snapshot();
+        if (!snapshot.length && !_history[_hi].length) return;
         overlay._history = overlay._history.slice(0, overlay._hi + 1);
-        overlay._history.push(overlay._snapshot());
+        overlay._history.push(snapshot);
+        if (_history.length > 80) _history.shift();
         overlay._hi = overlay._history.length - 1;
         overlay._syncHistoryFlags();
     }
@@ -334,6 +433,8 @@ Item {
         overlay._syncHistoryFlags();
     }
     function _syncHistoryFlags() {
+        if (!primary) return;
+        overlay.state.nextNumber = 1 + _anns.reduce((n, a) => a.annType === "number" ? Math.max(n, Number(a.textValue)) : n, 0);
         overlay.state.canUndo = overlay._hi > 0;
         overlay.state.canRedo = overlay._hi < overlay._history.length - 1;
     }
@@ -357,10 +458,11 @@ Item {
     Connections {
         target: overlay.state
         function onClearAnnotations() { overlay.clearAnnotations(); }
-        function onCommitHistory() { overlay._commit(); }
-        function onUndoRequested() { overlay._undo(); }
-        function onRedoRequested() { overlay._redo(); }
+        function onCommitHistory() { if (overlay.primary) overlay._commit(); }
+        function onUndoRequested() { if (overlay.primary) overlay._undo(); }
+        function onRedoRequested() { if (overlay.primary) overlay._redo(); }
         function onDeleteSelectedRequested() {
+            if (!overlay.primary) return;
             const s = overlay.state.selected;
             if (!s) return;
             overlay._remove(s);
@@ -375,7 +477,7 @@ Item {
     function _applyFullDefault() {
         if (!overlay.primary) return;
         if (!overlay.state.pendingFull) return;
-        if (overlay.width < 2 || overlay.height < 2) return;
+        if (overlay.width < 2 || overlay.height < 2 || frozen.status !== Image.Ready) return;
         overlay.state.pendingFull = false;
         overlay.state.commitRegion(Qt.rect(0, 0, overlay.width, overlay.height));
     }
@@ -405,39 +507,43 @@ Item {
         return inOuter && !inInner;
     }
 
-    // ---- export: grab the full composite, crop to the region, copy / save ---
-    // driven by state.exportRequested (from the pill toolbar / Ctrl+C/S).
-    property string _shotPath: ""
-    function _export(savePath) {
-        if (!overlay.primary) return;         // only the grabbed monitor's overlay exports
-        if (!overlay.showRegion) return;
-        overlay.state.selected = null;        // drop handles before the grab
-        overlay.exporting = true;             // hide the crop grips for the grab
-        Qt.callLater(function() {
-            shot.grabToImage(function(res) {
-                overlay.exporting = false;    // grab rendered -> grips can come back
-                if (!res) return;
-                res.saveToFile(overlay.fullPath);
-                const rx = Math.round(overlay.r.x), ry = Math.round(overlay.r.y);
-                const rw = Math.round(overlay.r.width), rh = Math.round(overlay.r.height);
-                // the crop always lands at outPath (+ copied); a save also cp's it to
-                // the Screenshots dir. The in-pill "screenshot ready" card opens THIS
-                // file, so prefer the persistent savePath when there is one.
-                overlay._shotPath = savePath ? savePath : overlay.outPath;
-                let cmd = "magick '" + overlay.fullPath + "' -crop " + rw + "x" + rh + "+" + rx + "+" + ry
-                        + " +repage '" + overlay.outPath + "' && wl-copy --type image/png < '" + overlay.outPath + "'";
-                if (savePath)
-                    cmd += " && mkdir -p '" + overlay.saveDir + "' && cp '" + overlay.outPath + "' '" + savePath + "'";
-                exporter.command = ["sh", "-c", cmd];
-                exporter.running = true;
-                if (savePath) overlay.state.saved(savePath); else overlay.state.copied();
-            });
+    // Snapshot geometry before the asynchronous render. The bridge crops in the
+    // actual output pixel space, including screens with fractional scale.
+    function _export(savePath, toBoard) {
+        if (!primary || !showRegion || state.mode !== "annotating" || state.busy || frozen.status !== Image.Ready) return;
+        forceActiveFocus();
+        state.problem = "";
+        state.selected = null;
+        state.busy = true;
+        exporting = true;
+        const data = {op:"crop", source: fullPath, file:savePath, board:toBoard,
+            pixels:[frozen.sourceSize.width, frozen.sourceSize.height],
+            area:[r.x / width, r.y / height, r.width / width, r.height / height]};
+        Qt.callLater(() => {
+            const started = shot.grabToImage(result => {
+                if (!result || !result.saveToFile(fullPath)) { failed("Could not render the screenshot"); return; }
+                exportJob.run(data);
+            }, Qt.size(frozen.sourceSize.width, frozen.sourceSize.height));
+            if (!started) failed("Could not start the screenshot render");
         });
     }
-    // when the crop/copy/save shell finishes, hand the final PNG to the host so it can
-    // raise the in-pill "screenshot ready" notification (with a live thumbnail).
-    Process {
-        id: exporter
-        onExited: (code) => { if (code === 0 && overlay._shotPath) overlay.state.shotReady(overlay._shotPath); }
+    function failed(message) { state.problem = message; state.busy = false; exporting = false; }
+    MouseArea { anchors.fill: parent; visible: overlay.exporting }
+    StudioJob {
+        id: exportJob
+        onFinished: response => {
+            if (!response.ok) { overlay.failed(response.error); return; }
+            overlay.exporting = false;
+            overlay.state.busy = false;
+            if (response.board) {
+                const monitor = overlay.Screen.name;
+                overlay.state.reset();
+                overlay.state.boardReady(response.path, monitor, response.width, response.height);
+            } else {
+                if (response.saved) overlay.state.saved(response.path);
+                else overlay.state.copied();
+                overlay.state.shotReady(response.path, response.copied);
+            }
+        }
     }
 }

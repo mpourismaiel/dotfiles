@@ -23,6 +23,7 @@ Rectangle {
     required property var notification
     property bool showProgress: false      // show the countdown bar
     property bool inHistory: false          // X forgets instead of dismissing
+    property bool showSave: true
     property bool surface: true             // draw own bg/border
 
     // ---- keyboard-selection state (driven by NotificationHistory) ----
@@ -37,6 +38,15 @@ Rectangle {
         return as.filter(a => a && a.identifier !== "default");
     }
     onReplyActiveChanged: if (replyActive) reply.forceActiveFocus()
+    // Indexed rows can be reused for a different sender after a removal.
+    onNotificationChanged: {
+        if (!reply) return;
+        reply.clear();
+        if (reply.activeFocus) {
+            reply.focus = false;
+            root.replyEscaped();
+        }
+    }
 
     // Resolve the image robustly: prefer an explicit file-path hint loaded as a
     // file:// URL (Flameshot & co. send the screenshot via `image-path`, which
@@ -104,8 +114,8 @@ Rectangle {
 
     // the "default" action fires on a body click (not shown as a button)
     readonly property var defaultAction: {
-        const as = notification ? notification.actions : [];
-        for (const a of as) if (a.identifier === "default") return a;
+        const as = notification?.actions || [];
+        for (const a of as) if (a && a.identifier === "default") return a;
         return null;
     }
     MouseArea {
@@ -115,7 +125,7 @@ Rectangle {
         cursorShape: root.defaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
             root.cardClicked();
-            if (root.defaultAction) { root.defaultAction.invoke(); root.notifs.drop(root.notification); }
+            if (root.defaultAction) root.notifs.invoke(root.notification, root.defaultAction);
         }
     }
 
@@ -172,7 +182,7 @@ Rectangle {
             height: 26
             Text {
                 anchors.left: parent.left
-                anchors.right: closeBox.left
+                anchors.right: save.visible ? save.left : closeBox.left
                 anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
                 text: (root.notification && root.notification.summary && root.notification.summary.length > 0)
@@ -183,6 +193,20 @@ Rectangle {
                 font.family: root.theme.family
                 font.pixelSize: root.theme.fsNormal
                 font.bold: true
+            }
+            OrbitButton {
+                id: save
+                theme: root.theme
+                visible: root.showSave && !!root.notifs.settings && !!root.notification
+                anchors.right: closeBox.left
+                anchors.rightMargin: root.theme.orbitInset
+                anchors.verticalCenter: parent.verticalCenter
+                height: root.theme.orbitControl - root.theme.orbitInset
+                icon: "bookmark"
+                quiet: true
+                checked: visible && root.notifs.isSaved(root.notification)
+                accessibleName: checked ? "Move to inbox" : "Save for later"
+                onTriggered: root.notifs.toggleSaved(root.notification)
             }
             // close / dismiss button — a 26px circle holding the ✕; for live popups
             // the circle doubles as the countdown ring (a brighter arc, depleting
@@ -274,10 +298,11 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 7
                 Repeater {
-                    model: root.actionButtons
+                    model: root.actionButtons.length
                     delegate: Rectangle {
-                        required property var modelData
+                        id: actionButton
                         required property int index
+                        readonly property var action: root.actionButtons[index] ?? null
                         // first action reads as the primary (accent) button
                         readonly property bool primary: index === 0
                         // keyboard-focused action: an accent ring (Left/Right nav)
@@ -291,8 +316,8 @@ Rectangle {
                         Text {
                             id: actLabel
                             anchors.centerIn: parent
-                            text: modelData.text
-                            color: parent.primary ? "#ffffff" : root.theme.text
+                            text: actionButton.action?.text || ""
+                            color: parent.primary ? root.theme.orbitLightInk : root.theme.text
                             font.family: root.theme.mono
                             font.pixelSize: root.theme.fsSmall
                             font.letterSpacing: root.theme.labelSpacing
@@ -301,7 +326,7 @@ Rectangle {
                         MouseArea {
                             id: actMa
                             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: { modelData.invoke(); root.notifs.drop(root.notification); }
+                            onClicked: root.notifs.invoke(root.notification, actionButton.action)
                         }
                     }
                 }
@@ -331,10 +356,12 @@ Rectangle {
                 // sink); it does NOT close the pane while the field is focused.
                 Keys.onEscapePressed: root.replyEscaped()
                 onAccepted: {
-                    if (text.length > 0) {
-                        root.notification.sendInlineReply(text);
+                    if (text.length > 0 && root.notification?.hasInlineReply) {
+                        const n = root.notification;
+                        const message = text;
                         text = "";
-                        root.notifs.drop(root.notification);
+                        root.notifs.drop(n);
+                        n.sendInlineReply(message);
                     }
                 }
                 Text {
@@ -380,7 +407,7 @@ Rectangle {
                     model: [0.45, 0.9, 0.6, 1.0, 0.5, 0.8, 0.35]
                     delegate: Rectangle {
                         required property var modelData
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: eqRow.verticalCenter
                         width: 2
                         height: Math.round(16 * modelData)
                         radius: 1

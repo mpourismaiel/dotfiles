@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 // Launcher.qml — KDE-style application launcher.
 //
 // Layout: a search field (focused on open) + a grid/list toggle, then the
-// results. Empty query shows favourites (if any) else all apps, in grid or list
-// per the persisted toggle. A non-empty query shows the full Plasma/KRunner
+// results. Favourites and All apps have separate grid/list preferences. Only
+// the visible view loads its icons. A non-empty query shows the full Plasma/KRunner
 // search via an org.kde.milou ResultsModel (Applications, System Settings,
 // Power, Locations, web shortcuts, … — whatever plugins are enabled in System
 // Settings → Search), grouped by category; running a row calls back into
@@ -67,11 +67,22 @@ Item {
         for (const a of apps) byId[a.id] = a;
         return ids.map(id => byId[id]).filter(Boolean);
     }
-    // resting model: favourites (if any) else all apps. Search results don't come
-    // from here — while searching we show the KRunner results list below instead.
-    readonly property var model: favApps.length > 0 ? favApps : apps
-    // grid only on the resting view; searching is always the results list
-    readonly property bool showGrid: !searching && settings.grid
+    // Browse tabs are always available. Search retains its own view preference.
+    property string browse: "favorites"
+    readonly property var model: browse === "favorites" ? favApps : apps
+    readonly property string section: searching ? "search" : browse
+    readonly property bool showGrid: settings.orbitLauncherLayouts?.[section] ?? (section !== "search")
+    function setLayout(grid) {
+        const model = Object.assign({}, settings.orbitLauncherLayouts || {});
+        model[section] = grid;
+        settings.orbitLauncherLayouts = model;
+    }
+    function selectSection(section) {
+        browse = section;
+        search.text = "";
+        setSel(0);
+        search.forceActiveFocus();
+    }
     
     // ---- KRunner search (org.kde.milou), loaded out-of-line + graceful fallback ----
     // The rich search backend lives in LauncherSearch.qml behind `searchLoader`.
@@ -104,14 +115,13 @@ Item {
         // while searching: the KRunner list if the backend loaded, else the
         // fallback (local) list which reuses the resting `list` view.
         if (searching && searchBackend) searchLoader.item.positionAt(currentIndex);
-        else if (searching) list.positionViewAtIndex(currentIndex, ListView.Contain);
         else if (showGrid) grid.positionViewAtIndex(currentIndex, GridView.Contain);
         else list.positionViewAtIndex(currentIndex, ListView.Contain);
     }
     // up/down step one row (or one grid row); left/right step one column. In the
     // grid every arrow navigates; in a list up/down navigate, and left/right only
     // navigate when the search is empty (otherwise they move the text cursor).
-    function moveVert(d) { setSel(currentIndex + d * (showGrid ? grid.cols : 1)); }
+    function moveVert(d) { setSel(currentIndex + d * (showGrid ? searching && searchBackend ? searchLoader.item.cols : grid.cols : 1)); }
     function moveHoriz(d) { setSel(currentIndex + d); }
     function activateCurrent() {
         if (calcResult !== null) { copy(calcResult); root.launched(); return; }
@@ -278,25 +288,19 @@ Item {
     function exec(cmd) { powerProc.command = cmd; powerProc.startDetached(); }
     
     // ================= search row =================
-    MSym {                                       // back chevron — closes the launcher
-        id: backChevron
-        anchors.left: parent.left
-        anchors.verticalCenter: searchBox.verticalCenter
-        icon: "chevron_left"
-        size: 20
-        color: backChevMa.containsMouse ? root.theme.text : root.theme.faint
-        MouseArea {
-            id: backChevMa
-            anchors.fill: parent; anchors.margins: -6
-            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: root.closeRequested()
-        }
+    OrbitHeader {
+        id: launcherHeader
+        theme: root.theme
+        title: "Launcher"
+        width: parent.width
+        height: root.theme.orbitControl
+        onClose: root.closeRequested()
     }
     Rectangle {
         id: searchBox
-        anchors.top: parent.top
-        anchors.left: backChevron.right
-        anchors.leftMargin: 8
+        anchors.top: launcherHeader.bottom
+        anchors.topMargin: root.theme.orbitGapWide
+        anchors.left: parent.left
         anchors.right: parent.right
         height: 40
         radius: root.theme.radiusRow
@@ -318,7 +322,7 @@ Item {
             objectName: "pillKbInput"
             anchors.left: searchIcon.right
             anchors.leftMargin: 8
-            anchors.right: gridToggle.left
+            anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             verticalAlignment: TextInput.AlignVCenter
@@ -338,12 +342,13 @@ Item {
             // otherwise it steps up the results list.
             Keys.onUpPressed: { if (!root.restoreFormula()) root.moveVert(-1); }
             Keys.onDownPressed: root.moveVert(1)
+            Keys.onTabPressed: root.selectSection(root.browse === "favorites" ? "all" : "favorites")
             Keys.onLeftPressed: e => {
-                if (!root.showGrid && root.q.length > 0) { e.accepted = false; return; }
+                if (root.q.length > 0 && !root.showGrid) { e.accepted = false; return; }
                 root.moveHoriz(-1);
             }
             Keys.onRightPressed: e => {
-                if (!root.showGrid && root.q.length > 0) { e.accepted = false; return; }
+                if (root.q.length > 0 && !root.showGrid) { e.accepted = false; return; }
                 root.moveHoriz(1);
             }
     
@@ -359,30 +364,20 @@ Item {
                 elide: Text.ElideRight
             }
         }
-        Rectangle {                              // grid / list toggle
-            id: gridToggle
-            anchors.right: parent.right
-            anchors.rightMargin: 5
-            anchors.verticalCenter: parent.verticalCenter
-            width: 30; height: 30
-            radius: root.theme.radiusBtn
-            color: root.theme.accentSoft
-            MSym {
-                anchors.centerIn: parent
-                icon: root.settings.grid ? "view_list" : "grid_view"
-                size: 19
-                fill: 1
-                weight: 500
-                color: root.theme.accent
-            }
-            MouseArea {
-                id: gridMa
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.settings.grid = !root.settings.grid
-            }
-        }
+    }
+
+    Row {
+        id: modeBar
+        anchors.top: searchBox.bottom
+        anchors.topMargin: root.theme.orbitGapWide
+        width: parent.width
+        height: root.theme.orbitControl
+        spacing: root.theme.orbitGap
+        OrbitButton { theme: root.theme; label: "Favorites"; checked: root.section === "favorites"; onTriggered: root.selectSection("favorites") }
+        OrbitButton { theme: root.theme; label: "All apps"; checked: root.section === "all"; onTriggered: root.selectSection("all") }
+        Item { width: Math.max(0, modeBar.width - x - root.theme.orbitControl * 2 - root.theme.orbitGap * 3); height: 1 }
+        OrbitButton { theme: root.theme; icon: "grid"; checked: root.showGrid; accessibleName: "Grid view"; onTriggered: root.setLayout(true) }
+        OrbitButton { theme: root.theme; icon: "list"; checked: !root.showGrid; accessibleName: "List view"; onTriggered: root.setLayout(false) }
     }
     // ================= toggle buttons (bottom-left) =================
     Row {
@@ -512,7 +507,7 @@ Item {
     Item {
         id: body
     
-        anchors.top: searchBox.bottom
+        anchors.top: modeBar.bottom
         anchors.topMargin: root.theme.gap
         anchors.left: parent.left
         anchors.right: parent.right
@@ -704,12 +699,15 @@ Item {
             // While searching *with* the KRunner backend this hides and the results
             // list (searchLoader) takes over; when the backend is absent it stays
             // visible and shows the local name-filtered fallback (see localResults).
+            // A hidden Qt Quick view can still populate its cache. Give only
+            // the visible layout data, and keep KDE icon lookup on the GUI
+            // thread alongside Taskbar and OrbitWindows.
             ListView {
                 id: list
     
                 anchors.fill: parent
                 visible: !root.showGrid && (!root.searching || !root.searchBackend)
-                model: (root.searching && !root.searchBackend) ? root.localResults : root.model
+                model: !visible ? [] : root.searching ? root.localResults : root.model
                 clip: true
                 spacing: 2
                 cacheBuffer: 600
@@ -738,7 +736,6 @@ Item {
                         IconImage {
                             anchors.verticalCenter: parent.verticalCenter
                             implicitSize: 24
-                            asynchronous: true
                             source: Quickshell.iconPath(appRow.modelData.icon, "application-x-executable")
                         }
     
@@ -813,7 +810,7 @@ Item {
                 Component.onCompleted: setSource("LauncherSearch.qml", {
                     "theme": Qt.binding(() => root.theme),
                     "launcher": root,
-                    "query": Qt.binding(() => root.searching ? search.text.trim() : "")
+                    "query": Qt.binding(() => root.visible && root.searching ? search.text.trim() : "")
                 })
             }
     
@@ -828,17 +825,17 @@ Item {
                 id: grid
     
                 readonly property int cols: Math.max(3, Math.floor(width / 108))
-                readonly property bool canReorder: root.showGrid && root.favApps.length > 0
+                readonly property bool canReorder: root.showGrid && root.section === "favorites"
                 property var dragOrder: [] // ids, mirrored from the live drag
                 property bool reordered: false // a drag actually moved something
     
                 anchors.fill: parent
-                visible: root.showGrid
+                visible: root.showGrid && (!root.searching || !root.searchBackend)
                 clip: true
                 cacheBuffer: 800
                 boundsBehavior: Flickable.StopAtBounds
                 cellWidth: Math.floor(width / cols)
-                cellHeight: 92
+                cellHeight: root.theme.orbitAppHeight + root.theme.orbitPad
     
                 moveDisplaced: Transition {
                     NumberAnimation {
@@ -859,7 +856,7 @@ Item {
                 model: DelegateModel {
                     id: gridModel
     
-                    model: root.model
+                    model: !grid.visible ? [] : root.searching ? root.localResults : root.model
     
                     delegate: MouseArea {
                         id: tile
@@ -925,7 +922,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             radius: root.theme.radiusTile
                             // keyboard-selected tile gets the accent tint; hover is softer
-                            color: tile.index === root.currentIndex ? root.theme.accentDim : tile.containsMouse ? root.theme.rowHi : "transparent"
+                            color: tile.index === root.currentIndex ? root.theme.accentDim : tile.containsMouse ? root.theme.rowHi : root.theme.row
                             border.width: tile.index === root.currentIndex ? 1 : 0
                             border.color: root.theme.accent
                             z: tileBg.Drag.active ? 2 : 0
@@ -942,7 +939,6 @@ Item {
                                 IconImage {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     implicitSize: 40
-                                    asynchronous: true
                                     source: Quickshell.iconPath(tile.modelData.icon, "application-x-executable")
                                 }
     
@@ -1009,7 +1005,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 visible: root.apps.length === 0 || (root.searching ? (root.resultCount === 0 && root.calcResult === null) : root.model.length === 0)
-                text: root.apps.length === 0 ? "Loading applications…" : root.searching ? "No results" : "No applications"
+                text: root.apps.length === 0 ? "Loading applications…" : root.searching ? "No results" : root.browse === "favorites" ? "No favorites yet · Browse All apps" : "No applications"
                 color: root.theme.textDim
                 font.family: root.theme.family
                 font.pixelSize: root.theme.fsNormal

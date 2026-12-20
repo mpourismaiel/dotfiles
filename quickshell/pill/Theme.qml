@@ -16,6 +16,256 @@ import QtQuick
 QtObject {
     id: theme
 
+
+    // Orbit + Cove. Values match the approved desktop layout.
+    readonly property int orbitIcon: 18
+    readonly property int orbitPad: 18
+    readonly property int orbitTop: 9
+    readonly property int orbitBarHeight: 41
+    readonly property var orbitRestHeights: [18, 24, 28]
+    readonly property int orbitDefaultRestHeight: 24
+    readonly property int orbitRestText: 14
+    readonly property int orbitRestGap: 4
+    function resolveOrbitRestHeight(value) {
+        // Keep the user's choice of small, default or large across the resize.
+        const previousIndex = [12, 16, 20].indexOf(value);
+        if (previousIndex >= 0) return orbitRestHeights[previousIndex];
+        return orbitRestHeights.includes(value) ? value : orbitDefaultRestHeight;
+    }
+
+    readonly property int orbitRevealDelay: 115
+    readonly property int orbitHideDelay: 170
+    readonly property color orbitRestClock: "#19191b"
+    readonly property color orbitRestMeeting: "#413124"
+    readonly property color orbitRestNotice: "#303137"
+    readonly property color orbitRestAmber: "#ffd09b"
+    // Ribbon. Level readings share a fixed track and a fixed number column.
+    readonly property int orbitFeedbackHeight: 38
+    readonly property int orbitFeedbackHold: 1650
+    readonly property int orbitFeedbackEnter: orbitReduceMotion ? 0 : 300
+    readonly property int orbitFeedbackExit: orbitReduceMotion ? 0 : 220
+    readonly property int orbitFeedbackChange: orbitReduceMotion ? 0 : 165
+    readonly property int orbitFeedbackLimit: 3
+    readonly property int orbitFeedbackDotsLimit: 8
+    readonly property int orbitFeedbackDot: 5
+    readonly property int orbitFeedbackDotGap: 3
+    readonly property int orbitFeedbackText: 14
+    readonly property int orbitFeedbackIcon: 19
+    readonly property int orbitFeedbackLevelWidth: 184
+    readonly property int orbitFeedbackSpeakerWidth: 154
+    readonly property int orbitFeedbackMicWidth: 121
+    readonly property int orbitFeedbackLayoutWidth: 132
+    readonly property int orbitFeedbackDesktopWidth: 133
+    readonly property int orbitFeedbackMaxWidth: 242
+    readonly property int orbitFeedbackTrack: 88
+    readonly property int orbitFeedbackPercentWidth: 36
+    readonly property int orbitFeedbackTicks: 18
+    readonly property int orbitFeedbackCompactTicks: 10
+    readonly property int orbitFeedbackTickGap: 2
+    readonly property int orbitFeedbackTallTick: 17
+    readonly property int orbitFeedbackTick: 14
+    readonly property color orbitFeedbackRule: "#494847"
+    readonly property int orbitInset: 4
+    readonly property int orbitGap: 6
+    readonly property int orbitGapWide: 10
+    readonly property int orbitControl: 31
+    readonly property int orbitButtonPad: 12
+    readonly property int orbitCompactPad: 9
+    readonly property int orbitMiniPad: 16
+    readonly property int orbitMiniHeight: 36
+    readonly property int orbitCard: 16
+    readonly property int orbitTile: 12
+    readonly property int orbitPanel: 24
+    readonly property int orbitText: 13
+    readonly property int orbitSmall: 16
+    readonly property int orbitHeading: 23
+    readonly property int orbitClockSize: 19
+    readonly property int orbitTimeSize: 43
+    readonly property int orbitTimeCard: 120
+    readonly property int orbitCityHeight: 84
+    readonly property int orbitCityTime: 22
+    readonly property int orbitMaxClocks: 12
+    readonly property int orbitClockBody: 525
+    readonly property int orbitCalendarWidth: 848
+    readonly property int orbitCalendarHeight: 514
+    readonly property int orbitDayWidth: 358
+    readonly property int orbitDayHeight: 78
+    readonly property int orbitCaption: 12
+    readonly property int orbitSectionTitle: 17
+    readonly property int orbitDateSize: 18
+    readonly property int orbitDateSmall: 11
+    readonly property int orbitDateDot: 4
+    readonly property int orbitCalendarInset: 2
+    readonly property int orbitEventTimeWidth: 48
+    readonly property int orbitWeekWidth: 30
+    readonly property int orbitAgendaHeight: 460
+    readonly property int orbitFocusDelay: 60
+    readonly property int orbitToolHeight: 76
+    readonly property int orbitToolIcon: 23
+    readonly property int orbitAppWidth: 72
+    readonly property int orbitAppHeight: 68
+    readonly property int orbitAppIcon: 32
+    readonly property int orbitBadge: 17
+    readonly property int orbitSelection: 3
+    readonly property int orbitRowHeight: 40
+    readonly property int orbitListLimit: 250
+    readonly property int orbitFast: 150
+    readonly property int orbitMotion: 285
+    readonly property int orbitConnection: 58
+    readonly property int orbitDefaultWidth: 452
+    // Taskbar, Sidecar and the floating drawing surface.
+    readonly property int taskSlot: 48
+    readonly property int taskFlyWidth: 414
+    readonly property int taskHeight: 62
+    readonly property int taskMaxWidth: 858
+    readonly property int taskDelay: 185
+    readonly property int taskBadgeText: 11
+    readonly property int inkButton: 36
+    readonly property int inkPanel: 20
+    readonly property int inkStep: 32
+    readonly property int inkTooltipDelay: 550
+    readonly property real inkHighlightOpacity: 0.42
+    readonly property int inkDefaultWidth: 4
+    readonly property int inkTextSize: 22
+    readonly property var shotPalette: ["#e6402e", "#f5a623", "#f8e71c", "#2ecc71", "#3aa0ff", "#b06bff", "#ffffff", "#1b1712"]
+    readonly property int inkHeader: 52
+    readonly property int boardWidth: 948
+    readonly property int boardHeight: 584
+    readonly property int boardRail: 150
+    readonly property int boardMinWidth: 462
+    readonly property int boardMinHeight: 370
+    readonly property int boardDotPitch: 20
+    readonly property real tracePhotoOpacity: 0.50
+    readonly property int boardGrabDelay: 180
+    readonly property color boardPaper: "#222526"
+    readonly property color boardDot: "#28ddd5ba"
+    readonly property var inkPalette: ["#ff816f", "#ffd566", "#74d8b4", "#82b5ff", "#f7f5ec", "#222932", "#b58aff", "#ed443b"]
+    readonly property int orbitWindowsWidth: 624
+    readonly property int orbitClockWidth: 446
+    readonly property int orbitInboxWidth: 424
+    readonly property int orbitDeviceWidth: 464
+    readonly property int orbitNotificationPeek: 7
+    readonly property int orbitArrivalHeight: 75
+    readonly property int orbitNotificationStackSize: 3
+    readonly property color orbitPaper: "#fbfbfa"
+    readonly property color orbitInk: "#17191d"
+    readonly property color orbitLightInk: "#212427"
+    readonly property color orbitDarkHighlight: "#383a3f"
+    readonly property color orbitActive: "#222323"
+    readonly property color orbitLightHover: "#e9e8e5"
+    readonly property color orbitLive: "#ff9083"
+    readonly property color orbitDawnLeft: "#302d40"
+    readonly property color orbitDawnRight: "#d5845a"
+    readonly property color orbitSun: "#ffddb0"
+
+    property bool orbitReduceMotion: false
+    readonly property int orbitAnimation: orbitReduceMotion ? 0 : orbitMotion
+    readonly property int orbitHover: orbitReduceMotion ? 0 : orbitFast
+    readonly property string orbitSans: fontAvailable("Inter") ? "Inter" : family
+    readonly property string orbitSerif: fontAvailable("DM Serif Display") ? "DM Serif Display" : serif
+    readonly property string orbitClockFamily: effectiveClockStyle === "1a" ? orbitSerif
+        : clockStyleDef(effectiveClockStyle).font || orbitSans
+    readonly property var orbitIcons: ({
+        "text": "M4 7V4h16v3m-8-3v16m-4 0h8",
+        "laser": "m4 20 9-9m3-3 2-2m-7-1V2m8 11h3M6 6l-2-2m14 14 2 2",
+        "crop": "M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4M9 12h6m-3-3v6",
+        "pen": "M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4M4 16l4 4",
+        "hand": "M8 13V5c0-2 3-2 3 0v6-8c0-2 3-2 3 0v8-6c0-2 3-2 3 0v7-4c0-2 3-2 3 0v7q0 7-7 7c-5 0-6-4-10-10q0-3 3-1l2 2",
+        "board": "M3 4h18v15H3zM7 14q4-6 5-3t5-2M12 19v3",
+        "erase": "m3 13 10-10 8 8-10 10H8l-5-5q-2-2 0-3M8 8l8 8M9 21h12",
+        "undo": "M3 10h11c10 0 9 10 1 10h-3M8 5l-5 5 5 5",
+        "redo": "M21 10H10C0 10 1 20 9 20h3M16 5l5 5-5 5",
+        "rect": "M3 5H21V19H3Z",
+        "line": "M4 20 20 4",
+        "clear": "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+        "copy": "M8 8h12v13H8zM4 16H3V3h12v1",
+        "mark": "m3 17 4 4 4-4-4-4zM7 13l10-10 5 5-10 10-5-5M2 21h6",
+        "fit": "M3 8h5V3M16 3v5h5m0 8h-5v5M8 21v-5H3",
+        "resize": "M5 20l15-15M12 20l8-8m-1 8 1-1",
+        "fill": "M3 4h18v16H3zM4 8h16M4 12h16M4 16h16",
+        "trace": "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M8 15q5-8 5-4t4-2",
+        "cove": "M1 5h2c4 0 1 12 8 12h2c7 0 4-12 8-12h2 M9 11h6",
+        "orbit": "M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 12a9 9 0 1 1 9 9M4 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+        "margin": "M4 6a4 4 0 0 1 8 0v12a4 4 0 0 1-8 0zM17 5h3M17 12h3M17 19h3",
+        "notes": "M5 2.7h12a2 2 0 0 1 2 2v16.6H6a2 2 0 0 1-2-2V4a1.3 1.3 0 0 1 1-1.3M4 18h15M8 7h7M8 11h5",
+        "down": "m6 9 6 6 6-6",
+        "up": "m6 15 6-6 6 6",
+        "left": "m15 6-6 6 6 6",
+        "right": "m9 6 6 6-6 6",
+        "arrow": "M4 12h15m-6-6 6 6-6 6",
+        "arrowup": "M12 20V4m-6 6 6-6 6 6",
+        "leave": "M7 17 18 6M7 6h11v11",
+        "full": "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+        "win": "M8 7V5q0-2 2-2h9q2 0 2 2v8q0 2-2 2h-2M5 8h9q2 0 2 2v9q0 2-2 2H5q-2 0-2-2v-9q0-2 2-2Z",
+        "close": "m6 6 12 12M6 18 18 6",
+        "plus": "M5 12h14M12 5v14",
+        "minus": "M5 12h14",
+        "zoom": "M17 17l5 5M8 11h6m-3-3v6M3 11a8 8 0 1 1 16 0 8 8 0 0 1-16 0",
+        "out": "M17 17l5 5M8 11h6M3 11a8 8 0 1 1 16 0 8 8 0 0 1-16 0",
+        "search": "M17 17l5 5M3 11a8 8 0 1 1 16 0 8 8 0 0 1-16 0",
+        "grid": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+        "tiles": "M3 4h18v16H3zM12 4v16M12 12h9",
+        "list": "M4 6h16M4 12h16M4 18h16",
+        "photo": "M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2zM3 17l5-5 3 3 4-5 6 7M8 7a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
+        "folder": "M2 7V5a2 2 0 0 1 2-2h5l3 4h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4q-2 0-2-2zM2 9h20",
+        "lock": "M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M7 10V7a5 5 0 1 1 10 0v3M12 14v3",
+        "home": "m3 10 9-7 9 7v10H3zM9 20v-7h6v7",
+        "download": "M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5",
+        "bookmark": "M5 5q0-2 2-2h10q2 0 2 2v16l-7-5-7 5Z",
+        "pin": "M9 3h6v6l3 4v2H6v-2l3-4zM12 15v6",
+        "check": "m4 12 5 5L20 6",
+        "build": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0M8 12l3 3 5-6",
+        "agenda": "M4 5h16q1 0 1 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 1-2M7 3v4M17 3v4M3 10h18M8 14h3M14 14h2M8 17h3",
+        "time": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 7v5l3 2",
+        "bell": "M5 10a7 7 0 0 1 14 0v3l2 4H3l2-4zM10 20q2 2 4 0",
+        "reply": "M9 5 3 11l6 6M3 11h11q7 0 7 8",
+        "inbox": "M3 13 6 4h12l3 9v6H3zM3 13h5l2 3h4l2-3h5",
+        "tray": "M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M12 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
+        "cast": "M7 18H4q-2 0-2-2V6q0-2 2-2h16q2 0 2 2v10q0 2-2 2h-3M8 12l4-4 4 4M12 8v13",
+        "screen": "M2 4h20v14H2zM8 21h8M12 18v3",
+        "mic": "M9 6a3 3 0 1 1 6 0v5a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v3M9 21h6",
+        "mute": "M9 5a3 3 0 0 1 6 1v5m-6-2v2a3 3 0 0 0 4 3M5 10v1a7 7 0 0 0 12 5M19 12v-2M12 18v3M9 21h6M3 3l18 18",
+        "video": "M4 6h10q1 0 1 2v9q0 1-1 1H4q-2 0-2-2V8q0-2 2-2zM15 10l7-4v12l-7-4",
+        "wifi": "M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20h.1",
+        "battery": "M3 6h15q2 0 2 2v8q0 2-2 2H3q-1 0-1-1V7q0-1 1-1zM22 10v4M5 9v6m3-6v6m3-6v6m3-6v6",
+        "bluetooth": "M5 6l13 11-6 5V2l6 5L5 18",
+        "speaker": "M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q6 7 0 14",
+        "speakerMuted": "M3 9h4l5-4v14l-5-4H3zM16 9l5 6M21 9l-5 6",
+        "sun": "M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2M12 20v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
+        "moon": "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11z",
+        "phone": "M7 2h10q1 0 1 2v16q0 2-1 2H7q-1 0-1-2V4q0-2 1-2zM11 19h2",
+        "cloud": "M6 18a4 4 0 1 1 0-8 6 6 0 0 1 12 0 4 4 0 1 1 0 8z",
+        "vpn": "M12 2 3 6v5q1 7 9 11 8-4 9-11V6zM8 12l3 3 5-6",
+        "clip": "M9 4H6q-2 0-2 2v13q0 2 2 2h12q2 0 2-2V6q0-2-2-2h-3M9 3h6v4H9z",
+        "power": "M12 2v10M6 6a9 9 0 1 0 12 0",
+        "play": "M6 4v16l13-8Z",
+        "pause": "M7 5h3v14H7zM14 5h3v14h-3z",
+        "next": "M5 6v12l10-6zM17 6h2v12h-2z",
+        "prev": "M19 6v12L9 12zM7 6H5v12h2z",
+        "shuffle": "M4 6h3c4 0 6 12 10 12h3m-3-3 3 3-3 3M4 18h3l3-4m4-5 2-3h4m-3-3 3 3-3 3",
+        "heart": "M12 20 4 12C-2 5 7 0 12 7c5-7 14-2 8 5z",
+        "adjust": "M9 3h6v3l2 1 3-1 2 5-3 2v2l1 3-4 3-3-2h-2l-3 2-4-3 1-3v-2l-3-2 2-5 3 1 2-1zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+        "cursor": "m3 2 17 11-7 1 3 6-3 1-3-6-5 5Z",
+        "map": "m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15",
+        "code": "m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16",
+        "back": "M4 12h16M10 6l-6 6 6 6",
+        "refresh": "M2 9a10 10 0 1 1 2 9M2 3v6h6",
+        "star": "M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z",
+        "stack": "M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5",
+        "drag": "M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1",
+        "dots": "M5 12h.1M12 12h.1M19 12h.1",
+        "game": "M8 6h8c4 0 5 5 6 11 0 3-3 4-5 1l-2-3H9l-2 3c-2 3-5 2-5-1C3 11 4 6 8 6ZM6 10h4m-2-2v4m7-1h.1m2-2h.1",
+        "smile": "M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M8 14q4 5 8 0M8.5 9h.1m6.8 0h.1",
+        "disk": "M5 4h14l3 10v4q0 2-2 2H4q-2 0-2-2v-4zM2 14h20M6 17h.1m3 0h.1",
+        "wallet": "M20 9V7H5a2 2 0 0 1 0-4h12v4M3 5v13q0 2 2 2h15V9m1 2h-6a2 2 0 0 0 0 5h6z",
+        "plant": "M11 17Q5 17 4 7q5 1 7 5 3-7 10-9 1 13-9 14M12 20v-6l4-4",
+        "key": "M2 5h20v14H2zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8",
+        "capture": "M9 3H4v5M15 3h5v5M9 21H4v-5M15 21h5v-5M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0",
+        "save": "M4 4h16v16H4zM9 4v5h6V4M8 20v-6h8v6",
+        "label": "M3 12V4h8l10 10-8 8zM7 8h.1",
+        "eye": "M2 12Q12-3 22 12 12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"
+    })
+
     // ---- user overrides (bound to theme.json in init.qml) ----
     // { "<key>": "<css colour string>" }. Blank/absent → use defaults[key].
     property var overrides: ({})
@@ -24,23 +274,23 @@ QtObject {
     // Single source of truth for the built-in colours. Stored as CSS strings so
     // they round-trip through the same parseColor() the user's overrides use.
     readonly property var defaults: ({
-        "desk":          "#151310",
-        "bg":            "#1b1712",
-        "bgElevated":    "#221d16",
-        "card":          "#221d16",
-        "row":           "#231e17",
-        "rowHi":         "#3a271c",
-        "bgHover":       "#3a271c",
-        "border":        "rgba(236, 228, 214, 0.12)",
-        "borderStrong":  "rgba(236, 228, 214, 0.22)",
-        "divider":       "rgba(236, 228, 214, 0.12)",
+        "desk":          "#0d0d0e",
+        "bg":            "#191816",
+        "bgElevated":    "#252422",
+        "card":          "#2b2926",
+        "row":           "#2b2926",
+        "rowHi":         "#392f24",
+        "bgHover":       "#403e39",
+        "border":        "rgba(255, 255, 255, 0.09)",
+        "borderStrong":  "rgba(255, 255, 255, 0.22)",
+        "divider":       "rgba(255, 255, 255, 0.09)",
         "track":         "rgba(236, 228, 214, 0.14)",
-        "text":          "#efe9dd",
-        "textDim":       "#a89e8c",
-        "faint":         "#7a7060",
-        "accent":        "#cf4636",
-        "accentSoft":    "rgba(207, 70, 54, 0.15)",
-        "accentDim":     "#3a271c",
+        "text":          "#fafafa",
+        "textDim":       "#bfbab1",
+        "faint":         "#9e9991",
+        "accent":        "#ffbb7c",
+        "accentSoft":    "rgba(255, 187, 124, 0.14)",
+        "accentDim":     "#392f24",
         "danger":        "#d95435",
         "good":          "#3ecf8e",
         "success":       "#a8d5a4",
@@ -49,7 +299,7 @@ QtObject {
         "plum":          "#b08ac9",
         "umber":         "#8b7a5c",
         "slate":         "#4b443a",
-        "bgTranslucent": "rgba(27, 23, 18, 0.72)",
+        "bgTranslucent": "rgba(25, 24, 22, 0.9)",
         "bgGradTop":     "rgba(42, 36, 27, 0.82)",
         "bgGradBottom":  "rgba(21, 17, 12, 0.66)"
     })

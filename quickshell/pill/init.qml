@@ -60,8 +60,21 @@ ShellRoot {
     // a restart asked for from an update notification → the pill's full-screen
     // power confirmation on the active monitor (nothing restarts without the "yes").
     signal updateRestartShortcut(string screen, string level)
+    signal orbitShortcut(string key)
     IpcHandler {
         target: "pill"
+        function windows(): void { root.orbitShortcut("windows"); }
+        function clock(): void { root.orbitShortcut("clock"); }
+        function inbox(): void { root.notifShortcut(""); }
+        function later(): void { root.orbitShortcut("later"); }
+        function tray(): void { root.orbitShortcut("tray"); }
+        function tools(): void { root.orbitShortcut("tools"); }
+        function openSettings(): void { root.orbitShortcut("settings"); }
+        function launcher(): void { root.launcherShortcut(""); }
+        function clockOnly(): void { root.orbitShortcut("mini"); }
+        function labels(): void { settings.orbitLabels = !settings.orbitLabels; }
+        function quiet(): void { notifs.dnd = !notifs.dnd; }
+        function privacy(): void { finance.togglePrivacy(); }
         function clipboard(): void { root.clipboardShortcut(""); }
         function clipboardOn(screen: string): void { root.clipboardShortcut(screen); }
         // open (or toggle shut) the emoji picker (menu 16) — bind to a KDE custom
@@ -89,9 +102,10 @@ ShellRoot {
         function expandOn(screen: string): void { root.expandShortcut(screen); }
         // ---- capture (screenshot + screen-record) ----
         // screenshot: grab the current monitor, then region-select + annotate in the
-        // full-screen overlay with the toolbar in the pill. record: transparent
+        // full-screen overlay with Sidecar. record: transparent
         // overlay to pick a region + sources, then record via gpu-screen-recorder;
         // recordStop finalizes. Bind these to KDE custom shortcuts.
+        function whiteboard(): void { root.toggleBoard(root.activeScreen); }
         function screenshot(): void { capture.beginScreenshot(); }
         // like screenshot, but REUSES the last selected crop (draws one if none yet).
         function screenshotRegion(): void { capture.beginScreenshotRegion(); }
@@ -108,18 +122,17 @@ ShellRoot {
         // KDE custom shortcut for a one-key "clear all". Mirrors the pane's "Clear all";
         // this DOES wipe history (the harder sweep vs dismissNotifications above).
         function clearNotifications(): void { notifs.clearAll(); }
-        // step the *active monitor's* brightness up/down by ~5% and flash a level burst
-        // (icon + Brightness title + from->to bar). Bind these to KDE custom-command
-        // shortcuts; the active monitor is the focused window's output (activeScreen).
+        // Brightness shortcuts step the focused window's monitor. The OSD follows
+        // PowerDevil's brightness-changed signal.
         function brightnessUp(): void   { root.brightnessStep(root.activeScreen, 1); }
         function brightnessDown(): void { root.brightnessStep(root.activeScreen, -1); }
         // target a named monitor explicitly (skip the active-window lookup)
         function brightnessUpOn(screen: string): void   { root.brightnessStep(screen, 1); }
         function brightnessDownOn(screen: string): void { root.brightnessStep(screen, -1); }
         // step the *active speaker* (the default sink — the one checked in the volume
-        // menu) up/down by ~5%, or toggle its mute, each flashing a level burst. Bind
+        // menu) up/down by ~5%, or toggle its mute. PipeWire updates Ribbon. Bind
         // these to KDE custom-command shortcuts on the volume keys (free the keys from
-        // Plasma's own volume actions first, so only our burst shows — no double OSD).
+        // Plasma's own volume actions first, so only Ribbon shows).
         function volumeUp(): void   { root.volumeStep(1); }
         function volumeDown(): void { root.volumeStep(-1); }
         function volumeMute(): void { root.volumeToggleMute(); }
@@ -139,42 +152,40 @@ ShellRoot {
             else if (root.voiceState === "idle") root.voiceMemoRequested();
         }
     }
-    // pick the volume glyph for a level/mute state (matches the dashboard status icon).
-    function volumeGlyph(v, muted) {
-        if (muted) return "volume_off";
-        if (v <= 0.001) return "volume_mute";
-        if (v < 0.5) return "volume_down";
-        return "volume_up";
-    }
-    // step the default sink's volume by ~5% and flash a level burst (from -> to).
     function volumeStep(sign) {
-        const sink = Pipewire.defaultAudioSink;
-        if (!sink || !sink.audio) return;
-        const from = sink.audio.volume;
-        const to = Math.max(0, Math.min(1, from + sign * 0.05));
-        sink.audio.volume = to;
-        root.startLevelBurst(root.volumeGlyph(to, sink.audio.muted), "Volume", from, to);
+        const audio = Pipewire.defaultAudioSink?.audio;
+        if (audio) audio.volume = Math.max(0, Math.min(1, audio.volume + sign * 0.05));
     }
-    // toggle the default sink's mute and flash a level burst at the current level.
+
     function volumeToggleMute() {
-        const sink = Pipewire.defaultAudioSink;
-        if (!sink || !sink.audio) return;
-        const m = !sink.audio.muted;
-        sink.audio.muted = m;
-        const v = sink.audio.volume;
-        root.startLevelBurst(root.volumeGlyph(v, m), m ? "Muted" : "Volume", v, v);
+        const audio = Pipewire.defaultAudioSink?.audio;
+        if (audio) audio.muted = !audio.muted;
     }
-    // step the active monitor's brightness by ~5% (via the shared Brightness state) and
-    // flash a level burst from the last-known ratio to the clamped target.
+
     function brightnessStep(screen, sign) {
-        const d = brightness.displayForScreen(screen);
-        const from = d ? d.value : 0;
-        const to = Math.max(0, Math.min(1, from + sign * 0.05));
         brightness.stepActive(screen, sign);
-        root.startLevelBurst("brightness_high", "Brightness", from, to);
     }
-    
-    Theme { id: theme; overrides: themeAdapter.colors; clockStyle: themeAdapter.clockStyle }
+
+    Connections {
+        target: Pipewire.defaultAudioSink?.audio ?? null
+        function onVolumeChanged() {
+            feedbackModel.show("volume", target.muted ? "speakerMuted" : "speaker", "Volume",
+                { percent: Math.round(target.volume * 100), muted: target.muted });
+        }
+        function onMutedChanged() {
+            feedbackModel.show("volume", target.muted ? "speakerMuted" : "speaker",
+                target.muted ? "Speakers muted" : "Speakers on", { muted: target.muted });
+        }
+    }
+    Connections {
+        target: Pipewire.defaultAudioSource?.audio ?? null
+        function onMutedChanged() {
+            feedbackModel.show("microphone", target.muted ? "mute" : "mic",
+                target.muted ? "Mic muted" : "Mic on", { muted: target.muted });
+        }
+    }
+
+    Theme { id: theme; overrides: themeAdapter.colors; clockStyle: themeAdapter.clockStyle; orbitReduceMotion: settings.orbitReduceMotion }
     // keep the default sink bound so the dashboard volume icon reflects mute live
     PwObjectTracker { objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
     
@@ -251,6 +262,8 @@ ShellRoot {
     // monitor's pill (the morph + floating cards) and the history menu.
     Notifications {
         id: notifs
+        settings: settings
+        privateMode: finance.privacy
     
         theme: theme
         // auto-enter DND while a screencast is live; on stop it restores the prior DND
@@ -318,6 +331,7 @@ ShellRoot {
     // ---- Google Calendar events (KDE accounts + signond via gcalbridge.py), shared ----
     CalendarEvents {
         id: calEvents
+        hiddenCalendars: settings.orbitHiddenCalendars
     }
     // ---- calendar account manager (KDE + pill Google/Proton accounts), shared with the
     //      launcher's settings page; refetches calEvents whenever accounts change ----
@@ -447,21 +461,59 @@ ShellRoot {
     // ---- screen brightness (per-display, KDE ScreenBrightness / DDC), shared ----
     Brightness {
         id: brightness
+        onLevelChanged: value => feedbackModel.show("brightness", "sun", "Brightness",
+            { percent: Math.round(value * 100) })
     }
 
     // ---- capture (screenshot + screen-record), shared. The canvas lives in the
-    // full-screen captureVars window below; the pill hosts the toolbar/menu button.
-    // See ../capture/PLAN.md. Driven by the IPC verbs + the row-2 capture button.
+    // full-screen layer below. Sidecar shares the canvas keyboard surface while
+    // the recording controls remain in the pill.
+    function toggleBoard(name) {
+        if (board.opened) board.dismiss();
+        else if (!capture.editing) board.present(name);
+    }
+    // Keep the layer surface here with the other PanelWindows. Offscreen,
+    // a component derived from PanelWindow also reports its type as unavailable.
+    PanelWindow {
+        id: boardWindow
+        visible: board.opened && !capture.editing
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "pill-whiteboard"
+        WlrLayershell.keyboardFocus: visible && !board.shutter ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        anchors { top: true; bottom: true; left: true; right: true }
+        mask: Region { item: board.shutter ? null : board.frame }
+
+        Whiteboard {
+            id: board
+            anchors.fill: parent
+            theme: theme
+            windowHost: boardWindow
+        }
+    }
+    StudioJob {
+        id: boardImport
+        onFinished: result => {
+            if (result.ok) board.present(root.activeScreen, result.path, result.width, result.height);
+            else root.captureNotify("Cannot open screenshot", result.error);
+        }
+    }
     CaptureState {
         id: capture
-        onCancelled: { /* overlay hides via captureVars visibility */ }
+        theme: theme
+        onBoardReady: (path, monitor, w, h) => board.present(monitor, path, w, h)
+        onGrabFailed: why => root.captureNotify("Screenshot failed", why)
+        onCopied: reset()
+        onSaved: path => reset()
         // no notify-send for screenshots — when the cropped PNG is on disk we raise an
         // in-pill card (same NotificationView + droplet as any notification) showing a
         // live thumbnail; clicking it opens the shot with the desktop opener.
-        onShotReady: (p) => notifs.postLocal({
+        onShotReady: (p, copied) => notifs.postLocal({
             appName: "Screenshot", appIcon: "image",
-            summary: "Screenshot ready", body: "Copied to clipboard — click to open",
-            imagePath: "file://" + p, openPath: p
+            summary: "Screenshot ready", body: copied ? "Copied to clipboard — click to open" : "Saved to Pictures/Screenshots. Copy failed.",
+            imagePath: "file://" + p, openPath: p,
+            actions: [{text:"Draw on board", invoke: () => boardImport.run({op:"import", file:p})}]
         })
     }
     RecordController {
@@ -512,13 +564,7 @@ ShellRoot {
         return scr[0].name;
     }
 
-    // a resettable close after a screenshot copy/save lands
-    Timer { id: captureReset; interval: 250; onTriggered: capture.reset() }
-    Connections {
-        target: capture
-        function onCopied() { captureReset.restart(); }
-        function onSaved(p) { captureReset.restart(); }
-    }
+    // The editor closes on confirmed output. Never schedule a reset over a new grab.
     // best-effort desktop note when a file lands (uses our own notification server)
     function captureNotify(summary, path) {
         captureNotifyProc.command = ["notify-send", "-a", "Capture", "-i", "camera-photo", summary, path];
@@ -584,7 +630,7 @@ ShellRoot {
     }
     Process { id: switchProc }
     
-    // ---- keyboard layout (org.kde.keyboard /Layouts) for the language burst ----
+    // ---- keyboard layout (org.kde.keyboard /Layouts) for Ribbon ----
     // getLayoutsList -> a(sss) = (code, customLabel, longName); show the custom
     // label if the user set one in System Settings, else the uppercased code
     // (us -> US, ir -> IR). getLayout -> the current index into that list;
@@ -642,97 +688,32 @@ ShellRoot {
         }
     }
     
-    // ---- transient action bursts (desktop switch / layout change) ----
-    // A 1s overlay that briefly takes over the resting pill to show what just
-    // changed, then reverts: phase 1 settle (100ms) -> phase 2 animate (300ms)
-    // -> phase 3 settle (600ms) -> done. Driven from root so every monitor's
-    // pill shows it; the pill suppresses notifMorph while bursting and floats
-    // the notification deck below instead (so notifications slide down). Both kinds
-    // can be live at once (a desktop switch + a layout change within the same
-    // window) — then *two* pills show side by side and pop apart on entry.
-    property bool   burstDesk: false
-    property bool   burstLang: false
-    property bool   burstLevel: false        // volume / brightness level burst
-    readonly property bool burstActive: burstDesk || burstLang || burstLevel
-    // one row per live burst, NEWEST FIRST (index 0 = top of the column). A ListModel
-    // (not a rebuilt array) so inserting a new burst at the top animates the existing
-    // rows *rolling down* rather than recreating every delegate. burstAdd() puts the
-    // kind at the top (or lifts it there if it's already showing).
-    ListModel { id: burstModel }
-    function burstAdd(kind) {
-        for (let i = 0; i < burstModel.count; i++) {
-            if (burstModel.get(i).kind === kind) {
-                if (i !== 0) burstModel.move(i, 0, 1);
-                return;
-            }
-        }
-        burstModel.insert(0, { kind: kind });
-    }
-    property int    burstPhase: 0      // 0 idle, 1 pre, 2 animate, 3 post
-    property string burstFromDesktop: ""
-    property string burstToDesktop: ""
-    property string burstFromLabel: ""
-    property string burstToLabel: ""
-    // level burst payload (volume / brightness): glyph + title + from->to fill
-    property string burstLevelIcon: ""
-    property string burstLevelTitle: ""
-    property real   burstLevelFrom: 0
-    property real   burstLevelTo: 0
-    // index of the active desktop (also drives the sliding dot in the hovered Row 1)
+    // One ordered set of readings, shared by all per-screen Ribbons.
+    RibbonModel { id: feedbackModel; theme: theme }
+
     readonly property int deskActiveIdx: desktops.findIndex(d => d.id === currentDesktop)
-    readonly property int burstFromIdx: desktops.findIndex(d => d.id === burstFromDesktop)
-    readonly property int burstToIdx:   desktops.findIndex(d => d.id === burstToDesktop)
-    // index of the moving active dot: the new slot once we start animating
-    readonly property int burstDotIdx: burstPhase >= 2 ? Math.max(0, burstToIdx)
-                                                       : Math.max(0, burstFromIdx)
-    function startBurst(kind) {
-        if (kind === "desktops") burstDesk = true;
-        else if (kind === "language") burstLang = true;
-        else if (kind === "level") burstLevel = true;
-        burstAdd(kind);                // add / lift the row to the top of the column
-        burstPhase = 1;                // (re)start the shared timeline from the top
-        burstTimer.restart();
-    }
-    // fire a volume/brightness level burst: glyph + title over a bar that animates
-    // from `from` to `to` (both ratios in [0,1]). Reused by the volume IPC handlers
-    // and the brightness step below.
-    function startLevelBurst(icon, title, from, to) {
-        burstLevelIcon = icon;
-        burstLevelTitle = title;
-        burstLevelFrom = Math.max(0, Math.min(1, from));
-        burstLevelTo = Math.max(0, Math.min(1, to));
-        startBurst("level");
-    }
-    Timer {
-        id: burstTimer
-        interval: root.burstPhase === 1 ? 100 : root.burstPhase === 2 ? 300 : 600
-        repeat: false
-        onTriggered: {
-            if (root.burstPhase < 3) { root.burstPhase++; burstTimer.restart(); }
-            else { root.burstPhase = 0; root.burstDesk = false; root.burstLang = false; root.burstLevel = false; burstModel.clear(); }
-        }
-    }
-    // fire the bursts on a *real* change (skip the initial value on startup; QML
-    // change handlers don't carry the old value, so we keep the previous one).
     property string prevDesktop: ""
-    property int    prevKbIndex: -1
+    property int prevKbIndex: -1
     onCurrentDesktopChanged: {
-        if (prevDesktop === "") { prevDesktop = currentDesktop; return; }
-        if (currentDesktop === prevDesktop || currentDesktop === "") return;
-        burstFromDesktop = prevDesktop;
-        burstToDesktop = currentDesktop;
+        if (focusTimer.destination === "restore") focusTimer.stop();
+        if (currentDesktop === "" || currentDesktop === prevDesktop) return;
+        const initialized = prevDesktop !== "";
         prevDesktop = currentDesktop;
-        startBurst("desktops");
+        if (!initialized) return;
+        const index = desktops.findIndex(d => d.id === currentDesktop);
+        if (index < 0) return;
+        feedbackModel.show("desktop", "win", desktops[index].name || ("Desktop " + (index + 1)), {
+            desktopCount: desktops.length, desktopIndex: index
+        });
     }
     onKbIndexChanged: {
-        if (prevKbIndex === -1) { prevKbIndex = kbIndex; return; }
-        if (kbIndex === prevKbIndex) return;
-        burstFromLabel = prevKbIndex < kbLayouts.length ? kbLayouts[prevKbIndex] : "";
-        burstToLabel = kbIndex < kbLayouts.length ? kbLayouts[kbIndex] : "";
+        const previous = prevKbIndex;
         prevKbIndex = kbIndex;
-        startBurst("language");
+        if (previous < 0 || previous === kbIndex) return;
+        const label = kbLayouts[kbIndex] || ("Layout " + (kbIndex + 1));
+        feedbackModel.show("keyboard", "key", label, { previous: kbLayouts[previous] });
     }
-    
+
     // ---- voice recording -> whisper transcription (VoiceRecorderPill) ----
     // idle -> recording -> transcribing -> idle. Root-owned: one recording, one
     // pw-record, one bridge — every monitor's pill just renders it (voiceMorph).
@@ -943,39 +924,27 @@ ShellRoot {
             JSON.stringify(uuids), verb];
         actionProc.running = true;
     }
-    // re-focus the app that was active before a keyboard-grabbing pane opened.
-    // KWin (Wayland) does NOT return focus to the previous window when our persistent
-    // layer surface merely drops its keyboard grab, so we re-activate it ourselves.
-    //
-    // We use the KRunner windows runner (org.kde.krunner1.Run, via activateWindow) —
-    // the exact path KDE's own window switching uses, reliable on Wayland. The KWin-
-    // script `workspace.activeWindow = w` assignment does NOT work here (logged:
-    // activeWindow read back empty immediately after setting it — the property is
-    // effectively read-only), which is why earlier attempts left focus stuck.
-    //
-    // Deferred by a short timer: at the instant a pane closes the pill's layer
-    // surface may still hold the keyboard (the keyboardFocus=None commit is async),
-    // and KWin would bounce focus straight back off it. Waiting a beat lets the grab
-    // fully release first. Only the deliberate closers call this (pick / Escape /
-    // click-away / toggle-off); close-on-blur must NOT (there the user chose another
-    // window on purpose).
+    // Wait for the layer surface to commit keyboardFocus=None. A user selection
+    // replaces any pending restore. Only ordinary dismissals restore a UUID.
     Timer {
-        id: restoreTimer
-        interval: 60
+        id: focusTimer
+        property string destination: ""
+        property string targetId: ""
+        interval: theme.orbitFocusDelay
+        function request(kind, id) {
+            destination = kind;
+            targetId = id;
+            restart();
+        }
         onTriggered: {
-            if (!root.lastActiveWindow) return;
-            // Activate via the KWin script (windowAction "activate"): the KRunner
-            // windows runner does NOT list every window (the focused window can be
-            // missing from its results), but workspace.windowList() in the KWin script
-            // always has it. Deferred 60ms so the pill's layer surface has committed
-            // keyboardFocus=None first (activating while it still holds the wl keyboard
-            // would let KWin bounce focus straight back).
-            root.windowAction([root.lastActiveWindow], "activate");
+            if (destination === "window") root.activateWindow(targetId);
+            else if (destination === "desktop") root.switchDesktop(targetId);
+            else if (targetId === root.lastActiveWindow) root.windowAction([targetId], "activate");
         }
     }
     function restoreFocus() {
-        if (root.lastActiveWindow)
-            restoreTimer.restart();
+        if (root.lastActiveWindow && !(focusTimer.running && focusTimer.destination !== "restore"))
+            focusTimer.request("restore", root.lastActiveWindow);
     }
 
     // best DesktopEntry for a window: try its desktopFileName, then resourceClass,
@@ -1186,6 +1155,16 @@ ShellRoot {
             // ---- AULA F75 Max keyboard (KeyboardState, Settings → Keyboard) ----
             property var aula: ({})                    // draft config + what the keyboard last accepted (see KeyboardState.defaults)
             // ---- productivity / Done page (Settings → Productivity, see DoneState) ----
+            property bool orbitLabels: true
+            property bool orbitPinned: false
+            property int orbitRestHeight: theme.orbitDefaultRestHeight
+            property bool orbitMini: false
+            property bool orbitReduceMotion: false
+            property var orbitPositions: ({})
+            property var orbitZones: []
+            property var orbitLater: []
+            property var orbitHiddenCalendars: []
+            property var orbitLauncherLayouts: ({})
             property var productivityDirs: []          // project dirs scanned for git activity
             property var productivityEmails: []        // commit-author emails counted as yours
             // ---- finance (see FinanceState) ----
@@ -1258,9 +1237,7 @@ ShellRoot {
             // closes (dash false), so mouse-opened pills keep the hands-off focus
             // policy.
             property bool kbNav: false
-            // the floating org-deadlines list is up (right-click the resting pill or
-            // click its deadline under-line). NOT part of `dash`: the pill stays a
-            // collapsed clock while the panel floats below it (see AgendaMenu).
+            // Right-clicking the clock opens the keyboard-accessible agenda.
             property bool deadlines: false
             // the org agenda / deadline signals hide under the finance privacy toggle
             // (the launcher eye), so the resting-pill under-line and the deadlines popup
@@ -1272,7 +1249,105 @@ ShellRoot {
             readonly property bool restUnderline: (!orgHidden
                 && (orgAgenda.hasDue || calEvents.hasMeetingSoon)) || updates.asking
             property bool dash: open || launcher || focused || ctxMode
-            property int menu: 4 // 0 net, 1 vol, 2 bt, 3 batt, 5 clipboard, 6 calendar, 7 voice memo, 8 finance, 9 tetris, 10 block blast, 11 games, 12 brick breaker, 13 settings, 14 snake, 15 done, 16 emoji, 17 minesweeper, 18 chicken invaders, 19 habit tracker, 20 system updates, 4 notif (default pane)
+            // The Orbit bar and the existing menu host share a centred position.
+            readonly property var orbitKeys: ["windows", "clock", "inbox", "later", "tray", "tools", "pin"]
+            property int orbitFocus: 1
+            property int orbitParent: -1
+            readonly property bool orbitSurface: open || launcher || ctxMode
+            readonly property bool orbitDockShown: !capture.editing && !capShow && !picking && !fsHide
+            readonly property string orbitSelected: launcher ? "tools" : ctxGroup ? "windows"
+                : trayItem ? "tray" : !open ? "" : orbitGroup(menu)
+            readonly property bool orbitLayoutPanel: open && (menu >= 21 || menu === 6)
+            readonly property real orbitTop: orbitDock.barBottom + theme.orbitGapWide
+            readonly property bool primarySurface: orbitSurface || capShow || voiceMorph
+            readonly property real orbitSheetHeight: Math.max(0, height - orbitTop
+                - theme.orbitFeedbackHeight - theme.orbitGap * 2)
+            function orbitGroup(index) {
+                switch (index) {
+                case 21: return "windows";
+                case 22: case 6: return "clock";
+                case 4: return "inbox";
+                case 23: return "later";
+                case 0: case 1: case 2: case 3: case 24: return "tray";
+                default: return "tools";
+                }
+            }
+            function orbitOpen(index, parentIndex) {
+                if (open && menu === index) { closeMenu(); return; }
+                settings.orbitMini = false;
+                launcher = false;
+                ctxGroup = null;
+                trayItem = null;
+                orbitParent = parentIndex === undefined ? -1 : parentIndex;
+                deadlines = false;
+                menu = index;
+                open = true;
+            }
+            function orbitCollapse() {
+                dismissAndRestore();
+                settings.orbitMini = true;
+            }
+            function orbitPick(key) {
+                switch (key) {
+                case "windows": orbitOpen(21); break;
+                case "clock": orbitOpen(22); break;
+                case "agenda":
+                    if (orgHidden) { orbitOpen(22); break; }
+                    dismiss();
+                    deadlines = true;
+                    break;
+                case "inbox": orbitOpen(4); break;
+                case "later": orbitOpen(23); break;
+                case "tray": orbitOpen(24); break;
+                case "tools": orbitOpen(25); break;
+                case "pin":
+                    settings.orbitPinned = !settings.orbitPinned;
+                    if (!kbNav) focused = false;
+                    break;
+                case "network": orbitOpen(0, 24); break;
+                case "audio": orbitOpen(1, 24); break;
+                case "bluetooth": orbitOpen(2, 24); break;
+                case "battery": orbitOpen(3, 24); break;
+                case "clipboard": orbitOpen(5, 25); break;
+                case "calendar": orbitOpen(6, menu === 22 ? 22 : 25); break;
+                case "voice": orbitOpen(7, 25); break;
+                case "finance": if (settings.financeEnabled) orbitOpen(8, 25); break;
+                case "games": orbitOpen(11, 25); break;
+                case "settings": orbitOpen(13, 25); break;
+                case "emoji": orbitOpen(16, 25); break;
+                case "habits": if (settings.habitsEnabled) orbitOpen(19, 25); break;
+                case "updates": win.openUpdates(""); orbitParent = 25; break;
+                case "disk": dismissAndRestore(); root.openDisk(""); break;
+                case "launcher": win.toggleLauncher(); break;
+                case "whiteboard": win.dismiss(); root.toggleBoard(win.screen?.name || ""); break;
+                case "capture": dismissAndRestore(); capMenu = true; break;
+                case "mini":
+                    if (settings.orbitMini) settings.orbitMini = false;
+                    else orbitCollapse();
+                    break;
+                }
+            }
+            function orbitClose() {
+                if (orbitParent >= 0 && open) {
+                    const parentIndex = orbitParent;
+                    orbitParent = -1;
+                    orbitOpen(parentIndex);
+                    return;
+                }
+                closeMenu();
+            }
+            function orbitSize(index) {
+                switch (index) {
+                case 21: return theme.taskMaxWidth;
+                case 22: return theme.orbitClockWidth;
+                case 6: return theme.orbitCalendarWidth;
+                case 4: case 23: return theme.orbitInboxWidth;
+                case 24: case 0: case 1: case 2: case 3: return theme.orbitDeviceWidth;
+                case 25: case 5: case 16: return theme.orbitDefaultWidth;
+                default: return 520;
+                }
+            }
+            property int menu: 4 // 0 net, 1 vol, 2 bt, 3 batt, 5 clipboard, 6 calendar, 7 voice memo, 8 finance, 9 tetris, 10 block blast, 11 games, 12 brick breaker, 13 settings, 14 snake, 15 done, 16 emoji, 17 minesweeper, 18 chicken invaders, 19 habit tracker, 20 updates, 21 windows, 22 clock, 23 later, 24 tray, 25 tools, 4 inbox
             // a native folder picker (kdialog/zenity) is a normal window, so it opens
             // BENEATH this Overlay-layer surface. While one is up we make the whole
             // overlay click-through (empty mask) and hide the pill, so the dialog is
@@ -1295,11 +1370,12 @@ ShellRoot {
             // The notification pane (menu 4) also grabs the keyboard: it drives its own
             // arrow/Enter/i/x navigation (see NotificationHistory.qml) and its inline-reply
             // field wants the keystrokes from the first press.
-            readonly property bool grabsKeyboard: win.launcher || (win.open && (win.menu === 5 || win.menu === 4 || win.menu === 9 || win.menu === 12 || win.menu === 14 || win.menu === 16 || win.menu === 18)) || win.kbInputFocused || win.kbNav || win.deadlines
+            readonly property bool grabsKeyboard: win.launcher || (win.open && (win.menu === 21 || win.menu === 23 || win.menu === 5 || win.menu === 4 || win.menu === 9 || win.menu === 12 || win.menu === 14 || win.menu === 16 || win.menu === 18)) || win.kbInputFocused || win.kbNav || win.deadlines
+            onGrabsKeyboardChanged: if (grabsKeyboard) focusTimer.stop()
             // open-state pill geometry, in ONE place: the control panel and the
             // launcher both lay out to these, so resizing the open/launcher pill here
             // can't leave the launcher mis-sized (the bug from the last resize).
-            readonly property int launcherWidth: 600
+            readonly property int launcherWidth: theme.orbitWindowsWidth
             // launcher pill width
             // the calendar menu is wider than the other panes — it puts the month grid
             // next to a selected-day / Org-agenda detail column.
@@ -1380,18 +1456,8 @@ ShellRoot {
             // resting/dashboard pill enabled) all read true; its old takeover branches
             // in the pill's width/height/y are now dead.
             property bool notifMorph: false
-            // a notification is showing at true rest (no panel / launcher / ctx menu /
-            // voice take): the deck floats below the pill and, on arrival, a droplet
-            // detaches from the pill. While clicked/launcher/ctx/voice, the deck floats
-            // below via the other stack (no droplet) instead. Action bursts are
-            // independent — they morph the pill in place and no longer suppress this,
-            // so the resting deck stays put right through a burst.
+            // An incoming notification keeps the pill available over fullscreen.
             readonly property bool notifRest: notifs.current !== null && !open && !launcher && !ctxMode && !voiceMorph
-            // a transient action burst (desktop switch / layout change) takes over
-            // the *resting* pill for 1s; it yields to hover/open/launcher/ctx (those
-            // already show richer UI). It is independent of notifications: the pill
-            // morphs in place and the resting notification deck is left untouched.
-            property bool showBurst: root.burstActive && !dash && !root.voiceActive
             // hide the resting pill while a fullscreen window is focused (games,
             // video, etc.) — only at true rest: hovering, opening, or a morphing
             // notification all override it, so notifications still appear normally.
@@ -1402,24 +1468,20 @@ ShellRoot {
             property bool fsHide: root.activeFullscreen && !dash && !notifRest && !root.privacyActive && !root.voiceActive
             // resting pill with a live camera/recording: solid (no idle translucency),
             // clock paired with the privacy icon(s).
-            property bool privacyRest: root.privacyActive && !dash && !notifMorph && !showBurst && !root.voiceActive
+            property bool privacyRest: root.privacyActive && !dash && !notifMorph && !root.voiceActive
             // ---- voice recorder owns the resting pill (all monitors) ----
             // While a voice take records/transcribes, the resting pill becomes the
-            // VoiceRecorderPill (larger, 220x36). It beats the notification morph,
-            // bursts and fsHide (gates above) but still yields to an open panel /
+            // VoiceRecorderPill (larger, 220x36). It remains visible in fullscreen
+            // and yields to an open panel /
             // launcher / ctx menu — the take keeps running underneath; the recorder
             // face returns when the panel closes. Starting a take also clears
             // `focused` (Connections below) so the dashboard can't sit over it.
-            // the capture morph is a self-contained menu mode: it suppresses the
+            // the capture chooser / recorder controls occupy a self-contained menu mode: it suppresses the
             // voice-recorder face too (the take keeps running underneath, like it
             // does for open/launcher/ctx) so nothing but the capture controls shows.
             readonly property bool voiceMorph: root.voiceActive && !dash && !capShow
-            // capture "control" morph: the pill becomes the screenshot toolbar
-            // (annotating) or the record settings (recConfig). The fullscreen canvas
-            // (region/annotations/webcam) is a separate window; this is just the
-            // controls, sized to captureLoader. Recording/grabbing/selecting keep the
-            // pill normal (no timer while recording).
-            readonly property bool capCtl: capture.mode === "annotating" || capture.mode === "recConfig"
+            // Sidecar lives on the frozen overlay. Only the recorder uses the pill controls.
+            readonly property bool capCtl: capture.mode === "recConfig"
             // the capture button opens a small chooser first (screenshot vs record,
             // or stop while recording) — like opening a status menu, not a direct fire.
             property bool capMenu: false
@@ -1730,13 +1792,15 @@ ShellRoot {
                     win.trayItem = null;
                     win.kbNav = true;
                     win.focused = true;
-                    win.hoverItem = dateTimeBlock; // clock/calendar is the default focus
+                    settings.orbitMini = false;
+                    win.orbitFocus = 1;
                 }
             }
             // dismiss every open surface at once. Bare close, no focus change — used
             // by the close-on-blur handler, where the user already moved focus to
             // another window on purpose (restoring would yank it back).
             function dismiss() {
+                orbitParent = -1;
                 win.open = false;
                 win.launcher = false;
                 win.ctxGroup = null;
@@ -1750,6 +1814,7 @@ ShellRoot {
             // pill stays up on the dashboard (still grabbing), so keep the keyboard.
             function closeMenu() {
                 const wasGrabbing = win.grabsKeyboard;
+                win.orbitParent = -1;
                 win.open = false;
                 if (win.kbNav)
                     return ;
@@ -1763,6 +1828,11 @@ ShellRoot {
                 win.dismiss();
                 if (wasGrabbing)
                     root.restoreFocus();
+            }
+
+            function switchTo(destination, id) {
+                win.dismiss();
+                focusTimer.request(destination, id);
             }
     
             // open (or toggle shut) the calendar pane — fired by clicking the dashboard
@@ -1953,6 +2023,7 @@ ShellRoot {
                 }
             }
 
+            onOrbitSurfaceChanged: if (orbitSurface) settings.orbitMini = false
             onDashChanged: {
                 if (!win.dash) {
                     win.hoverItem = null;
@@ -1985,13 +2056,17 @@ ShellRoot {
             // capShow deliberately falls through to pillRegion (NOT fullRegion): the
             // pill captures input only over its controls, so clicks elsewhere reach
             // the fullscreen capture canvas below (region draw / annotation).
-            mask: win.picking ? emptyRegion : ((win.open || win.launcher || win.ctxMode || win.confirmActive || win.focused || win.deadlines) ? fullRegion : (win.fsHide ? emptyRegion : pillRegion))
+            mask: win.picking || capture.editing ? emptyRegion : ((win.open || win.launcher || win.ctxMode || win.confirmActive || win.focused || win.deadlines) ? fullRegion : (win.fsHide ? emptyRegion : pillRegion))
     
             Process {
                 id: confirmProc
             }
     
             Connections {
+                function onOrbitShortcut(key) {
+                    if (root.activeScreen && Quickshell.screens.length > 1 && win.screen?.name !== root.activeScreen) return;
+                    win.orbitPick(key);
+                }
                 function onLauncherShortcut(screen) {
                     // with one monitor, ignore the screen hint (names may not match);
                     // with several, only the pill on the active screen responds
@@ -2108,108 +2183,39 @@ ShellRoot {
     
                 focus: win.kbNav && !win.open && !win.launcher && !win.ctxMode && !win.confirmActive
                 Keys.onPressed: (event) => {
-                    // zone lists, rebuilt per keypress (delegates churn freely)
-                    const tasks = [];
-                    for (let i = 0; i < taskbar.tileCount; i++) {
-                        const t = taskbar.tileAt(i);
-                        if (t)
-                            tasks.push(t);
-    
-                    }
-                    const strip = [];
-                    for (let i = 0; i < trayRep.count; i++) {
-                        const t = trayRep.itemAt(i);
-                        if (t)
-                            strip.push(t);
-    
-                    }
-                    for (let i = 0; i < statusIcons.iconCount; i++) {
-                        const t = statusIcons.iconAt(i);
-                        if (t)
-                            strip.push(t);
-    
-                    }
-                    let cur = win.hoverItem;
-                    const iT = tasks.indexOf(cur);
-                    const iS = strip.indexOf(cur);
-                    if (cur !== dateTimeBlock && cur !== launcherIcon && iT < 0 && iS < 0)
-                        cur = dateTimeBlock; // stale / unset focus -> back to the clock
-    
-                    const go = (it) => {
-                        if (it)
-                            win.hoverItem = it;
-    
+                    const shortcuts = {
+                        [Qt.Key_F]: "launcher", [Qt.Key_C]: "clipboard", [Qt.Key_N]: "inbox",
+                        [Qt.Key_W]: "network", [Qt.Key_V]: "audio", [Qt.Key_B]: "bluetooth",
+                        [Qt.Key_A]: "clock", [Qt.Key_L]: "later", [Qt.Key_S]: "tray",
+                        [Qt.Key_T]: "tools", [Qt.Key_M]: "mini"
                     };
-                    if (event.key === Qt.Key_Escape) {
-                        // Escape on the dashboard closes the pill entirely
-                        win.dismissAndRestore(); // dash drops -> kbNav auto-clears
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        if (cur && cur.keyClick)
-                            cur.keyClick();
-    
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Left) {
-                        if (iT > 0)
-                            go(tasks[iT - 1]);
-                        else if (iT === 0)
-                            go(dateTimeBlock);
-                        else if (iS > 0)
-                            go(strip[iS - 1]);
-                        else if (iS === 0)
-                            go(launcherIcon);
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Right) {
-                        if (cur === dateTimeBlock)
-                            go(tasks.length ? tasks[0] : (strip.length ? strip[0] : null));
-                        else if (cur === launcherIcon)
-                            go(strip.length ? strip[0] : null);
-                        else if (iT >= 0 && iT < tasks.length - 1)
-                            go(tasks[iT + 1]);
-                        else if (iS >= 0 && iS < strip.length - 1)
-                            go(strip[iS + 1]);
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Down) {
-                        if (cur === dateTimeBlock)
-                            go(launcherIcon);
-                        else if (iT >= 0)
-                            go(strip.length ? strip[0] : launcherIcon);
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Up) {
-                        if (cur === launcherIcon)
-                            go(dateTimeBlock);
-                        else if (iS >= 0)
-                            go(tasks.length ? tasks[tasks.length - 1] : dateTimeBlock);
-                        event.accepted = true;
-                    } else {
-                        // first-level menu jumps, mirrored in the calendar menu
-                        // (finance is skipped when the feature is off); g = games menu
-                        const m = event.key === Qt.Key_F ? (settings.financeEnabled ? 8 : -1) : event.key === Qt.Key_H ? (settings.habitsEnabled ? 19 : -1) : event.key === Qt.Key_C ? 6 : event.key === Qt.Key_N ? 4 : event.key === Qt.Key_W ? 0 : event.key === Qt.Key_V ? 1 : event.key === Qt.Key_B ? 2 : event.key === Qt.Key_G ? 11 : -1;
-                        if (m >= 0) {
-                            win.launcher = false;
-                            win.menu = m;
-                            win.open = true;
-                            event.accepted = true;
-                        }
-                    }
+                    if (event.key === Qt.Key_Left || event.key === Qt.Key_Up)
+                        win.orbitFocus = (win.orbitFocus + win.orbitKeys.length - 1) % win.orbitKeys.length;
+                    else if ([Qt.Key_Right, Qt.Key_Down, Qt.Key_Tab].includes(event.key))
+                        win.orbitFocus = (win.orbitFocus + 1) % win.orbitKeys.length;
+                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                        win.orbitPick(win.orbitKeys[win.orbitFocus]);
+                    else if (event.key === Qt.Key_Escape) win.dismissAndRestore();
+                    else if (shortcuts[event.key]) win.orbitPick(shortcuts[event.key]);
+                    else return;
+                    event.accepted = true;
                 }
             }
     
             Region {
                 id: pillRegion
     
-                item: pill
+                item: win.primarySurface ? pill : null
+                Region { item: orbitDock.restRegion }
+                Region { item: orbitDock.barRegion }
+                Region { item: orbitDock.clockRegion }
+                Region { item: orbitDock.sharingRegion }
                 // union in the floating voice-cancel X (child regions combine by
                 // default); when its Loader is inactive it is 0x0 and adds nothing.
                 Region {
                     item: voiceCancelLoader
                 }
-                // and the resting notification deck floating below the pill, but only
-                // while it is actually shown (else its rect would eat clicks in the
-                // empty space below the resting pill).
-                Region {
-                    item: win.notifRest ? restDeck : null
-                }
+                Region { item: arrivalDeck.visible ? arrivalDeck : null }
             }
 
             Region {
@@ -2235,6 +2241,39 @@ ShellRoot {
                 onClicked: win.dismissAndRestore()
             }
     
+            OrbitDock {
+                id: orbitDock
+                anchors.fill: parent
+                z: 740
+                theme: theme
+                settings: settings
+                screenKey: win.screen?.name || ""
+                clock: root.clockShort
+                clockCaption: !finance.privacy && calEvents.hasMeetingSoon ? "In " + calEvents.nextMeetingMins + "m"
+                    : !finance.privacy && orgAgenda.hasDue ? (orgAgenda.lateCount + orgAgenda.todayCount) + " due" : "Clock"
+                meetingMinutes: finance.privacy ? -1 : calEvents.nextMeetingMins
+                sources: notifs.inboxIcons
+                unread: notifs.newCount
+                saved: notifs.savedCount
+                privateMode: finance.privacy
+                quiet: notifs.dnd
+                sharing: root.screenRecording
+                camera: root.cameraInUse
+                microphone: root.micUnmuted
+                shown: win.orbitDockShown
+                pinned: win.focused || win.orbitSurface || win.deadlines
+                onRevealRequested: win.focused = true
+                selected: win.orbitSelected
+                keyboardTarget: win.kbNav && !win.orbitSurface ? win.orbitKeys[win.orbitFocus] : ""
+                onPicked: key => win.orbitPick(key)
+                onCollapseRequested: win.orbitCollapse()
+                onVolumeRequested: direction => root.volumeStep(direction)
+                onMuteRequested: {
+                    const audio = Pipewire.defaultAudioSource?.audio;
+                    if (audio) audio.muted = !audio.muted;
+                }
+            }
+
             Item {
                 id: pill
     
@@ -2246,20 +2285,10 @@ ShellRoot {
                 // (Binding x directly to an animating width made its Behavior chase a
                 // moving target and lag a full duration behind.)
                 x: win.pillCenterX - width / 2
-                // attached flush to the top edge in every stage — the resting clock pill,
-                // the expanded dashboard / panel, AND a burst (which now replaces the
-                // clock in place, so it stays pinned to the edge and grows downward) —
-                // "rounded out" via the PillSurface background below. Only a legacy
-                // notification morph floated 6px below the edge; a positioned capture
-                // pill, or a dragged idle pill, uses its own y.
+                // Panels track the lower edge of the animated Orbit controls.
                 y: win.capShow ? (win.capPositioned ? win.capPosY : 0)
                    : (win.tetrisMoved && win.gamePane) ? win.tetrisPosY
-                   : (win.idleMoved && !win.dash) ? win.idlePosY
-                   : win.notifMorph ? 6 : 0
-                // animate y for every non-drag transition (expand, snap, reset-home) —
-                // matches pillCenterX so a reset glides both axes, not just x. Frozen
-                // only while a drag is live so the pill tracks the pointer 1:1.
-                Behavior on y { enabled: !win.capDragging && !win.idleDragging && !win.tetrisDragging; NumberAnimation { duration: theme.anim; easing.type: Easing.OutCubic } }
+                   : win.orbitTop
 
                 // drag the capture pill by its body (buttons still click — the handler
                 // only steals the grab once you drag past threshold). Drop near the top
@@ -2334,23 +2363,22 @@ ShellRoot {
                 // exactly as the old body handler did.
                 // the voice recorder leads the chains: a larger resting pill (220x36,
                 // iPhone-memo style) — voiceMorph already yields to open/launcher/ctx.
-                width: win.capShow ? (captureLoader.item ? captureLoader.item.implicitWidth + theme.pad * 2 : 520) : win.voiceMorph ? 220 : win.showBurst ? (burstLoader.item ? burstLoader.item.implicitWidth : 96) : win.launcher ? win.launcherWidth : win.ctxMode ? 520 : (win.notifMorph ? (morphStack.item ? morphStack.item.implicitWidth : 420) : (win.open ? (win.menu === 13 ? win.settingsWidth : win.menu === 15 ? win.doneWidth : win.menu === 16 ? win.emojiWidth : win.menu === 6 || win.menu === 8 ? win.calWidth : win.menu === 12 ? win.brickWidth : win.menu === 14 ? win.snakeWidth : win.menu === 17 ? win.mineWidth : win.menu === 18 ? win.invadersWidth : win.menu === 19 ? win.habitsWidth : win.menu === 20 ? win.updatesWidth : (win.menu === 9 || win.menu === 10) ? win.tetrisWidth : 520) : (win.dash ? win.hoverWidth : Math.max(56, collapsedPill.implicitWidth + 23))))
+                width: win.orbitLayoutPanel || (win.open && [0, 1, 2, 3, 4, 5, 16].includes(win.menu)) ? Math.min(win.width - theme.orbitPad * 2, win.orbitSize(win.menu)) : win.capShow ? (captureLoader.item ? captureLoader.item.implicitWidth + theme.pad * 2 : 520) : win.voiceMorph ? 220 : win.launcher ? win.launcherWidth : win.ctxMode ? 520 : (win.notifMorph ? (morphStack.item ? morphStack.item.implicitWidth : 420) : (win.open ? (win.menu === 13 ? (menuLoader.item?.page === 7 ? win.settingsWidth : theme.orbitDefaultWidth) : win.menu === 15 ? win.doneWidth : win.menu === 16 ? win.emojiWidth : win.menu === 8 ? win.calWidth : win.menu === 12 ? win.brickWidth : win.menu === 14 ? win.snakeWidth : win.menu === 17 ? win.mineWidth : win.menu === 18 ? win.invadersWidth : win.menu === 19 ? win.habitsWidth : win.menu === 20 ? win.updatesWidth : (win.menu === 9 || win.menu === 10) ? win.tetrisWidth : 520) : (win.dash ? win.hoverWidth : Math.max(56, collapsedPill.implicitWidth + 23))))
                 // in ctx mode the pill sizes to whichever menu loader is active (app
                 // context menu or tray menu).
-                height: win.capShow ? (captureLoader.item ? captureLoader.item.implicitHeight + theme.pad * 2 : 120) : win.voiceMorph ? 36 : win.showBurst ? (burstLoader.item ? burstLoader.item.implicitHeight : 28) : (win.open || win.launcher) ? win.openPaneHeight : win.ctxMode ? Math.min(win.openHeight, ((ctxLoader.item || trayLoader.item) ? (ctxLoader.item || trayLoader.item).implicitHeight + theme.pad * 2 : 300)) : (win.notifMorph ? morphStack.implicitHeight : (win.dash ? win.hoverHeight : Math.max(win.restUnderline ? 48 : 28, collapsedPill.implicitHeight + 7)))
+                height: win.orbitLayoutPanel || (win.open && win.menu === 4) ? Math.min(win.orbitSheetHeight, Math.max(theme.orbitControl * 2, (menuLoader.item?.implicitHeight || win.openHeight) + theme.orbitPad * 2)) : win.capShow ? (captureLoader.item ? captureLoader.item.implicitHeight + theme.pad * 2 : 120) : win.voiceMorph ? 36 : (win.open || win.launcher) ? Math.min(win.orbitSheetHeight, win.openPaneHeight) : win.ctxMode ? Math.min(win.orbitSheetHeight, win.openHeight, ((ctxLoader.item || trayLoader.item) ? (ctxLoader.item || trayLoader.item).implicitHeight + theme.pad * 2 : 300)) : (win.notifMorph ? morphStack.implicitHeight : (win.dash ? win.hoverHeight : Math.max(win.restUnderline ? 48 : 28, collapsedPill.implicitHeight + 7)))
                 // resting (collapsed, un-hovered) pill is dimmed; full opacity once
                 // hovered / open / a notification is morphing it (or a camera/recording
                 // is live, or a voice take is recording, or the agenda popup is up);
                 // fully hidden while a fullscreen window is focused (fsHide)
-                opacity: win.picking ? 0 : (win.capShow ? 1 : win.voiceMorph ? 1 : win.showBurst ? 1 : (win.fsHide ? 0 : ((win.dash || win.notifMorph || win.privacyRest || win.deadlines || win.idleDragging) ? 1 : theme.idleOpacity)))
-
-                // animate the pane height ONLY on the Done page (menu 15), whose
-                // height tracks its content and so changes when the timeframe does;
-                // every other pane keeps its instant size + cross-fade.
-                Behavior on height {
-                    enabled: win.open && win.menu === 15
-                    NumberAnimation { duration: theme.anim; easing.type: Easing.OutCubic }
-                }
+                clip: !win.capShow && win.orbitSurface
+                opacity: !win.picking && (win.capShow || win.orbitSurface || win.voiceMorph) ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: theme.orbitAnimation } }
+                Behavior on width { NumberAnimation { duration: theme.orbitAnimation; easing.type: Easing.OutCubic } }
+                scale: opacity > 0 ? 1 : 0.96
+                transformOrigin: Item.Top
+                Behavior on scale { NumberAnimation { duration: theme.orbitAnimation; easing.type: Easing.OutCubic } }
 
                 HoverHandler {
                     id: hover
@@ -2359,7 +2387,7 @@ ShellRoot {
                 // scroll anywhere over the pill — the resting clock pill OR the
                 // hovered dashboard — to nudge the active speaker's volume up/down.
                 // Gated OUT of the open control panel / menus, the launcher, a ctx
-                // menu, the notification morph, and the action-burst / voice-recorder
+                // menu, the notification morph, and the voice-recorder
                 // takes (those either scroll their own content or shouldn't hijack the
                 // wheel). Forced topmost (z) so it sees the wheel before the Row 2
                 // status icons / the resting clock; acceptedButtons NoButton so clicks
@@ -2368,7 +2396,7 @@ ShellRoot {
                 MouseArea {
                     anchors.fill: parent
                     z: 100
-                    enabled: !win.open && !win.launcher && !win.ctxMode && !win.notifMorph && !win.showBurst && !win.voiceMorph && !win.capShow
+                    enabled: !win.open && !win.launcher && !win.ctxMode && !win.notifMorph && !win.voiceMorph && !win.capShow
                     acceptedButtons: Qt.NoButton
                     onWheel: (wheel) => {
                         const sink = Pipewire.defaultAudioSink;
@@ -2395,7 +2423,7 @@ ShellRoot {
                 // melt into the edge. The wings flare OUTWARD via negative horizontal
                 // margins — the surface is 2*wing wider than the pill — so the content
                 // keeps its full width and never spills over the wings. Transparent
-                // (hidden) only while a notification or action-burst owns the pill.
+                // (hidden) only while the notification morph owns the pill.
                 PillSurface {
                     id: surface
     
@@ -2403,25 +2431,18 @@ ShellRoot {
                     // dashboard so the "rounded out" reads at 640px. A floating pill —
                     // capture OR idle, dragged or dropped away from the top edge — drops
                     // its wings entirely and becomes a plain fully-rounded rectangle.
-                    readonly property int wingW: win.pillFloating ? 0 : (win.dash ? 34 : 12)
+                    readonly property int wingW: !win.capShow || win.pillFloating ? 0 : (win.dash ? 34 : 12)
     
                     anchors.fill: parent
                     anchors.leftMargin: -wingW
                     anchors.rightMargin: -wingW
                     theme: theme
-                    radius: (win.dash || win.pillFloating) ? theme.radiusPanel : Math.min(theme.radiusPanel, height / 2)
+                    radius: !win.capShow ? theme.orbitPanel : (win.dash || win.pillFloating) ? theme.radiusPanel : Math.min(theme.radiusPanel, height / 2)
                     wing: wingW
                     // detached capture / idle pill → uniformly rounded (top corners = bottom)
-                    rounded: win.pillFloating
-                    // solid when expanded, a camera/recording is live, a voice take is
-                    // running, the agenda popup is up, OR a burst is replacing the clock
-                    // (the burst now lives INSIDE the pill surface); translucent at rest.
-                    fillColor: (win.capShow || win.dash || win.privacyRest || win.voiceMorph || win.deadlines || win.showBurst) ? theme.bg : theme.bgTranslucent
-                    // the surface stays up through a burst now — the burst replaces the
-                    // clock in place and the pill resizes around it (only during a capture
-                    // does the burst float below in its own box; see burstLoader). Hidden
-                    // only while a notification morph owns the pill.
-                    visible: !win.notifMorph
+                    rounded: !win.capShow || win.pillFloating
+                    fillColor: (win.capShow || win.dash || win.privacyRest || win.voiceMorph || win.deadlines) ? theme.bg : theme.bgTranslucent
+                    visible: !win.notifMorph && !(win.open && win.menu === 21)
                     opacity: visible ? 1 : 0
     
                     Behavior on opacity {
@@ -2463,7 +2484,7 @@ ShellRoot {
                     progress: updates.mood === "failed" && updates.lastRun && updates.lastRun.pkgTotal > 0
                               ? updates.lastRun.pkgIndex / updates.lastRun.pkgTotal : updates.progress
                     opacity: (!win.dash && !win.notifMorph && !win.voiceMorph && !win.capShow
-                              && !win.showBurst && !win.pillFloating && !win.fsHide) ? 1 : 0
+                              && !win.pillFloating && !win.fsHide) ? 1 : 0
                 }
 
                 // clicking the hovered pill body (empty area) opens the launcher;
@@ -2492,7 +2513,7 @@ ShellRoot {
                 OnAirWave {
                     anchors.fill: parent
                     theme: theme
-                    active: !win.dash && !win.notifMorph && !win.showBurst && !win.voiceMorph && !win.capShow && root.privacyActive
+                    active: !win.dash && !win.notifMorph && !win.voiceMorph && !win.capShow && root.privacyActive
                     micOn: root.micUnmuted
                     level: micPeak.peak
                 }
@@ -2505,18 +2526,7 @@ ShellRoot {
                     // under-line's own MouseArea intercepts its clicks (the clock /
                     // glyphs don't accept mouse, so those still fall through to focus).
                     z: 1
-                    // stays rendered through a burst (no showBurst gate) so it can
-                    // *revolve away* as the burst revolves in: it folds down about its
-                    // top edge (+90°) and fades, then unfolds back when the burst clears.
                     visible: !win.dash && !win.notifMorph && !win.voiceMorph && !win.capShow
-                    opacity: win.showBurst ? 0 : 1
-                    Behavior on opacity { NumberAnimation { duration: theme.animFast } }
-                    transform: Rotation {
-                        origin.x: collapsedPill.width / 2; origin.y: 0
-                        axis { x: 1; y: 0; z: 0 }
-                        angle: win.showBurst ? 90 : 0
-                        Behavior on angle { NumberAnimation { duration: theme.anim; easing.type: Easing.OutCubic } }
-                    }
                     theme: theme
                     clock: root.clockShort
                     solid: win.privacyRest
@@ -2545,11 +2555,11 @@ ShellRoot {
     
                 // focus mode: click the collapsed pill to reveal + hold the dashboard.
                 // Disabled once expanded / morphing so the dashboard's own icons, the
-                // notification cards and the burst keep their clicks — and while the
+                // notification cards keep their clicks — and while the
                 // voice recorder owns the pill (its clicks stop the take, not expand).
                 MouseArea {
                     anchors.fill: parent
-                    enabled: !win.dash && !win.notifMorph && !win.showBurst && !win.voiceMorph && !win.capShow
+                    enabled: !win.dash && !win.notifMorph && !win.voiceMorph && !win.capShow
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                     // left-click reveals the dashboard; right-click anywhere on the
@@ -2605,53 +2615,6 @@ ShellRoot {
     
                 }
     
-                // ---- action burst overlay (desktop switch / layout change) ----
-                // Replaces the collapsed clock: a vertical column of burst rows that
-                // fills the pill (which resizes to it). While the capture UI owns the
-                // pill the burst floats just BELOW it in its own box (boxed) instead, so
-                // it never covers or strips the controls. z above the resting content so
-                // the rows revolve in over the folding-away clock.
-                Loader {
-                    id: burstLoader
-                    z: 5
-
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: win.capShow ? parent.height + 8 : (parent.height - height) / 2
-                    active: win.showBurst
-                    sourceComponent: cBurst
-                    opacity: win.showBurst ? 1 : 0
-                    visible: opacity > 0
-    
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: theme.animFast
-                        }
-
-                    }
-
-                }
-
-                // burst content, defined here in `win` scope so `boxed` can read this
-                // monitor's capShow (the burst gets its own surface only while floating
-                // below the capture pill; replacing the clock it uses the pill surface).
-                Component {
-                    id: cBurst
-                    ActionBurstPill {
-                        theme: theme
-                        model: burstModel
-                        desktops: root.desktops
-                        boxed: win.capShow
-                        phase: root.burstPhase
-                        fromLabel: root.burstFromLabel
-                        toLabel: root.burstToLabel
-                        dotIdx: root.burstDotIdx
-                        levelIcon: root.burstLevelIcon
-                        levelTitle: root.burstLevelTitle
-                        levelFrom: root.burstLevelFrom
-                        levelTo: root.burstLevelTo
-                    }
-                }
-
                 // ---- voice recorder: the resting pill becomes an iPhone-style memo
                 // recorder while a take records / transcribes (see § init.qml — voice
                 // recording). Clicks stop the take; the floating X beside the pill
@@ -2685,10 +2648,7 @@ ShellRoot {
 
                 }
 
-                // ---- capture controls: the pill becomes the screenshot toolbar
-                // (annotating) or the record settings (recConfig). z high so it sits
-                // over the resting/dashboard content; the pill is sized to it by the
-                // width/height ternaries above. The fullscreen canvas is capWin.
+                // The chooser and recording controls share this loader.
                 Loader {
                     id: captureLoader
                     z: 50
@@ -2697,7 +2657,7 @@ ShellRoot {
                     opacity: win.capShow ? 1 : 0
                     visible: opacity > 0
                     sourceComponent: win.capMenu ? cCaptureMenu
-                                   : (capture.mode === "recConfig" ? cRecordControls : cCaptureToolbar)
+                                   : cRecordControls
                     Behavior on opacity { NumberAnimation { duration: theme.animFast } }
                 }
                 Component {
@@ -2711,10 +2671,6 @@ ShellRoot {
                         onStop: { win.capMenu = false; capRec.stop(); }
                         onDismiss: win.capMenu = false
                     }
-                }
-                Component {
-                    id: cCaptureToolbar
-                    CaptureToolbar { state: capture; theme: theme }
                 }
                 Component {
                     id: cRecordControls
@@ -3159,7 +3115,10 @@ ShellRoot {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         theme: theme
-                        groups: root.appGroups
+                        // The old dashboard and Orbit Windows share appGroups.
+                        // A hidden ListView still instantiates cached delegates,
+                        // so keep this row empty until it is actually shown.
+                        groups: visible ? root.appGroups : []
                         activeWindow: root.activeWindow
                         onActivated: (grp) => {
                             return root.taskbarActivate(grp);
@@ -3417,19 +3376,20 @@ ShellRoot {
                 // carries its own back chevron + title via MenuHeader (the chevron
                 // collapses the panel back to the dashboard).
                 Item {
-                    x: theme.pad
-                    y: theme.pad
-                    width: pill.width - theme.pad * 2
-                    height: pill.height - theme.pad * 2
+                    readonly property int inset: win.orbitLayoutPanel || win.menu === 4 ? theme.orbitPad : theme.pad
+                    x: inset
+                    y: inset
+                    width: Math.max(0, pill.width - inset * 2)
+                    height: Math.max(0, pill.height - inset * 2)
                     opacity: win.open ? 1 : 0
                     visible: opacity > 0
-    
+
                     Loader {
                         id: menuLoader
     
                         anchors.fill: parent
                         active: win.open
-                        sourceComponent: win.menu === 0 ? cNet : win.menu === 1 ? cVol : win.menu === 2 ? cBt : win.menu === 3 ? cBatt : win.menu === 5 ? cClip : win.menu === 6 ? cCal : win.menu === 7 ? cVoice : win.menu === 8 ? cFin : win.menu === 9 ? cTetris : win.menu === 10 ? cBlockBlast : win.menu === 11 ? cGames : win.menu === 12 ? cBrickBreaker : win.menu === 13 ? cSettings : win.menu === 14 ? cSnake : win.menu === 15 ? cDone : win.menu === 16 ? cEmoji : win.menu === 17 ? cMine : win.menu === 18 ? cInvaders : win.menu === 19 ? cHabits : win.menu === 20 ? cUpdates : cNotif
+                        sourceComponent: finance.privacy && (win.menu === 5 || win.menu === 6) ? privacySheet : win.menu === 0 ? cNet : win.menu === 1 ? cVol : win.menu === 2 ? cBt : win.menu === 3 ? cBatt : win.menu === 5 ? cClip : win.menu === 6 ? cCal : win.menu === 7 ? cVoice : win.menu === 8 ? cFin : win.menu === 9 ? cTetris : win.menu === 10 ? cBlockBlast : win.menu === 11 ? cGames : win.menu === 12 ? cBrickBreaker : win.menu === 13 ? cSettings : win.menu === 14 ? cSnake : win.menu === 15 ? cDone : win.menu === 16 ? cEmoji : win.menu === 17 ? cMine : win.menu === 18 ? cInvaders : win.menu === 19 ? cHabits : win.menu === 20 ? cUpdates : win.menu === 21 ? orbitWindows : win.menu === 22 ? orbitClock : win.menu === 24 ? orbitTray : win.menu === 25 ? orbitTools : win.menu === 23 ? orbitLater : cNotif
                     }
                     // chevron back -> collapse panel
     
@@ -3439,7 +3399,8 @@ ShellRoot {
                             // copying an emoji or clipboard entry): close the pane and,
                             // if it was grabbing, hand focus back to the app. In kb-nav
                             // mode the pill stays on the dashboard (still grabbing).
-                            win.closeMenu();
+                            if (win.menu === 6) win.closeMenu();
+                            else win.orbitClose();
                         }
     
                         // VoiceMemoMenu (menu 7) Start: commit the config + begin a take
@@ -3453,7 +3414,8 @@ ShellRoot {
                             win.menu = 8;
                         }
                         function onCalendarRequested() {
-                            win.menu = 6;
+                            if (win.menu === 22) win.orbitOpen(6, 22);
+                            else win.menu = 6;
                         }
                         // plant buttons (calendar + finance headers) → habit tracker (19)
                         function onHabitsRequested() {
@@ -3521,7 +3483,7 @@ ShellRoot {
                         z: -1
                         theme: theme
                         target: menuLoader.item
-                        active: win.kbNav && win.open && win.menu !== 4 && win.menu !== 5 && win.menu !== 9 && win.menu !== 10 && win.menu !== 12 && win.menu !== 13 && win.menu !== 15 && win.menu !== 16 && win.menu !== 17 && win.menu !== 18 && win.menu !== 19
+                        active: win.kbNav && win.open && win.menu !== 21 && win.menu !== 23 && win.menu !== 4 && win.menu !== 5 && win.menu !== 9 && win.menu !== 10 && win.menu !== 12 && win.menu !== 13 && win.menu !== 15 && win.menu !== 16 && win.menu !== 17 && win.menu !== 18 && win.menu !== 19
                         shortcuts: win.menu === 6
                         onEscaped: win.open = false // back to the expanded dashboard
                         onShortcutRequested: (m) => {
@@ -3554,11 +3516,8 @@ ShellRoot {
                     opacity: win.launcher ? 1 : 0
                     visible: opacity > 0
     
-                    // Kept instantiated (not gated on win.launcher) so the list
-                    // virtualises and pre-warms its icons in the background at
-                    // startup; subsequent opens are instant. Sized to the open
-                    // dimensions regardless of the pill's current animation so
-                    // the ListView always has room to lay out; the panel clips.
+                    // Keep the controller for keyboard focus and the app menu.
+                    // Only the visible launcher view populates its delegates.
                     Launcher {
                         id: launcherItem
     
@@ -3659,10 +3618,7 @@ ShellRoot {
                                 root.launch(s);
                                 win.ctxGroup = null;
                             }
-                            onActivateRequested: (id) => {
-                                root.activateWindow(id);
-                                win.ctxGroup = null;
-                            }
+                            onActivateRequested: id => win.switchTo("window", id)
                             onWindowAction: (verb, uuids) => {
                                 root.windowAction(uuids, verb);
                                 win.ctxGroup = null;
@@ -3724,36 +3680,13 @@ ShellRoot {
                 }
     
                 Behavior on y {
-                    NumberAnimation {
-                        duration: theme.anim
-                        easing.type: Easing.OutCubic
-                    }
-    
+                    enabled: !win.capDragging && !win.tetrisDragging
+                    NumberAnimation { duration: theme.orbitAnimation; easing.type: Easing.OutCubic }
                 }
-    
-                Behavior on width {
-                    NumberAnimation {
-                        duration: theme.anim
-                        easing.type: Easing.OutCubic
-                    }
-    
-                }
-    
                 Behavior on height {
-                    NumberAnimation {
-                        duration: theme.anim
-                        easing.type: Easing.OutCubic
-                    }
-    
+                    enabled: !win.capShow
+                    NumberAnimation { duration: theme.orbitAnimation; easing.type: Easing.OutCubic }
                 }
-    
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: theme.animFast
-                    }
-
-                }
-
             }
 
             // ==================== voice cancel: floating X beside the pill ====================
@@ -3832,10 +3765,8 @@ ShellRoot {
             }
     
             // ===================== org deadlines list (floating) =====================
-            // The right-click / under-line deadlines panel, hosted here at the
-            // full-screen `win` level (like AppMenu) so it drops below the resting
-            // pill without being clipped. Centred under the pill and clamped on
-            // screen by the component. Backdrop / Esc / opening an item closes it.
+            // The floating agenda follows the dock. Its backdrop dismisses
+            // the sheet, while opening an Org item hands focus to Emacs.
             AgendaMenu {
                 id: deadlinesMenu
                 anchors.fill: parent
@@ -3844,106 +3775,145 @@ ShellRoot {
                 org: orgAgenda
                 cal: calEvents
                 open: win.deadlines
-                // centre the 400px panel under the pill (component clamps on screen)
-                px: pill.x + pill.width / 2 - 200
-                py: pill.y + pill.height + 8
+                px: (win.width - theme.orbitClockWidth) / 2
+                py: win.orbitTop
+                onOpenedTask: win.dismiss()
                 onDismissed: {
                     win.deadlines = false;
                     root.restoreFocus();
                 }
             }
 
-            // ===================== notifications below an open pill =====================
-            // When the pill is clicked-open / launcher / app-menu — or while the voice
-            // recorder owns it — there is no resting droplet, so the same deck floats
-            // below the taken-over pill instead (otherwise notifications would be
-            // invisible for the whole take). Action bursts are NOT routed through here:
-            // they morph the pill in place and leave the resting droplet deck alone.
-            Loader {
-                // centred under the pill (follows a dragged idle pill; an expanded pill
-                // sits top-centre so this reads as screen-centre there too).
-                x: pill.x + (pill.width - width) / 2
-                y: pill.y + pill.height + 8
-                active: ((win.open || win.launcher || win.ctxMode) || win.voiceMorph) && notifs.active.length > 0
-                sourceComponent: cStack
-            }
-
-            // ===================== resting notification (droplet drop-out) =====================
-            // At true rest a notification no longer morphs the pill (which hid the
-            // clock / dashboard). Instead a water droplet wells out of the pill's
-            // bottom lip and *expands into* the notification card floating `dropGap`
-            // (a tight 8px) below it: the droplet's final rectangle matches the card's
-            // size/colour, and the real card fades in over it on `landed()` so the
-            // rectangle becomes the notification. Fires only while `notifRest` (the
-            // other stack above owns the open/launcher/voice cases, no droplet); action
-            // bursts don't affect it — the droplet deck rests on through a burst.
+            // Both surfaces follow the visible controls or sheet. Keep the deck
+            // and its input region on the same animation frame as Ribbon.
             Item {
-                id: restNotif
-                anchors.fill: parent
+                id: transients
+                readonly property real surfaceBottom: Math.max(orbitDock.barBottom, deadlinesMenu.panelBottom,
+                    pill.visible ? pill.y + pill.height * pill.scale : 0)
+                readonly property real center: win.primarySurface ? pill.x + pill.width / 2 : orbitDock.feedbackCenter
+                readonly property real margin: theme.orbitGap
+                x: Math.max(margin, Math.min(win.width - width - margin, center - width / 2))
+                y: surfaceBottom + margin
+                width: Math.max(feedback.implicitWidth, arrivalDeck.visible ? arrivalDeck.width : 0)
+                height: arrivalDeck.visible ? arrivalDeck.y + arrivalDeck.height : feedback.height
                 z: 900
-                readonly property int dropGap: 8
-                // the card is revealed when the drop lands (or a short fallback, so a
-                // notification always shows even if the droplet is skipped); reset when
-                // the resting notification goes away so the next one re-animates.
-                property bool cardIn: false
+                visible: !win.picking
 
-                Timer { id: cardFallback; interval: 640; onTriggered: restNotif.cardIn = true }
-
-                Connections {
-                    target: win
-                    function onNotifRestChanged() {
-                        if (win.notifRest) cardFallback.restart();
-                        else { restNotif.cardIn = false; cardFallback.stop(); notifDroplet.reset(); }
-                    }
-                }
-                // a genuine popup arrived: drop a droplet, but only when we're actually
-                // at rest (open/launcher/etc. show the deck above without a droplet).
-                Connections {
-                    target: notifs
-                    function onPopped(n) { if (win.notifRest) notifDroplet.play(); }
-                }
-
-                // droplet first so it renders BEHIND the deck — the real card fades in
-                // over the expanded rect and covers it (both are the card colour).
-                NotificationDroplet {
-                    id: notifDroplet
-                    x: pill.x
-                    width: pill.width
-                    y: pill.y + pill.height
-                    height: restNotif.dropGap
+                ActionBurstPill {
+                    id: feedback
+                    anchors.horizontalCenter: parent.horizontalCenter
                     theme: theme
-                    fallDistance: restNotif.dropGap
-                    // expand into the top card's actual footprint / colour
-                    cardWidth: restDeck.topCardWidth
-                    cardHeight: restDeck.topCardHeight
-                    cardRadius: theme.radiusCard
-                    bgColor: theme.bg
-                    accentColor: theme.accent
-                    cardColor: theme.card
-                    onLanded: restNotif.cardIn = true
+                    model: feedbackModel
+                    maximumWidth: win.width - transients.margin * 2
                 }
-
                 NotificationStack {
-                    id: restDeck
-                    // centred under the pill so the deck follows a dragged idle pill
-                    // (at the top-centre home this is identical to screen-centre).
-                    x: pill.x + (pill.width - width) / 2
-                    y: pill.y + pill.height + restNotif.dropGap
+                    id: arrivalDeck
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: feedback.height + transients.margin * feedback.reveal
                     theme: theme
                     notifs: notifs
-                    // just fade in over the droplet's expanded rect (the droplet does
-                    // the growth, so no scale here — a scale would fight the expand).
-                    // A short lead PAUSE lets the accent rect finish growing to the
-                    // card footprint before the card content resolves over it, so the
-                    // rectangle reads as *becoming* the notification.
-                    opacity: (win.notifRest && restNotif.cardIn) ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity {
-                        SequentialAnimation {
-                            PauseAnimation { duration: 150 }
-                            NumberAnimation { duration: theme.anim; easing.type: Easing.OutCubic }
-                        }
+                    width: Math.min(implicitWidth, win.width - theme.orbitGap * 2)
+                    maximumHeight: Math.max(0, Math.min(theme.orbitClockBody, win.height - transients.y - y - transients.margin))
+                    visible: !!newest && (!orbitDock.minimal || win.primarySurface)
+                        && maximumHeight >= topCardHeight
+                }
+            }
+
+            Component {
+                id: privacySheet
+                Column {
+                    id: protectedDetails
+                    spacing: theme.orbitGapWide
+                    signal closeRequested()
+                    OrbitHeader { width: parent.width; theme: theme; title: "Privacy on"; onClose: protectedDetails.closeRequested() }
+                    Text { text: "Details hidden"; color: theme.textDim; font.family: theme.orbitSans; font.pixelSize: theme.orbitText }
+                    OrbitButton { theme: theme; label: "Open inbox"; icon: "inbox"; onTriggered: win.orbitOpen(4) }
+                }
+            }
+            Component {
+                id: orbitWindows
+                OrbitWindows {
+                    theme: theme
+                    groups: root.appGroups
+                    desktops: root.desktops
+                    currentDesktop: root.currentDesktop
+                    onDesktopRequested: id => win.switchTo("desktop", id)
+                    onReorderRequested: keys => root.taskbarReorder(keys)
+                    onPinRequested: group => root.togglePin(group.entry)
+                    onQuitRequested: uuid => root.windowAction([uuid], "close")
+                    activeWindow: root.activeWindow
+                    privateMode: finance.privacy
+                    onCloseRequested: win.closeMenu()
+                    onLauncherRequested: win.toggleLauncher()
+                    onActivateRequested: id => win.switchTo("window", id)
+                    onLaunchRequested: group => { win.dismiss(); root.taskbarActivate(group); }
+                    onNewRequested: group => {
+                        const entry = root.appList.find(app => app.id === group.appId);
+                        win.dismiss();
+                        if (entry?.command?.length) root.launchArgs(entry.command.filter(a => a && a.charAt(0) !== "%"));
+                        else if (entry) entry.execute();
                     }
+                    onContextRequested: group => { win.open = false; win.ctxGroup = group; }
+                }
+            }
+            Component {
+                id: cCal
+                CalendarMenu {
+                    theme: theme
+                    org: orgAgenda
+                    fin: finance
+                    cal: calEvents
+                    habits: habitState
+                    canGoBack: win.orbitParent >= 0
+                    onBackRequested: win.orbitClose()
+                }
+            }
+            Component {
+                id: orbitClock
+                OrbitClock {
+                    theme: theme
+                    settings: settings
+                    org: orgAgenda
+                    calendars: calEvents
+                    now: sysclock.date
+                    privateMode: finance.privacy
+                    onOpenedTask: win.dismiss()
+                }
+            }
+            Component {
+                id: orbitTray
+                OrbitTray {
+                    theme: theme
+                    settings: settings
+                    notifs: notifs
+                    network: netState
+                    brightness: brightness
+                    screenName: win.screen?.name || ""
+                    onCloseRequested: win.closeMenu()
+                    onClockOnlyRequested: win.orbitCollapse()
+                    onPicked: key => win.orbitPick(key)
+                    onTrayRequested: item => { win.open = false; win.trayItem = item; }
+                }
+            }
+            Component {
+                id: orbitTools
+                OrbitTools {
+                    theme: theme
+                    onCloseRequested: win.closeMenu()
+                    financeEnabled: settings.financeEnabled
+                    habitsEnabled: settings.habitsEnabled
+                    updatesEnabled: settings.updatesEnabled
+                    onPicked: key => win.orbitPick(key)
+                }
+            }
+            Component {
+                id: orbitLater
+                NotificationHistory {
+                    theme: theme
+                    notifs: notifs
+                    later: true
+                    onTogglePrivacy: finance.togglePrivacy()
+                    onSectionRequested: keep => win.orbitOpen(keep ? 23 : 4)
                 }
             }
 
@@ -3974,7 +3944,6 @@ ShellRoot {
     Component { id: cBt;   BluetoothMenu { theme: theme } }
     Component { id: cBatt; BatteryMenu   { theme: theme; brightness: brightness } }
     Component { id: cClip; ClipboardMenu { theme: theme; clip: clipboard; memos: memos } }
-    Component { id: cCal;  CalendarMenu  { theme: theme; org: orgAgenda; fin: finance; cal: calEvents; habits: habitState } }
     Component { id: cFin;  FinanceMenu   { theme: theme; fin: finance; habits: habitState } }
     Component { id: cHabits; HabitMenu   { theme: theme; habits: habitState } }
     Component { id: cTetris; TetrisMenu   { theme: theme; settings: settings } }
@@ -3984,12 +3953,17 @@ ShellRoot {
     Component { id: cSnake; SnakeMenu { theme: theme; settings: settings } }
     Component { id: cMine; MinesweeperMenu { theme: theme; settings: settings } }
     Component { id: cInvaders; InvadersMenu { theme: theme; settings: settings } }
-    Component { id: cSettings; SettingsMenu { theme: theme; acc: accounts; settings: settings; themeSettings: themeAdapter; picker: root.pickFolder; filePicker: root.pickFile; kb: keyboardState } }
+    Component { id: cSettings; SettingsMenu { theme: theme; acc: accounts; settings: settings; themeSettings: themeAdapter; picker: root.pickFolder; filePicker: root.pickFile; kb: keyboardState; notifs: notifs; onTogglePrivacy: finance.togglePrivacy() } }
     Component { id: cDone; DoneMenu { theme: theme; done: doneState } }
     Component { id: cUpdates; UpdatesMenu { theme: theme; upd: updates; initialId: root.updatesEntry } }
     Component { id: cEmoji; EmojiMenu { theme: theme; settings: settings } }
     Component { id: cVoice; VoiceMemoMenu { theme: theme; settings: settings; setup: voiceSetup } }
-    Component { id: cNotif; NotificationHistory { theme: theme; notifs: notifs } }
+    Component { id: cNotif; NotificationHistory {
+        theme: theme
+        notifs: notifs
+        onTogglePrivacy: finance.togglePrivacy()
+        onSectionRequested: keep => root.orbitShortcut(keep ? "later" : "inbox")
+    } }
     // the active-notification deck, reused for the pill morph and the floating stack
     Component { id: cStack; NotificationStack { theme: theme; notifs: notifs } }
     
@@ -4000,11 +3974,8 @@ ShellRoot {
 
     // ==================== capture canvas (screenshot + record) ==============
     // The FULL-SCREEN part only — frozen grab + region select + annotations
-    // (screenshot), transparent region + webcam (record). The CONTROLS live in the
-    // pill (capture morph, below). Declared BEFORE the pill Variants so it maps
-    // first and the pill stacks ON TOP of it (both Overlay) — the pill shows the
-    // toolbar / record settings over this canvas. No REC timer here (the pill's
-    // capture button stops recording). See CAPTURE.md.
+    // (screenshot) plus Sidecar, or transparent region + webcam (record). Only
+    // recording uses separate pill controls.
     Variants {
         model: Quickshell.screens
 
@@ -4026,15 +3997,13 @@ ShellRoot {
             // Non-primary screenshot overlays stay hidden (only the grabbed monitor).
             visible: capture.active && capture.mode !== "grabbing" && capPrimary
             color: "transparent"
-            // Top (NOT Overlay): the pill is Overlay and is mapped permanently, so an
-            // Overlay canvas mapped on-demand would stack ABOVE the pill and hide the
-            // in-pill toolbar. Top sits above normal windows but BELOW the pill.
-            WlrLayershell.layer: WlrLayer.Top
+            // Screenshots own both the editor and controls. Recording keeps controls above its canvas.
+            WlrLayershell.layer: capture.isRecord ? WlrLayer.Top : WlrLayer.Overlay
             WlrLayershell.namespace: "pill-capture"
             exclusionMode: ExclusionMode.Ignore
             // keyboard for screenshot editing + record config (Escape, Ctrl+C/S), but
             // NOT while recording (the user is working in real apps).
-            WlrLayershell.keyboardFocus: (capPrimary && capture.active && capture.mode !== "recording")
+            WlrLayershell.keyboardFocus: (capWin.visible && capture.mode !== "recording")
                                          ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             anchors { top: true; bottom: true; left: true; right: true }
 

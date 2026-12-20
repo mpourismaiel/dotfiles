@@ -463,7 +463,8 @@ FloatingWindow {
         { name: "power-hush",    comp: cPowerHush },
         { name: "power-blaze",   comp: cPowerBlaze },
         { name: "power-ledger",  comp: cPowerLedger },
-        { name: "power-split",   comp: cPowerSplit }
+        { name: "power-split",   comp: cPowerSplit },
+        { name: "ribbon",        comp: cRibbon }
     ]
 
     Loader { id: stage; anchors.centerIn: parent }
@@ -488,6 +489,58 @@ FloatingWindow {
                 res.saveToFile(win.outDir + "/pill-" + win._shot + "-" + s.name + ".png");
                 Qt.callLater(win._next);
             }, Qt.size(Math.ceil(it.width * 2), Math.ceil(it.height * 2)));
+        }
+    }
+
+    // Exercise the real queue and delegates, including concurrent changes,
+    // replacing an existing reading and compact layout on a narrow display.
+    Component {
+        id: cRibbon
+        Rectangle {
+            width: 560
+            height: samples.implicitHeight + theme.orbitPad * 2
+            color: theme.desk
+            Column {
+                id: samples
+                anchors.centerIn: parent
+                spacing: theme.orbitGapWide
+                Repeater {
+                    model: 5
+                    Item {
+                        id: example
+                        required property int index
+                        width: 520
+                        height: theme.orbitFeedbackHeight
+                        RibbonModel { id: events; theme: theme }
+                        ActionBurstPill {
+                            anchors.centerIn: parent
+                            theme: theme
+                            model: events
+                            maximumWidth: example.index === 4 ? 344 : example.width
+                        }
+                        Component.onCompleted: {
+                            switch (index) {
+                            case 0:
+                                events.show("volume", "speaker", "Volume", { percent: 68 });
+                                break;
+                            case 1:
+                                events.show("volume", "speakerMuted", "Speakers muted", { muted: true });
+                                events.show("microphone", "mute", "Mic muted", { muted: true });
+                                break;
+                            case 2:
+                                events.show("keyboard", "key", "FA", { previous: "EN" });
+                                events.show("desktop", "win", "Studio", { desktopCount: 4, desktopIndex: 1 });
+                                break;
+                            default:
+                                events.show("volume", "speaker", "Volume", { percent: 32 });
+                                events.show("brightness", "sun", "Brightness", { percent: 82 });
+                                events.show("desktop", "win", "Code", { desktopCount: 4, desktopIndex: 1 });
+                                events.show("volume", "speaker", "Volume", { percent: 70 });
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

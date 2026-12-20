@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 // AnnItem.qml — one annotation on the frozen capture: rectangle (stroke, with an
-// optional fill), arrow, plain line, freehand scribble, or text. Created
+// optional fill), arrow, line, pen, marker, numbered step or text. Created
 // imperatively by AnnotationLayer (createObject) so it is a STABLE object whose
 // geometry is mutated in place — a Repeater over a JS array would recreate the
 // delegate mid-drag and drop the grab (the same slider-drag gotcha documented for
@@ -16,6 +16,7 @@ Item {
     required property var state
     required property var theme
 
+    signal editEnded()
     readonly property bool isAnnotation: true   // marker so the layer can find + destroy these
     property string annType: "rect"     // rect | arrow | line | freehand | text
     property color annColor: "#e6402e"  // stroke / line / text colour
@@ -42,7 +43,8 @@ Item {
     readonly property bool isArrow: annType === "arrow"
     readonly property bool isLine: annType === "line"
     readonly property bool isText: annType === "text"
-    readonly property bool isFreehand: annType === "freehand"
+    readonly property bool numbered: annType === "number"
+    readonly property bool isFreehand: annType === "freehand" || annType === "marker"
     // arrow + line resize by their two endpoints; everything else by a bounding box.
     readonly property bool isLinear: isArrow || isLine
     readonly property real minx: Math.min(x1, x2)
@@ -75,7 +77,12 @@ Item {
     function setFill(c)  { ann.fillColor = c; ann.filled = true }
     function toggleFilled() { ann.filled = !ann.filled }
     function select() { ann.state.selected = ann }
-    function beginEditIfText() { if (ann.isText) { ann.state.selected = ann; txtInput.forceActiveFocus(); } }
+    function beginEditIfText() {
+        if (!isText) return;
+        state.selected = ann;
+        txtInput.editPending = true;
+        txtInput.forceActiveFocus();
+    }
     // freehand: append a point and grow the tracked bounding box.
     function addPoint(px, py) {
         const ps = (ann.points || []).slice();
@@ -150,9 +157,28 @@ Item {
         }
     }
 
+    Rectangle {
+        visible: ann.numbered
+        x: ann.m; y: ann.m
+        width: ann.bw; height: ann.bh
+        radius: width / 2
+        color: ann.annColor
+        border.width: 2
+        border.color: ann.theme.orbitPaper
+        Text {
+            anchors.centerIn: parent
+            text: ann.textValue
+            color: ann.annColor.hslLightness > 0.58 ? ann.theme.orbitLightInk : ann.theme.orbitPaper
+            font.family: ann.theme.orbitSans
+            font.pixelSize: text.length > 2 ? ann.theme.orbitCaption : ann.theme.orbitSmall
+            font.bold: true
+        }
+    }
+
     // ---- freehand scribble --------------------------------------------------
     Shape {
         visible: ann.isFreehand
+        opacity: ann.annType === "marker" ? ann.theme.inkHighlightOpacity : 1
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
@@ -172,7 +198,8 @@ Item {
         id: txt
         visible: ann.isText && !txtInput.activeFocus
         x: ann.m; y: ann.m
-        text: ann.textValue.length ? ann.textValue : "Text"
+        text: ann.textValue
+        textFormat: Text.PlainText
         color: ann.annColor
         font.family: ann.theme.family
         font.pixelSize: ann.fontPx
@@ -182,14 +209,28 @@ Item {
     }
     TextInput {
         id: txtInput
-        visible: ann.isText && activeFocus
+        visible: ann.isText && ann.isSelected
+        opacity: activeFocus ? 1 : 0
         x: ann.m; y: ann.m
         text: ann.textValue
         color: ann.annColor
         font: txt.font
         selectByMouse: true
         onTextChanged: ann.textValue = text
-        onEditingFinished: { focus = false; ann.state.commitHistory(); }
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Z && (event.modifiers & Qt.ControlModifier) && !text.length && !canUndo) {
+                focus = false;
+                event.accepted = true;
+            }
+        }
+        // Return also changes focus, which can emit editingFinished a second time.
+        property bool editPending: false
+        onEditingFinished: {
+            if (!editPending) return;
+            editPending = false;
+            focus = false;
+            if (ann.isSelected) ann.editEnded();
+        }
         Rectangle {                 // caret box while editing
             anchors.fill: parent; anchors.margins: -3
             color: "transparent"; border.color: ann.theme.accent; border.width: 1
@@ -269,10 +310,10 @@ Item {
     Handle { corner: 0; hx: ann.lx1; hy: ann.ly1; visible: ann.isSelected && ann.isLinear && ann.state.tool === "select" }
     Handle { corner: 1; hx: ann.lx2; hy: ann.ly2; visible: ann.isSelected && ann.isLinear && ann.state.tool === "select" }
     // rect/text corners
-    Handle { corner: 0; hx: ann.m;          hy: ann.m;          visible: ann.isSelected && !ann.isLinear && !ann.isFreehand && ann.state.tool === "select" }
-    Handle { corner: 1; hx: ann.m + ann.bw; hy: ann.m + ann.bh; visible: ann.isSelected && !ann.isLinear && !ann.isFreehand && ann.state.tool === "select" }
-    Handle { corner: 2; hx: ann.m + ann.bw; hy: ann.m;          visible: ann.isSelected && !ann.isLinear && !ann.isFreehand && !ann.isText && ann.state.tool === "select" }
-    Handle { corner: 3; hx: ann.m;          hy: ann.m + ann.bh; visible: ann.isSelected && !ann.isLinear && !ann.isFreehand && !ann.isText && ann.state.tool === "select" }
+    Handle { corner: 0; hx: ann.m;          hy: ann.m;          visible: ann.isSelected && !ann.isLinear && !ann.numbered && !ann.isFreehand && ann.state.tool === "select" }
+    Handle { corner: 1; hx: ann.m + ann.bw; hy: ann.m + ann.bh; visible: ann.isSelected && !ann.isLinear && !ann.numbered && !ann.isFreehand && ann.state.tool === "select" }
+    Handle { corner: 2; hx: ann.m + ann.bw; hy: ann.m;          visible: ann.isSelected && !ann.isLinear && !ann.numbered && !ann.isFreehand && !ann.isText && ann.state.tool === "select" }
+    Handle { corner: 3; hx: ann.m;          hy: ann.m + ann.bh; visible: ann.isSelected && !ann.isLinear && !ann.numbered && !ann.isFreehand && !ann.isText && ann.state.tool === "select" }
 
     // selection outline for rect / text / freehand (bounding-box types)
     Rectangle {

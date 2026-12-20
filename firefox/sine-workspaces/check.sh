@@ -13,7 +13,7 @@ while IFS= read -r -d '' f; do
   else
     echo "  FAIL $f"; sed 's/^/       /' /tmp/sw-check.err; fail=1
   fi
-done < <(find mod -type f \( -name '*.mjs' -o -name '*.js' \) -print0)
+done < <(find mod tests -type f \( -name '*.mjs' -o -name '*.js' \) -print0)
 
 echo "== JSON validity (jq) =="
 while IFS= read -r -d '' f; do
@@ -24,12 +24,14 @@ while IFS= read -r -d '' f; do
   fi
 done < <(find . -type f -name '*.json' -not -path './mod/config/workspaces.json' -print0)
 
-echo "== ffws CLI (python syntax) =="
-if python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' bin/ffws 2>/tmp/sw-check.err; then
-  echo "  ok   bin/ffws"
-else
-  echo "  FAIL bin/ffws"; sed 's/^/       /' /tmp/sw-check.err; fail=1
-fi
+echo "== Python syntax =="
+for f in bin/ffws tests/run-firefox.py; do
+  if python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "$f" 2>/tmp/sw-check.err; then
+    echo "  ok   $f"
+  else
+    echo "  FAIL $f"; sed 's/^/       /' /tmp/sw-check.err; fail=1
+  fi
+done
 
 echo "== entry script referenced in mod.entry.json exists =="
 entry=$(jq -r '.scripts.src | keys[0]' mod.entry.json)

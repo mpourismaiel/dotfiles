@@ -20,7 +20,7 @@ The dispatch lives in `init.qml`:
 | 3 | cBatt | BatteryMenu.qml | status icon (battery) |
 | 4 | cNotif | NotificationHistory.qml | **default pane** / notif history key |
 | 5 | cClip | ClipboardMenu.qml | clipboard IPC / key |
-| 6 | cCal | CalendarMenu.qml | datetime click |
+| 6 | cCal | CalendarMenu.qml | Clock, Tools or Finance |
 | 7 | cVoice | VoiceMemoMenu.qml | voice-memo config |
 | 8 | cFin | FinanceMenu.qml | wallet button |
 | 9 | cTetris | TetrisMenu.qml | Games menu |
@@ -35,8 +35,14 @@ The dispatch lives in `init.qml`:
 | 18 | cInvaders | InvadersMenu.qml | Games menu (Chicken Invaders roguelike) |
 | 19 | cHabits | HabitMenu.qml | calendar/finance plant buttons · `h` jump (habiq jungle) |
 | 20 | cUpdates | UpdatesMenu.qml | status icon (system updates, leftmost) · update notification cards · `qs ipc call pill updates` · the resting "update needs you" notice |
+| 21 | orbitWindows | OrbitWindows.qml | Windows capsule |
+| 22 | orbitClock | OrbitClock.qml | Clock capsule |
+| 23 | orbitLater | NotificationHistory.qml | Later capsule |
+| 24 | orbitTray | OrbitTray.qml | Tray capsule |
+| 25 | orbitTools | OrbitTools.qml | Tools capsule |
 
 Notes:
+- Right-clicking the clock or Satellites opens `AgendaMenu.qml` as a floating list outside the numbered panes.
 - **4 is the default** — the fallback branch of the dispatch ternary is `cNotif`.
 - Games (9, 10, 12, 14, 17, 18) are launched *through* the Games picker (menu 11,
   `GamesMenu.qml`), which routes clicks via `playRequested(gameMenu)` →
@@ -60,4 +66,4 @@ Notes:
   two ways: the status icon toggles it like any pane, while `win.openUpdates(entry)`
   (notification cards / IPC / the resting notice) only ever opens it, on a given
   logbook entry.
-- The next free index is **21**.
+- The next free index is **26**.

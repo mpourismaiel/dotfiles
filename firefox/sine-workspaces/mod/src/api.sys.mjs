@@ -362,8 +362,7 @@ const OPS = {
         for (const t of tabs) {
           if (t.selected) continue;
           try {
-            winOf(t).gBrowser.discardBrowser(t);
-            n++;
+            if (winOf(t).gBrowser.discardBrowser(t)) n++;
           } catch (_e) {
             /* already unloaded */
           }
@@ -437,7 +436,7 @@ const OPS = {
       describe: `create workspace "${name}"`,
       run: async () => {
         const id = op.id ? String(op.id) : Services.uuid.generateUUID().toString().slice(1, -1);
-        Store.config.workspaces.push({
+        await Store.addWorkspace({
           id,
           name,
           icon: op.icon || "◆",
@@ -445,8 +444,6 @@ const OPS = {
           containerId: container || null,
           rules: [],
         });
-        await Store.save();
-        Store.bumpNonce();
         return { workspace: id };
       },
     };

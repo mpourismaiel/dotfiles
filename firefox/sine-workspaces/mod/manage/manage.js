@@ -16,6 +16,7 @@ const { default: Rules } = ChromeUtils.importESModule(
 );
 
 let state = null; // working copy of config
+let knownIds; // avoid deleting a restored workspace when an older editor saves
 let containers = [];
 let openPickerId = null; // workspace id whose emoji picker is open
 let pickerQuery = ""; // emoji picker search text
@@ -410,15 +411,28 @@ async function save() {
     ws.icon = (ws.icon || "•").trim() || "•";
     ws.rules = (ws.rules || []).filter((r) => (r.pattern || "").trim() !== "");
   }
-  Store._config = state;
-  await Store.save();
+  await Store.reload();
+  for (const ws of Store.workspaces) {
+    if (!knownIds.has(ws.id) && !state.workspaces.some(w => w.id === ws.id)) {
+      state.workspaces.push(structuredClone(ws));
+    }
+  }
+  try {
+    await Store.save(structuredClone(state));
+  } catch (e) {
+    setStatus("Could not save workspaces. " + e.message);
+    return;
+  }
+  knownIds = new Set(state.workspaces.map(ws => ws.id));
   Store.bumpNonce();
+  render();
   setStatus("Saved ✓");
 }
 
 (async function init() {
   await Store.load();
   state = structuredClone(Store.config);
+  knownIds = new Set(state.workspaces.map(ws => ws.id));
   containers = Containers.list();
   render();
 })();

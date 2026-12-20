@@ -13,22 +13,111 @@ file, and keep the prose in sync when behaviour changes; they are a pair.
 
 * What this is
 
-A Quickshell replacement for KDE's panels: a single *pill* at the top-center of
-every monitor, always on top, reserving no screen space, hidden only while a
-fullscreen window is focused. It morphs through four stages — a collapsed clock, a
-hovered dashboard (virtual-desktop dots, grouped open apps, status icons, system
-tray, date/time), a clicked-open *control panel* (network / volume / bluetooth /
-battery / clipboard-history / notification-history menus), and an app *launcher*. It is also this
-machine's freedesktop *notification daemon* (popups morph the pill; history +
-inline reply), and flashes transient *action bursts* on desktop switches and
-keyboard-layout changes. Clicking outside only collapses it — the click is not
-passed through.
+Orbit + Cove is the top-centre overlay for KDE Plasma on Wayland. Satellites
+sit flush against the top edge, with rounded lower corners. They show time,
+an upcoming meeting and unread or saved counts. Hover or tap to reveal the
+three capsules for Windows and Clock, Inbox and Later, and Tray and Tools.
+The pin just after Tools keeps the capsules visible at rest on all screens.
+The setting persists in =orbitPinned=. Unpin to resume the hover reveal.
+The overlay reserves no screen space. The bar steps away for a focused fullscreen window,
+while camera or screen-sharing indicators can keep it visible.
 
-Where KWin exposes no client-visible protocol (window list, active window) the
-pill leans on KDE/system APIs over DBus rather than rolling its own — see
-[[*Environment (verified, not assumed)][§ Environment]]. Palette and animation
-cues are borrowed from [[https://github.com/Gakuseei/Ricelin][Gakuseei/Ricelin]]
-(Hyprland-only; its workspace/taskbar code does not port to KWin).
+Panels open on the screen centre line below the capsules. Clock holds local
+time, optional world clocks, calendar events and Org deadlines. Windows shows
+pinned and open apps, grouped window titles and virtual desktop names. Drag
+the capsules to fold them into a movable clock. Its position is stored per
+screen. Tray's Clock only switch does the same, and clicking the compact clock
+returns to the top-centre bar. A middle click recentres the compact clock.
+
+At rest, only the visible strip or capsules and the active notification deck
+take pointer input. Ribbon shows system feedback above the notification deck and passes pointer input through.
+The stack follows the animated bottom edge of the capsules or the open panel. An open panel dismisses on an outside click. The existing
+KWin and desktop service bridges still drive activation, focus restoration,
+capture, devices, clipboard, updates, calendar and games.
+
+** Orbit components
+
+=OrbitRest.qml= renders Satellites using the resting-height preference.
+=OrbitDock.qml= manages the delayed hover reveal, live sharing indicator and
+movable clock. The default 24 px strip uses 14 px meeting and notification
+text with a 15 px clock and icons. Appearance also offers 18 px and 28 px
+heights. Earlier size preferences map to the corresponding new preset.
+=OrbitHeader.qml=, =OrbitButton.qml= and
+=OrbitIcon.qml= render the controls using the palette, dimensions, type and
+timings from =Theme.qml=. Clock's backdrop uses the approved design's
+[[https://images.unsplash.com/photo-1500534314209-a25ddb2bd429][ridge photograph]]
+under the [[https://unsplash.com/license][Unsplash license]].
+
+=OrbitClock.qml= reads system time and shares =AgendaList.qml= with the
+right-click agenda. =OrbitDaylight.qml= paints the same mountain photograph
+behind local time and the selected calendar date.
+=worldclock.py= uses the installed IANA timezone database for chosen cities.
+=OrbitWindows.qml= renders one taskbar icon per group. Pins appear first,
+then unpinned running apps. Each section has a count button for overflow.
+A dot signals running, an underline shows focus and a badge counts instances.
+Hover opens titles below the icon. Pin, close, right-click actions, reordering
+and desktop switching use the existing KWin and launcher paths. =OrbitTray.qml= reuses PipeWire defaults, brightness
+and the existing network, Bluetooth and audio pages. =OrbitTools.qml= routes
+to the existing feature panels. Settings → Appearance controls resting height,
+labels, reduced motion and the parked position while retaining palettes, clock faces,
+and colour import and export. Settings → Online Accounts retains Google and
+Proton setup and adds sync status and per-calendar visibility.
+
+** Sidecar and the floating whiteboard
+
+=screenshot= and =screenshotRegion= still use Spectacle. =CaptureOverlay.qml=
+hosts =CaptureToolbar.qml= in the same keyboard surface as the frozen image.
+The toolbar follows the crop and stays outside the exported composite. Press
+=N= for sequential steps, =R= to redraw the region, and =Ctrl+Z= or
+=Ctrl+Shift+Z= to undo or redo a change. Crop changes preserve annotations.
+=Ctrl+B= sends the cropped PNG to a new board page without touching the
+clipboard. A screenshot notification also offers a board action.
+
+Tools → Whiteboard and =qs ipc call pill whiteboard= toggle a single
+layer window in =init.qml=. Its input mask follows the draggable and
+resizable frame in =Whiteboard.qml=. =BoardView.qml= shares one =BoardCanvas.qml= viewport
+between Slate and Trace. The desktop stays usable outside the frame. An
+imported image is solid in Slate and translucent in Trace. The eye hides
+the picture while keeping the ink. Space-drag or middle-drag pans, and
+the wheel zooms at the pointer. =BoardDocument.qml= stores pages, image
+references, pan, zoom and placement in =whiteboard.json= in the shell state
+directory, beside =board-images/=. Undo and redo are per-page in memory.
+
+=StudioJob.qml= passes one JSON request to =studiobridge.py=. It uses
+PyQt6 for the PNG render, Spectacle for the live Trace grab and =wl-copy=
+for explicit copy actions. Trace hides the frame before grabbing its exact
+canvas rectangle. Preview options share that single frozen frame. Slate
+can export the viewport or the complete drawing. Both support transparent
+ink. Saving writes to =~/Pictures/Screenshots/=.
+
+** Notifications and sharing
+
+Inbox displays unsaved history. Later shows saved messages. A bookmark saves a
+notification, and its second press returns it to Inbox. Clearing New preserves
+Later. The existing =clearNotifications= IPC command clears the entire
+history, including saved messages. The folded deck occupies one card plus up
+to two visible edges. Hovering or tapping unfolds the stack, with notification
+timeouts paused while the stack stays open.
+
+Quiet and Privacy engage on a new share and can be changed independently in
+Inbox for that share. The pre-share settings are restored at its end.
+Privacy masks notification details, window titles, clipboard and agenda
+contents. The compact clock keeps the sharing, camera and microphone cues.
+
+** Keyboard and IPC
+
+The =pill= IPC target and all existing signatures, including =*On(screen)=
+variants, are kept. =expand= focuses the capsules. Arrow keys and Tab move
+between them, Enter opens the focused panel, and Escape steps back. The shortcuts
+=f=, =c=, =n=, =w=, =v= and =b= still open launcher, clipboard, notifications,
+network, volume and Bluetooth. Windows accepts =1= through =9= for the listed
+windows. The new direct verbs are =windows=, =clock=, =inbox=, =later=, =tray=,
+=tools=, =launcher=, =openSettings=, =clockOnly=, =labels=, =quiet= and =privacy=.
+
+Launcher shows Favorites and All apps even when favorites exist. Both default
+to grids. Searching defaults to a list and uses all available search results
+regardless of the active browse tab. Each view remembers its grid or list
+setting. KRunner and calculator behavior are retained.
 
 * Environment (verified, not assumed)
 
@@ -329,12 +418,15 @@ internal panel's *backlight* and external monitors over *DDC/CI* alike (no
 =ddcutil=/=brightnessctl= of our own). Owned once in =init.qml= and shared with the
 [[*BatteryMenu.qml][battery menu]] (a slider per display) and the *brightness
 shortcut* (=stepActive=, which adjusts whichever monitor is active). Displays are
-enumerated on demand (=refresh()=, called when the battery menu opens): for each
+enumerated at startup, on display changes and when the battery menu opens. For each
 =DisplaysDBusNames= entry it reads =Label=, =Brightness=, =MaxBrightness= and
 =IsInternal=. Slider writes are *optimistic* (the UI moves at once) and *throttled*
 (≈80 ms, with a guaranteed trailing write) so a drag doesn't spawn a =qdbus= process
 per pixel or thrash a slow DDC bus. =stepActive(screen, sign)= re-reads the live
-value in-shell before clamping + writing, so a keybind never drifts from KDE's OSD.
+value in-shell before clamping and writing. PowerDevil's =BrightnessChanged=
+signal updates display levels and drives the floating OSD for shortcut and
+external changes. Slider writes carry a context so their delayed replies leave
+the current drag position in place.
 Mirrors =NetState= / =Clipboard= (no singletons).
 *** Code
 Code: [[file:pill/Brightness.qml][=pill/Brightness.qml=]]
@@ -351,42 +443,27 @@ Code: [[file:pill/BatteryMenu.qml][=pill/BatteryMenu.qml=]]
 
 ** CalendarMenu.qml
 *** Description
-The calendar pane (=win.menu === 6=), opened by clicking the dashboard date/time
-(not from the status row). A basic 7-row month grid — weekday-name column headers,
-ISO week numbers down the left rail, and the trailing/leading days of the
-adjacent months filling the first and last rows — with the month name as the
-=MenuHeader= title, a =← →= stepper right after it to page months, and a *Today*
-button in the header's trailing slot next to a *Gregorian ⇄ Shamsi* toggle.
-Clicking a leading/trailing day (one from an adjacent month) pages to that month
-and selects it. Gregorian is primary (the big figure); the Jalaali
-(Shamsi) day sits under it as dim subtext, matching Plasma's calendar. Flipping the
-toggle swaps which calendar drives the grid (month, weekday order — Sunday-start for
-Gregorian, Saturday-start for Shamsi — and the figures), the other becoming the
-subtext.
+Open Calendar from Clock or Tools. The back arrow returns to the originating
+panel and the close button dismisses the sheet. Use the month arrows or pick
+a day from the adjacent month to page the grid. Today resets both calendars.
+The Gregorian grid starts on Sunday with ISO week numbers. Shamsi starts on
+Saturday with Shamsi week numbers. Changing calendars keeps the selected day
+and swaps the primary and secondary dates. A sliding accent marks selection,
+and an outline marks today when a different day is selected.
 
-Today is selected on open. Two *detached* roving squares sit behind the cells and
-slide between them exactly like the dashboard's shared hover square: a faded-gray
-=bgHover= square follows the pointer, and the launcher-hover =accentSoft= square marks
-the selection. Changing month plays a quick slide-and-fade. The right panel shows the
-selected day in both calendars (=Saturday, July 5th, 2026= over =14 Tir 1405=) and its
-*Org agenda* — TODO entries first, then everything else — pulled from the running
-Emacs daemon via [[*OrgAgenda.qml][=OrgAgenda=]]; days that have any agenda entry get a
-dot. A =+= button opposite the *Org agenda* title opens the agenda in Emacs (reusing an
-existing frame). Jalaali conversion is the compact =jalaali-js= algorithm, inlined.
+The date banner above the scrollable day list shows both dates. Day markers
+indicate Org items, calendar events, journal entries and recurring forecasts.
+A hollow ring distinguishes forecasts. Refresh fetches events for the grid.
+The shared event cards expand in place. The Org agenda lists dated entries
+first and breaks ties by completion and priority. The arrow opens the day in
+Emacs. Each task has separate controls to change completion and open the
+headline.
 
-Finance rides along (via [[*FinanceState.qml][=FinanceState=]]): days with journal
-entries grow a second, *green* dot next to the agenda dot, the selected day's
-transactions are listed under the agenda (description + signed amount), and a
-wallet button in the header switches to the [[*FinanceMenu.qml][finance menu]]
-(=financeRequested()=). Days carrying a *forecast* (periodic-rule) occurrence show
-a hollow gold ring, and the selected day's forecasts are listed under the real
-transactions in an *Upcoming* section — each with a gold checkbox that hands the
-row (=confirmForecast=, via =FinanceState.pendingPrefill=) to the finance menu's
-add form, prefilled with the date/amount/currency/category/account so the user can
-confirm or adjust it into a real transaction. All finance signals hide while
-privacy is on. The *org agenda* honours the same toggle (=showOrg=): its grid dots,
-the "Org agenda" heading, the day list and the empty-state line all disappear while
-finance privacy / DND is on, alongside the finance and Google-calendar sections.
+The wallet and plant shortcuts follow the Finance and Habits settings. Journal
+entries show signed amounts. The currency control cycles display units.
+Confirming a forecast passes the selected date and transaction fields through
+=FinanceState.pendingPrefill= to the finance form for review. Privacy hides
+the calendar, Org and financial content, including day markers.
 *** Code
 Code: [[file:pill/CalendarMenu.qml][=pill/CalendarMenu.qml=]]
 
@@ -1348,11 +1425,16 @@ Code: [[file:pill/EmojiMenu.qml][=pill/EmojiMenu.qml=]] ·
 
 ** Launcher.qml
 *** Description
-KDE-style app launcher, opened by clicking the hovered pill body, the Row-2 grid
-button, or the *Meta+D* shortcut; it takes the menu pane's place below the two
-dashboard rows. A back chevron + a focused search field, a grid/list toggle, ★
-favourites (empty query shows favourites if any, else all apps), a per-app
-right-click menu (=DesktopEntry.actions= + favourite toggle), and a calculator (a
+Open the launcher from Windows, Tools or the *Meta+D* shortcut. Favourites
+and All apps are always available. Each tab and the search results remember
+their grid or list preference. The launcher keeps its controller available for
+keyboard focus and context menus. Only the visible app view receives entries.
+This prevents hidden delegates from requesting KDE icons during startup and
+keeps themed icon loading on the GUI thread. Closing also clears the KRunner
+query so its results can be released.
+
+The launcher includes a per-app right-click menu (=DesktopEntry.actions= +
+favourite toggle) and a calculator (a
 safe arithmetic expression, or one prefixed with ===, shows a result row,
 thousands-grouped for display). The result row's *Copy* pill =wl-copy='s the raw
 value (and closes) on click/Enter; clicking anywhere else on the row *substitutes*
@@ -1475,18 +1557,28 @@ pill, the floating cards under an open pill, and the history menu). Requires Pla
 own notifications disabled first — see
 [[*Taking over notifications from Plasma][§ Taking over notifications from Plasma]].
 
-Every notification is kept =tracked= so it survives as *history*; =grouped= buckets
-it by app for the history pane, while a separate =active= stack holds the un-closed
-popups. Each popup has its own countdown held centrally in =remaining= keyed by id
-(a single =Timer= steps them, since the deck recreates its delegates): non-critical
+Each tracked notification belongs to an app in =grouped=. Inbox and Later show
+the tracked notifications newest first. The separate =active= stack holds visible
+popups. A single =Timer= advances the countdowns in =remaining= keyed by id. Non-critical
 popups are capped at *5s* — a longer app-requested timeout is ignored, a shorter one
 is honoured, and =expireTimeout === 0= ("persistent") is treated as the 5s cap too.
 *Critical* urgency is the one exception: per the freedesktop spec it never
 auto-expires and stays until dismissed (the 23:00 finance nag relies on this).
-Closing a popup or letting it time out
-only drops it from =active= and *keeps* it in history; we avoid =dismiss()/expire()=
-because Quickshell would *destroy* the notification (wiping the history copy too),
-so only =forget()= / =clearAll()= remove from history.
+Closing a popup or letting its timer run out keeps it in history. Invoking an
+action on a non-resident notification can make Quickshell destroy the object
+immediately. A sender can also withdraw a notification. In both cases the
+=trackedNotifications= model emits =objectRemovedPost=. The pill drops the
+popup, refreshes history and removes the corresponding Later bookmark before
+the next event. A resident notification remains available after an action.
+Card and action repeaters take row counts so Qt never tries to inspect a
+destroyed object while constructing a delegate.
+
+To reproduce the stale-row failure in an isolated session, send two
+notifications with default actions. Activate the newer non-resident one
+while Inbox is closed. Let the event loop finish, then open Inbox before
+another notification arrives. Only the older card should remain. Repeat
+with a saved card and verify that Later loses its bookmark. With the
+=resident= hint set, the action should leave the card in history.
 
 While a screencast is live (=screenShare=, bound by =init.qml= to =screenRecording=)
 the server auto-enters DND so nothing pops over the shared screen; it tallies what it
@@ -1592,10 +1684,10 @@ Code: [[file:pill/NotificationDroplet.qml][=pill/NotificationDroplet.qml=]]
 
 ** NotificationHistory.qml
 *** Description
-The control-panel pane (=win.menu === 4=) — grouped, newest-first history. Opened
-from the Row-2 notification status icon or the =notifications= IPC shortcut (=qs ipc
-call pill notifications=). When open it *grabs the keyboard* for triage: it keeps one
-*flat* selection across all groups (=sel=), =Up=/=Down= move it, =Left=/=Right= focus
+The Inbox (=win.menu === 4=) and Later (=win.menu === 23=) panes share
+newest-first history. Open Inbox from the dock or with =qs ipc call pill
+notifications=. When open it *grabs the keyboard* for triage. It keeps one
+selection in the visible section (=sel=), =Up=/=Down= move it, =Left=/=Right= focus
 the selected card's action buttons (=actionSel=, none by default), =Enter= fires the
 focused action or — with none focused — opens the notification (its =default= action,
 exactly like a click), =i= focuses the inline-reply field, and =x=/=Delete= forget the
@@ -1985,6 +2077,10 @@ Code: [[file:pill/DesktopDots.qml][=pill/DesktopDots.qml=]]
 
 ** Taskbar.qml
 *** Description
+Orbit's Windows panel reads =appGroups= directly. The older dashboard row
+receives an empty group list while hidden, keeping its cached delegates from
+loading a second set of pinned icons at startup.
+
 The hovered dashboard's app icons (Row 1, right): pinned apps first (in their saved
 order, whether or not they're running), then the remaining open apps. One tile per
 app (=group=: ={ key, icon, entry, wins, pinned }=), a count badge for ≥2 windows,
@@ -2089,60 +2185,33 @@ Code: [[file:pill/CollapsedPill.qml][=pill/CollapsedPill.qml=]]
 
 ** AgendaMenu.qml
 *** Description
-The floating *Agenda* list, opened by right-clicking the resting pill or clicking
-its under-line (=win.deadlines= in =init.qml=). Like [[*AppMenu.qml][=AppMenu=]]
-it is a full-overlay =Item= (=anchors.fill= its host at =win= level, so it drops below the
-pill without being clipped) with an outside-click backdrop; the panel is centred under the
-pill and clamped on screen. It weaves [[*OrgAgenda.qml][=OrgAgenda=]]'s deadline buckets and
-[[*CalendarEvents.qml][=CalendarEvents=]]'s events into three time sections:
+Right-click the clock or the resting strip for the standalone Agenda. It
+opens below the capsules, clamps to the screen and reserves room for system
+feedback. Clock and Agenda share =AgendaList.qml=, =AgendaSection.qml= and
+=AgendaTask.qml=. Overdue rows show days late. Today combines events and due
+tasks. Upcoming priorities collects all future priority A tasks. Tomorrow
+lists events and the remaining next-day tasks without duplicates. Empty
+sections disappear. Privacy suppresses personal content in both views.
 
-- *OVERDUE* — only tasks due before today (=lateItems=, =delta<0=), accent-tinted rows with
-  a =−Nd= days-late label.
-- *TODAY* — today's calendar events first (full [[*EventCard.qml][=EventCard=]]s), then the
-  tasks due today (=todayItems=, =delta=0=).
-- *AHEAD* — faded back a touch (=dimAlpha=): it leads with EVERY *#A* high-priority upcoming
-  task (=aheadPriority=: any =delta>0= with priority A), pulled to the top and kept fully lit
-  with a solid accent "A" chip so it can't be missed; then tomorrow's events (dimmed cards);
-  then the remaining tasks due *tomorrow* (=tomorrowTasks=: =delta=1= minus the #A ones, so
-  nothing shows twice), dimmed.
-
-Each task row has a checkbox to tick it done (=toggleDone=, which reloads the buckets so it
-drops off) and opens the headline in Emacs on click (=gotoItem=); the event cards keep their
-full functionality (imminent banner, expand-to-detail, Join). The sections share a =Flickable=
-that scrolls once they pass =bodyMax=; the title/hint header stays pinned. When every section
-is empty an empty-state card shows "Nothing on your agenda." Keyboard (the pill grabs the
-keyboard while open) drives the *task* rows via the flat overdue→today→#A→tomorrow list: ↑/↓
-move, Space ticks done, Enter opens, Esc closes; events are mouse-driven. Opening reads both
-stores' caches (=loadDeadlines= + =cal.read=) so it freshens on open. Today/tomorrow day keys
-follow =cal.nowMs= so they roll over on their own. The whole popup is suppressed under the
-finance privacy toggle (the under-line that opens it is hidden and the right-click swallowed
-— see [[*init.qml — the resting pill][=init=]]).
-
-*Entrance.* Each time it opens the panel *wells out of the pill* as a water droplet — the
-same [[*NotificationDroplet.qml][=NotificationDroplet=]] the resting notification uses. A
-droplet detaches from the pill's bottom lip, pinches off (tinting to the accent), falls a
-=dropGap=, then expands into the panel footprint (=cardWidth=/=cardHeight= bound to the
-panel), and the panel content fades in over the expanded rect on =landed()= (=contentIn=,
-after a short lead pause so the rect finishes growing first — no scale, which would fight
-it). A =cardFallback= timer reveals the content even if the droplet is skipped. Closing
-resets the droplet and clears =contentIn= (=visible: open= cuts the panel, no exit animation).
+The standalone view refreshes Org deadlines and cached calendar events on
+open. Up and Down select tasks across sections and scroll them into view.
+Space toggles completion and Enter opens the selected headline in Emacs.
+Escape and clicking outside dismiss the sheet. Clicking a task title opens
+the headline, and clicking its circle toggles completion.
 *** Code
 Code: [[file:pill/AgendaMenu.qml][=pill/AgendaMenu.qml=]]
 
 ** EventCard.qml
 *** Description
-One calendar-event card, extracted from [[*CalendarMenu.qml][=CalendarMenu=]] so the same
-full-functionality card is reused in [[*AgendaMenu.qml][=AgendaMenu=]]. The caller sets
-=width= and hands it =modelData= (a normalized [[*CalendarEvents.qml][=CalendarEvents=]]
-event), a ticking =nowMs= (drives the *imminent* banner from 10 min before start to 5 after,
-and the wholesale-dim *past* state past the end), and =showAccount= (label which calendar it
-came from when >1 account is signed in). It renders the per-calendar colour bar, the time /
-"All day" line + summary, and a chevron that expands to location, description, guests
-(response-coloured dots) and a *Join* button opening the meeting link. A *finished* event
-collapses (=compact= = =past && !expanded=) to a single struck-through "=time  title=" line
-with no account/detail, so it reads as done at a glance beside still-live events; expanding it
-(if it has detail) restores the normal full card. =dimmed= layers an extra section-level fade
-(the AHEAD section) on top of the past-fade.
+Calendar, Clock and Agenda use the same event row. Start and end times or
+an all-day label sit beside the calendar colour, title and source. A meeting
+shows a countdown from ten minutes before the start, then its live status.
+The Join action stays available while a meeting is in progress. Completed
+events fold into dimmed, struck-through rows.
+
+Expand the row to read the location, description and guests with response
+labels. Join opens the meeting link, and Open event follows the provider link
+when available. Tomorrow's rows brighten when expanded.
 *** Code
 Code: [[file:pill/EventCard.qml][=pill/EventCard.qml=]]
 
@@ -2202,27 +2271,24 @@ Code: [[file:pill/VoiceMemoMenu.qml][=pill/VoiceMemoMenu.qml=]]
 
 ** ActionBurstPill.qml
 *** Description
-The transient action-burst content, now *replacing the resting clock in place* rather
-than floating as separate mini-pills. It is a *vertical =Column=* of *surface-less*
-rows — one per active burst — so the pill's own surface is the background and the pill
-grows / shrinks to fit (see [[*init.qml][§ init.qml]] — the surface stays solid through a
-burst pinned to the top edge, the clock revolves away, and =pillCenterX=/=width=/=height=
-animate the resize). Rows are driven by a *=ListModel= (=model=), newest first* (index 0
-= top): a new burst is *inserted at the top* and *revolves in* from above (folds down
-from −90° about its top edge, fading) while the rows below *roll down* via the Column
-=move= transition. Using a ListModel (not a rebuilt array) is what makes the existing
-rows animate instead of being recreated — and makes two bursts fired in the *same tick*
-both render (the earlier =var= array occasionally dropped one). Rows *hug their content*
-(no fixed 28/44 height) so a stack sits tight. Row content is unchanged: =language=
-shows =from → to= with the arrow flashing during the animate phase (=phase === 2=);
-=desktops= shows the dot row (via [[*DesktopDots.qml][=DesktopDots=]]) with the filled
-dot sliding to =dotIdx=; =level= (volume / brightness) is an icon + a title over a
-from→to bar. All rows share one group life: the shared =burstTimer= restarts on every
-new burst, so stacked bursts *clear together* ~1s after the last one. =boxed= restores
-a self-contained rounded surface for the one case where the burst floats *below* the
-capture pill (=capShow=) instead of replacing the clock.
+Ribbon is a single 38 px strip for system feedback. It floats 6 px below the
+satellites, expanded capsules, movable clock or open panel. The notification
+deck follows its animated lower edge. The strip takes no pointer input.
+
+Each reading opens sideways. Thin dividers separate simultaneous changes.
+Shorter meters, compact labels and desktop numbers keep the strip inside the
+screen on narrow outputs. Reduced motion skips the transitions.
 *** Code
 Code: [[file:pill/ActionBurstPill.qml][=pill/ActionBurstPill.qml=]]
+
+** RibbonModel.qml
+*** Description
+All monitors share one ordered set of up to three active readings. Each stays
+for 1.65 seconds after its own last update. A repeated key updates the reading
+in place, even during its exit. A fourth kind retires the least recently
+updated reading. A single timer wakes for the next expiry or removal.
+*** Code
+Code: [[file:pill/RibbonModel.qml][=pill/RibbonModel.qml=]]
 
 ** AppContextMenu.qml
 *** Description
@@ -2356,26 +2422,22 @@ pill tracks the pointer 1:1. Like the capture pill it *re-attaches* when dropped
 =idleSnapY= of the top edge (=idleAttached=, snapped flush to =y=0= with its concave
 *wings* at the dragged x); dropped lower it *floats* fully rounded with no wings
 (=idleFloating=). A shared =pillFloating= (=capFloating || idleFloating=) drives the
-=PillSurface= wing/radius morph for either pill. Because the notification droplet +
-deck, the action burst (a child of =pill=),
-and the Agenda popup all read =pill.x/pill.y=, they follow the parked pill and drop
-*below* it — at the top-centre home this is identical to the old screen-centre.
+=PillSurface= wing/radius morph for either pill. Ribbon and the notification deck follow the parked pill. Their horizontal
+position is clamped to the screen edges.
 
-*Keyboard focus.* The surface grabs the keyboard only when it genuinely needs it
-(=win.grabsKeyboard=): the launcher or clipboard menu is up (both auto-focus a search
-field and want arrow-key nav), or *some* editable field inside the pill currently has
-focus (wifi password, notification reply) — detected by =kbInputFocused=, which reads
-the window's active-focus item via a small =kbProbe= =Item= (=Window.activeFocusItem=)
-and checks its =objectName === "pillKbInput"=. Keyboard-nav mode (=win.kbNav=, via
-the =expand= IPC — see below) also grabs for its whole stay. In all those cases the
-surface takes =Exclusive=; otherwise it stays =None=. So a menu you're only clicking toggles in never
-steals focus from the active window, and a field pulls the keyboard the moment it takes
-focus (its own =focus:= or a click) with no stray grab. KWin does *not* restore focus
-when a layer surface releases the keyboard, so the pill remembers the last real active
-window (=lastActiveWindow=, from =winbridge=) and =restoreFocus()= re-activates it via
-the KRunner =Run= when the pill is dismissed *without* launching — but *only* if it was
-actually grabbing (=wasGrabbing=), so dismissing a focus-less menu doesn't disrupt the
-active window; launching an app skips the restore.
+*Keyboard focus.* =win.grabsKeyboard= controls the exclusive keyboard
+grab for the launcher, keyboard-driven panels including Windows and Agenda,
+editable fields and keyboard navigation. Escape and outside dismissal after
+a grab can restore the last active window. An ordinary launch leaves focus
+with the application.
+
+A window or desktop choice first dismisses the layer and schedules one
+destination after keyboard release. The shared timer replaces any queued
+restore. Window selections preserve the full KRunner string ID, including
+the action prefix. Desktop selections go to KWin's virtual desktop manager.
+Ordinary restoration uses the last window UUID. The bridge checks that the
+window still belongs to the current desktop and that another regular window
+has not taken focus. A new keyboard grab cancels the pending handoff.
 
 *Global shortcut (Meta+D).* Quickshell's =GlobalShortcut= is Hyprland-only, so the
 launcher shortcut rides the KWin script in =winbridge.py= (see [[*winbridge.py][§ winbridge.py]]):
@@ -2436,16 +2498,15 @@ Shortcuts* (System Settings ▸ Shortcuts) running
 =… brightnessDown= — assign e.g. the =Monitor Brightness Up/Down= keys (free them
 from Plasma's built-in brightness action first, since that one drives all displays
 at once). =brightnessUpOn(screen)= / =brightnessDownOn(screen)= target a named output
-explicitly. Each step also flashes a *level burst* (see below).
+explicitly. Each step updates the brightness meter in Ribbon.
 
 *Volume shortcut (IPC).* The same =IpcHandler= exposes =volumeUp= / =volumeDown= /
 =volumeMute=, which step or mute the *active speaker* — the default Pipewire sink,
 i.e. the device with the check in the [[*VolumeMenu.qml][volume menu]] — by ≈5% via
-=Quickshell.Services.Pipewire= (=Pipewire.defaultAudioSink.audio=), and flash a level
-burst. Bind three *Custom Shortcuts* (System Settings ▸ Shortcuts) running
+=Quickshell.Services.Pipewire= (=Pipewire.defaultAudioSink.audio=), and update Ribbon. Bind three *Custom Shortcuts* (System Settings ▸ Shortcuts) running
 =qs -p …/init.qml ipc call pill volumeUp= / =… volumeDown= / =… volumeMute= to the
 =Volume Up/Down/Mute= keys — *free those keys from Plasma's built-in Audio Volume
-actions first*, so only our burst shows (no double OSD) and nothing else moves the
+actions first*, so only Ribbon shows (no double OSD) and nothing else moves the
 volume.
 
 *Scroll to nudge (wheel).* A topmost =MouseArea= (=z:100=, =acceptedButtons:
@@ -2457,12 +2518,10 @@ free-spinning wheels move smoothly. Gated OUT of the open control panel / menus,
 the launcher, a ctx menu, the notification morph, and the action-burst /
 voice-recorder takes (those scroll their own content or shouldn't hijack the wheel).
 
-*Level burst.* Both the brightness and volume shortcuts render through one *level*
-burst kind ([[*ActionBurstPill.qml][=ActionBurstPill=]]): a two-column mini-pill —
-glyph on the left, title (=Brightness= / =Volume= / =Muted=) over a progress bar on
-the right — whose fill animates from the old value to the new across the burst's
-animate phase (=startLevelBurst(icon, title, from, to)= sets the payload; the bar
-sits at =levelFrom= until =phase === 2=, then eases to =levelTo=).
+*Level feedback.* Volume and brightness have independent segmented meters in
+[[*ActionBurstPill.qml][Ribbon]]. Repeated changes animate the ticks and percentage toward the latest
+reading. Speaker mute and unmute use the volume slot. Microphone mute has a
+separate slot so the two states can appear together.
 
 *Taskbar.* =appGroups= builds the taskbar model: *pinned* apps first (in
 =settings.pinned= order, running or not), then the remaining *open* apps grouped by
@@ -2504,42 +2563,20 @@ the menu for =onlyMenu= items); a menu-less item falls back to =secondaryActivat
 =current=, and =gdbus monitor= =currentChanged= to stay live; =switchDesktop(id)=
 sets the writable =current= property.
 
-*Action bursts.* A transient burst briefly (~1s) *replaces the clock inside the resting
-pill*, which resizes around it, then reverts. Driven from =root= so every monitor shows
-it (=burstDesk= / =burstLang= / =burstLevel= / =burstPhase=; one =Timer= runs settle
-100ms → animate 300ms → settle 600ms, and *restarts from the top on every new burst* —
-so several bursts share one life and *clear together* ~1s after the last). Live bursts
-are tracked in a *=burstModel= =ListModel=* (=burstAdd()= inserts / lifts each kind to
-index 0, newest first); it is cleared when the group life ends. The presentation lives
-in the pill, which *stays pinned to the top edge* (no 6px float — a burst is the pill
-now, not an overlay): the =PillSurface= stays solid through a burst (=showBurst= joins
-the solid-fill set) and keeps whatever wings/rounding the pill currently has; the
-=CollapsedPill= clock *revolves away* (folds down +90° about its top edge, fading) while
-=burstLoader= (z 5) hosts the [[*ActionBurstPill.qml][=ActionBurstPill=]] *column* whose rows
-revolve in from above; the pill's =width=/=height= animate the resize (width from the
-centre via =pillCenterX=). Multiple bursts *stack vertically, newest on top*, the new
-one rolling the earlier rows down. A burst takes over only the resting pill
-(yields to hover/open/launcher/right-click). It is *independent of notifications*: the
-resting droplet deck is left untouched and simply sits below the now-taller pill — the
-two animate separately. While a *capture* owns the pill the burst can't replace the
-controls, so it floats just *below* them in its own =boxed= surface instead.
-Two events fire bursts, each guarding its initial value on startup:
-- *desktop switch* (=onCurrentDesktopChanged=) — a filled dot slides from the old
-  slot to the new across the animate phase; the hovered Row-1 dots use the same slide.
-- *layout change* (=onKbIndexChanged=) — shows =from → to= (e.g. =US → FA=) with the
-  arrow flashing. Layouts come from KWin's =org.kde.keyboard /Layouts= (custom label
-  if set in System Settings, else the uppercased code).
-- *volume / brightness* (=startLevelBurst=, fired by the volume/brightness IPC
-  shortcuts) — the =level= kind: an icon + title over a progress bar that animates
-  from the old value to the new (see the shortcut notes above).
+*System feedback.* The per-screen =ActionBurstPill= views share a
+[[*RibbonModel.qml][RibbonModel]]. PipeWire supplies volume and mute changes for the default
+speaker and mute changes for the default microphone. PowerDevil supplies screen
+brightness. Existing volume and brightness IPC commands use these same signals.
+Desktop and keyboard changes skip the initial values on startup. KWin supplies
+the desktop name and position and the previous and current keyboard layout
+labels (for example, EN → FA).
 
 *Notifications & launcher hosting.* The =Notifications= object (=notifs=) and the
 shared =appList= (=DesktopEntries.applications=, =noDisplay= filtered, name-sorted)
-are built once here and shared with every monitor. The collapsed pill *morphs* into
-the active-popup deck when a notification arrives and the pill isn't open (the clock
-hides and =pill.height= tracks the deck); while open/launcher/app-menu the deck floats
-*below* instead. The launcher field is focused + cleared on each open and its focus
-dropped on close (so the pill releases the keyboard).
+are built once and shared with every monitor. The incoming notification deck
+sits under Ribbon while readings are present and slides back under the controls
+when the last reading expires. Its input region follows the visible cards.
+The launcher field is focused and cleared on each open and releases focus on close.
 
 *Privacy indicators.* At rest the pill also flags a live *camera* (any process
 holding a =/dev/video*= node open, polled every 2s with =fuser=) or an active
@@ -2637,13 +2674,12 @@ Code: part of [[file:pill/init.qml][=pill/init.qml=]] (was noweb chunk =init-vir
 
 **** init.qml — keyboard layout
 The keyboard-layout labels + current index from =org.kde.keyboard /Layouts=, kept
-live; this is what the language action burst (=US → FA=) reads.
+live; this is what the layout indicator in Ribbon (=US → FA=) reads.
 Code: part of [[file:pill/init.qml][=pill/init.qml=]] (was noweb chunk =init-keyboard-layout=).
 
-**** init.qml — action-burst state machine
-The transient action-burst state machine (desktop switch / layout change): the
-=burst*= state, the shared three-phase timeline =Timer=, and the change handlers that
-fire a burst on a *real* change. The visuals live in [[*ActionBurstPill.qml][=ActionBurstPill=]].
+**** init.qml — system feedback
+The audio, brightness, desktop and keyboard handlers update [[*RibbonModel.qml][RibbonModel]].
+Each overlay positions [[*ActionBurstPill.qml][Ribbon]] and the incoming notification deck together.
 Code: part of [[file:pill/init.qml][=pill/init.qml=]] (was noweb chunk =init-action-bursts=).
 
 **** init.qml — voice recording
@@ -2702,10 +2738,9 @@ chrome components ([[*CollapsedPill.qml][=CollapsedPill=]], [[*Taskbar.qml][=Tas
 [[*AppContextMenu.qml][=AppContextMenu=]]). This is the bulk of the UI; see the notes above.
 Code: part of [[file:pill/init.qml][=pill/init.qml=]] (was noweb chunk =init-overlay=).
 
-**** init.qml — menu & burst components
-The =Component= definitions the overlay's =Loader=s instantiate: the five control-panel
-menus, the reused notification deck ([[*NotificationStack.qml][=NotificationStack=]]) and
-the action-burst content wrapper ([[*ActionBurstPill.qml][=ActionBurstPill=]]).
+**** init.qml — menus and transient surfaces
+The overlay loads its menus on demand and positions [[*NotificationStack.qml][NotificationStack]]
+and [[*ActionBurstPill.qml][Ribbon]] below the visible surface.
 Code: part of [[file:pill/init.qml][=pill/init.qml=]] (was noweb chunk =init-components=).
 
 **** init.qml — clock
