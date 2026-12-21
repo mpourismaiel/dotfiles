@@ -5,8 +5,11 @@
  */
 "use strict";
 
-const { default: Store } = ChromeUtils.importESModule(
+const { default: Store, Appearance } = ChromeUtils.importESModule(
   "chrome://sine/content/sine-workspaces/src/store.sys.mjs"
+);
+const { fontControls, syncFonts } = ChromeUtils.importESModule(
+  "chrome://sine/content/sine-workspaces/src/preferences.sys.mjs"
 );
 const { default: Containers } = ChromeUtils.importESModule(
   "chrome://sine/content/sine-workspaces/src/containers.sys.mjs"
@@ -113,6 +116,38 @@ function header() {
   );
 }
 
+function appearance() {
+  const control = el("select", {
+    id: "appearance",
+    onchange: e => { Appearance.value = e.target.value; },
+  });
+  for (const [id, label] of Appearance.choices) control.append(el("option", { value: id }, label));
+  control.value = Appearance.value;
+  const palette = el("select", {
+    id: "color-scheme", disabled: Appearance.value === "native",
+    onchange: e => { Appearance.palette = e.target.value; },
+  });
+  for (const [id, label] of Appearance.palettes) palette.append(el("option", { value: id }, label));
+  palette.value = Appearance.palette;
+  const indicator = el("select", {
+    id: "container-indicator",
+    onchange: e => { Appearance.indicator = e.target.value; },
+  });
+  for (const [id, label] of Appearance.indicators) indicator.append(el("option", { value: id }, label));
+  indicator.value = Appearance.indicator;
+  return el("div", { class: "appearance" },
+    el("label", {}, "Appearance ", control),
+    el("label", {}, "Color scheme ", palette),
+    el("label", {}, "Container indicator ", indicator),
+    el("label", { class: "inline" }, el("input", {
+      type: "checkbox", id: "round-websites", checked: Appearance.rounded,
+      onchange: e => { Appearance.rounded = e.target.checked; },
+    }), "Round website corners"),
+    fontControls(document),
+    el("span", { class: "muted" }, "Applies immediately across this profile.")
+  );
+}
+
 function toolbar() {
   // Badge color control.
   const useAccent = !state.badgeColor;
@@ -190,7 +225,7 @@ function updateTestResult() {
 function render() {
   const app = $("#app");
   app.textContent = "";
-  app.append(header(), toolbar());
+  app.append(header(), appearance(), toolbar());
 
   const list = el("div", { id: "list" });
   state.workspaces.forEach((ws, index) => list.append(card(ws, index)));
@@ -434,5 +469,20 @@ async function save() {
   state = structuredClone(Store.config);
   knownIds = new Set(state.workspaces.map(ws => ws.id));
   containers = Containers.list();
+  const apply = id => {
+    document.documentElement.dataset.sineLook = id;
+    Appearance.applyStyle(document.documentElement);
+    if ($("#appearance")) $("#appearance").value = id;
+    if ($("#color-scheme")) {
+      $("#color-scheme").disabled = id === "native";
+      $("#color-scheme").value = Appearance.palette;
+    }
+    if ($(".sw-font-controls")) syncFonts($(".sw-font-controls"));
+    if ($("#round-websites")) $("#round-websites").checked = Appearance.rounded;
+    if ($("#container-indicator")) $("#container-indicator").value = Appearance.indicator;
+  };
+  apply(Appearance.value);
+  const stop = Appearance.observe(apply);
+  window.addEventListener("unload", stop, { once: true });
   render();
 })();

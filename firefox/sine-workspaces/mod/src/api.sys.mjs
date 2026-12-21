@@ -25,6 +25,7 @@
 
 import Store from "./store.sys.mjs";
 import Containers from "./containers.sys.mjs";
+import { hasCaptureSession } from "./media.sys.mjs";
 import { setInterval } from "resource://gre/modules/Timer.sys.mjs";
 
 const API_VERSION = 1;
@@ -356,11 +357,11 @@ const OPS = {
   unload(op, ctx) {
     const tabs = resolveTabs(op.tabs, ctx.gone);
     return {
-      describe: `unload ${tabs.length} tab(s) (the selected tab is skipped)`,
+      describe: `unload ${tabs.length} tab(s) (skip selected tabs and active or paused capture sessions)`,
       run: () => {
         let n = 0;
         for (const t of tabs) {
-          if (t.selected) continue;
+          if (t.selected || hasCaptureSession(t)) continue;
           try {
             if (winOf(t).gBrowser.discardBrowser(t)) n++;
           } catch (_e) {

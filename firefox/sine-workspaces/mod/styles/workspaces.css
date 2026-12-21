@@ -3,6 +3,10 @@
  * Loaded into browser.xhtml via the mod's `style.chrome` entry.
  */
 
+@import url("chrome://sine-workspaces/content/styles/palettes.css");
+@import url("chrome://sine-workspaces/content/styles/frame.css");
+@import url("chrome://sine-workspaces/content/styles/media.css");
+
 /* Hide tabs that don't belong to the active workspace. This attribute-based hide
    works for PINNED tabs too (gBrowser.hideTab refuses pinned). */
 .tabbrowser-tab[sine-ws-hidden="true"] {
@@ -98,9 +102,116 @@ tab-group:not(:has(.tabbrowser-tab:not([sine-ws-hidden="true"]))) {
   --tab-pinned-expanded-background-width: var(--tab-background-width-pinned-expanded);
 }
 
-/* Indent real tabs only when the vertical strip has room to show their text. */
-#tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:not([pinned]) .tab-content {
-  margin-inline-start: var(--sine-tree-indent, 0px);
+/* On Linux the default header text can be white on a light sidebar. */
+:root:not([data-sine-look], [lwtheme]) #tabbrowser-tabs[orient="vertical"]
+  .tabbrowser-tab:not([selected], [multiselected], :hover) .tab-content {
+  color: CanvasText !important;
+}
+/* Keep the close button, audio controls and container color at full contrast. */
+@media not (forced-colors) {
+  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:not([selected], [visuallyselected], [multiselected], [sine-media], :hover, .tablist-keyboard-focus) {
+    & .tab-icon-image { opacity: .68 !important; }
+    & .tab-label-container { opacity: .8; }
+    &:is([pending], [discarded]) {
+      & .tab-icon-image { opacity: .36 !important; }
+      & .tab-label-container { opacity: .68; }
+    }
+  }
+}
+
+/* Anchor the icon and the container line to the same edge in each layout. */
+#tabbrowser-tabs[orient="vertical"] {
+  & .tabbrowser-tab { --sine-edge: var(--tab-margin-inline-inner, 0px); }
+  & tab-split-view-wrapper .tabbrowser-tab { --sine-edge: var(--split-view-tab-padding-inline, 2px); }
+}
+
+/* The stack spans the row. The tab background and contents step inward,
+   while Firefox's absolute group line stays under the folder icon. */
+#tabbrowser-tabs[orient="vertical"][expanded] {
+  /* 3px from the row edge, a 3px container line and an 8px gap to the favicon. */
+  --sine-icon-inset: 14px;
+  --sine-folder-center: calc(var(--tab-group-label-padding) + 2px);
+  --sine-folder-offset: calc(var(--sine-folder-center) - var(--tab-group-line-thickness) / 2);
+  :root[data-sine-look] & {
+    --sine-folder-center: calc(var(--tab-group-label-padding) + 10px);
+  }
+  & tab-group > .tabbrowser-tab {
+    --sine-folder-inset: max(0px, var(--sine-folder-center) + 6px - var(--tab-margin-inline-inner));
+  }
+  & tab-group > .tabbrowser-tab .tab-group-line,
+  & .tab-group-overflow-count-container::after {
+    inset-inline-start: var(--sine-folder-offset) !important;
+  }
+  /* Firefox anchors a grouped split's guide outside its wrapper. Move the
+     wrapper as a unit so stacked and side-by-side pairs share that guide. */
+  & tab-group > tab-split-view-wrapper {
+    margin-inline-start: calc(var(--space-medium) + var(--tab-margin-inline-inner) - var(--space-xsmall) + var(--sine-folder-offset)) !important;
+  }
+  & .tabbrowser-tab:not([pinned], tab-split-view-wrapper *) > .tab-stack {
+    --sine-row-inset: calc(var(--sine-folder-inset, 0px) + var(--sine-tree-indent, 0px));
+    padding-inline-start: var(--sine-row-inset);
+    /* Each 13px of nesting adds one guide below a disclosure arrow. */
+    &::before {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset-block: calc(-1 * var(--tab-padding-block-start)) calc(-1 * var(--tab-padding-block-end));
+      inset-inline-start: calc(var(--sine-folder-inset, 0px) + var(--tab-margin-inline-inner));
+      width: var(--sine-tree-indent, 0px);
+      background: linear-gradient(to right, transparent 12px, color-mix(in srgb, var(--sw-fg, CanvasText) 23%, transparent) 12px) 0 0 / 13px 100% repeat-x;
+    }
+    &:dir(rtl)::before { transform: scaleX(-1); }
+  }
+  /* Only branches need space for the disclosure button. */
+  :root & .tabbrowser-tab:not([pinned]) .tab-content:not(:has(> .sine-tree-toggle)) {
+    padding-inline-start: calc(var(--sine-edge) + var(--sine-icon-inset)) !important;
+  }
+}
+
+/* Keep the native container color. Paint its marker inside the row, even
+   for pinned tabs and tabs within a native split. */
+:root[sine-container-indicator] #tabbrowser-tabs[orient="vertical"] {
+  & .tabbrowser-tab[usercontextid]:not([usercontextid="0"]) {
+    --sine-identity: var(--identity-color, var(--identity-icon-color));
+    & .tab-context-line {
+      position: absolute !important;
+      pointer-events: none;
+      inset-block: 0 !important;
+      inset-inline: calc(var(--sine-row-inset, 0px) + var(--sine-edge) + 3px) auto !important;
+      margin: auto 0 !important;
+      width: 3px !important;
+      height: 16px !important;
+      border: none !important;
+      border-radius: 2px !important;
+      background: var(--sine-identity) !important;
+    }
+    /* A pin has no text edge. Keep its color centered under the favicon
+       regardless of how many columns fit, including in the collapsed strip. */
+    &[pinned] .tab-context-line {
+      inset-inline: 0 !important;
+      inset-block: min(50% + 11px, 100% - 4px) auto !important;
+      margin: 0 auto !important;
+      width: 14px !important;
+      height: 2px !important;
+    }
+  }
+}
+@media not (forced-colors) {
+  :root[sine-container-indicator="gradient"] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[usercontextid]:not([usercontextid="0"]) {
+    & .tab-context-line { display: none !important; }
+    & .tab-background {
+      background-image: linear-gradient(to right,
+        color-mix(in srgb, var(--sine-identity) 24%, transparent),
+        color-mix(in srgb, var(--sine-identity) 10%, transparent) 34px,
+        transparent min(100%, 100px)) !important;
+      background-origin: border-box !important;
+      background-repeat: no-repeat !important;
+    }
+    &[pinned] .tab-background {
+      background-image: radial-gradient(ellipse 29px 21px at center,
+        color-mix(in srgb, var(--sine-identity) 32%, transparent), transparent) !important;
+    }
+  }
 }
 .sine-tree-toggle {
   appearance: none;

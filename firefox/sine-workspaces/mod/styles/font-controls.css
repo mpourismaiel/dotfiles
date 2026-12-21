@@ -1,0 +1,37 @@
+/* The same switch and labelled controls appear in Settings and Manage. */
+.sw-font-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+
+  & label { display: inline-flex; align-items: center; gap: 8px; }
+  & label:first-child { cursor: pointer; }
+  & input[role="switch"] {
+    appearance: none;
+    box-sizing: border-box;
+    width: 34px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: color-mix(in srgb, currentColor 50%, transparent);
+    cursor: pointer;
+  }
+  & input[role="switch"]::before {
+    content: "";
+    display: block;
+    width: 14px;
+    height: 14px;
+    background: Canvas;
+    border-radius: 50%;
+    margin: 2px;
+  }
+  & input[role="switch"]:checked { background: var(--sw-choice); }
+  & input[role="switch"]:checked::before { margin-inline-start: 16px; }
+  @media (forced-colors) {
+    & input[role="switch"] { appearance: auto; }
+    & input[role="switch"]::before { display: none; }
+  }
+}

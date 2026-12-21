@@ -6,6 +6,7 @@ Talks to the mod through a file mailbox in the Firefox profile
 network. Stdlib only.
 
   ffws ping
+  ffws watch-exit                            wait for the Firefox process to exit (Linux)
   ffws state [--tree] [--workspace WS]      JSON (default) or a readable tree
   ffws apply PLAN.json|- [--dry-run] [--focus]
   ffws open URL... [-w WS] [-c CONTAINER] [-g FOLDER | --new-folder LABEL
@@ -103,6 +104,63 @@ def find_profile(explicit):
     return live[0]
 
 
+def watch_exit(profile):
+    """Wait for one exit, even if the desktop launcher reaps Firefox first."""
+    if not hasattr(os, "pidfd_open"):
+        die("watch-exit requires Python with Linux pidfd support")
+    import datetime
+    import fcntl
+    import select
+    import signal
+    import struct
+
+    # linux/pidfd.h v3 on Arch Linux. Request only the exit status and
+    # supported fields. The kernel reports a wait status, even for non-children.
+    info = struct.Struct("=Q52xi16xQ")  # mask, exit_code, supported_mask
+    get_info = (3 << 30) | (info.size << 16) | (0xff << 8) | 11
+    exit_mask, supported_mask = 1 << 3, 1 << 5
+
+    def read_info(fd):
+        return info.unpack(fcntl.ioctl(fd, get_info, info.pack(exit_mask | supported_mask, 0, 0)))
+
+    try:
+        pid = int(json.loads((profile / "sine-workspaces-ipc" / "alive.json").read_text())["pid"])
+        fd = os.pidfd_open(pid)
+        try:
+            if not Path(f"/proc/{pid}/comm").read_text().strip().lower().startswith("firefox"):
+                die("the saved PID does not belong to Firefox")
+            mask, _, support = read_info(fd)
+            if not (mask & supported_mask and support & exit_mask):
+                die("this Linux kernel does not advertise pidfd exit status")
+            print(f"Watching Firefox PID {pid}. Ctrl+C stops the watcher.", flush=True)
+            poll = select.poll()
+            poll.register(fd, select.POLLIN)
+            poll.poll()
+            exited = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+            # POLLIN may precede the launcher reaping the child. Linux fills
+            # in exit_code on reap and reports POLLHUP even with no events set.
+            poll.modify(fd, 0)
+            poll.poll(5000)
+            mask, status, _ = read_info(fd)
+        finally:
+            os.close(fd)
+    except KeyboardInterrupt:
+        return
+    except (OSError, ValueError, TypeError, KeyError, OverflowError) as exc:
+        die(f"could not watch the running Firefox process: {exc}")
+    if not mask & exit_mask:
+        die(f"{exited} Firefox exited without a readable kernel status")
+    code = os.waitstatus_to_exitcode(status)
+    if code < 0:
+        try:
+            reason = f"signal {signal.Signals(-code).name}"
+        except ValueError:
+            reason = f"signal {-code}"
+    else:
+        reason = f"exit code {code}"
+    print(exited, "Firefox", reason)
+
+
 def call(profile, req, timeout):
     ipc = profile / "sine-workspaces-ipc"
     rid = uuid.uuid4().hex
@@ -165,6 +223,7 @@ def main():
     ap.add_argument("--timeout", type=float, default=60.0)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("ping")
+    sub.add_parser("watch-exit")
     sp = sub.add_parser("state")
     sp.add_argument("--tree", action="store_true")
     sp.add_argument("--workspace")
@@ -190,6 +249,8 @@ def main():
         return
     profile = find_profile(a.profile)
 
+    if a.cmd == "watch-exit":
+        return watch_exit(profile)
     if a.cmd == "ping":
         emit(call(profile, {"cmd": "ping"}, a.timeout))
     if a.cmd == "state":

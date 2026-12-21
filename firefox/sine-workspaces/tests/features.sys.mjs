@@ -23,15 +23,29 @@ export async function runFeatures(win, c, strip, store) {
   check(tree.parent(one) === root && tree.parent(two) === one &&
     tree.parent(sibling) === root && sibling.index === two.index + 1,
     "links nest and Ctrl+T inserts a sibling after the subtree");
-  check(two.style.getPropertyValue("--sine-tree-indent") === "26px", "nested rows get a second indent");
-  b.selectedTab = end;
   const toggle = root.querySelector(".sine-tree-toggle");
+  // Measure Firefox's painted rows. Checking just the icon or the indent
+  // variable would miss a highlight that still runs back to the parent.
+  const bounds = (tab, selector) => tab.querySelector(selector).getBoundingClientRect();
+  const inset = (parent, child, px) => {
+    const rtl = win.getComputedStyle(parent).direction === "rtl";
+    return [".tab-background", ".tab-content"].every(selector => {
+      const outer = bounds(parent, selector);
+      const inner = bounds(child, selector);
+      return outer.width > 0 && inner.width > 0 &&
+        Math.abs(inner.left - outer.left - (rtl ? 0 : px)) < 1 &&
+        Math.abs(outer.right - inner.right - (rtl ? px : 0)) < 1;
+    });
+  };
   const expanded = b.tabContainer.hasAttribute("expanded");
   b.tabContainer.setAttribute("expanded", "true");
-  check(toggle.getBoundingClientRect().width > 0 &&
-    win.getComputedStyle(two.querySelector(".tab-content")).marginInlineStart === "26px",
-    "expanded vertical tabs show a working disclosure and visible indentation");
-  if (!expanded) b.tabContainer.removeAttribute("expanded");
+  check(toggle.getBoundingClientRect().width > 0 && inset(root, one, 13) &&
+    inset(root, sibling, 13) && inset(root, two, 26),
+    "nested backgrounds and contents step inward together with aligned trailing edges");
+  b.tabContainer.removeAttribute("expanded");
+  check(inset(root, two, 0), "collapsed sidebar keeps nested rows aligned with their parent");
+  if (expanded) b.tabContainer.setAttribute("expanded", "true");
+  b.selectedTab = end;
   toggle.click();
   check(tree.folded(root) && one.hidden && two.hidden && sibling.hidden && end.selected,
     "branch arrow folds without selecting the parent");
@@ -145,6 +159,11 @@ export async function runFeatures(win, c, strip, store) {
   await wait();
   check(nested.group === folder && tree.parent(nested) === end, "links nest inside native folders");
   c.select(nested);
+  b.tabContainer.setAttribute("expanded", "true");
+  check(inset(end, nested, 13), "selected child in a native folder has an inset highlight");
+  check(bounds(end, ".tab-group-line").left === bounds(nested, ".tab-group-line").left,
+    "native folder guide stays straight across nested rows");
+  if (!expanded) b.tabContainer.removeAttribute("expanded");
   const routed = b.addTrustedTab("https://example.invalid/work-nested", {
     relatedToCurrent: true, inBackground: true, skipAnimation: true,
   });
@@ -201,6 +220,93 @@ export async function runFeatures(win, c, strip, store) {
     for (let i = 0; i < 100 && !editor.contentDocument?.querySelector("header .primary"); i++) await wait(20);
     const doc = editor.contentDocument;
     check(doc?.querySelector("header .primary"), "Manage opens the existing workspace configuration");
+    const appearance = doc.getElementById("appearance");
+    const draft = doc.querySelector(".name-input");
+    const savedName = draft.value;
+    draft.value = "Unsaved change";
+    appearance.value = "graphite";
+    appearance.dispatchEvent(new editor.contentWindow.Event("change"));
+    check(win.document.documentElement.dataset.sineLook === "graphite" &&
+      doc.documentElement.dataset.sineLook === "graphite" &&
+      win.document.querySelector('#sine-ws-appearance [value="graphite"]').getAttribute("checked") === "true",
+      "Manage applies the appearance immediately to the browser and the chip menu");
+    win.document.querySelector('#sine-ws-appearance [value="native"]').doCommand();
+    check(appearance.value === "native" && doc.querySelector(".name-input").value === "Unsaved change" &&
+      !win.document.documentElement.hasAttribute("data-sine-look"),
+      "the menu updates Manage without resetting the editor or saving a draft");
+    const indicator = doc.getElementById("container-indicator");
+    const corners = doc.getElementById("round-websites");
+    indicator.value = "gradient";
+    indicator.dispatchEvent(new editor.contentWindow.Event("change"));
+    corners.click();
+    const prefsTab = b.addTrustedTab("about:preferences#workspaces", { skipAnimation: true });
+    c.select(prefsTab);
+    const prefs = () => prefsTab.linkedBrowser.contentDocument;
+    for (let i = 0; i < 100 && !prefs()?.querySelector("#sine-ws-settings:not([hidden])"); i++) await wait(20);
+    const pane = prefs().getElementById("sine-ws-settings");
+    const field = selector => pane.querySelector(selector);
+    check(pane && !pane.hidden && field('[value="gradient"]').checked && field("#sw-round-websites").checked &&
+      prefs().querySelectorAll("#category-workspaces").length === 1 &&
+      field('[value="native"]').checked && pane.querySelectorAll(".sw-preview").length === 7,
+      "Firefox Settings opens the Workspaces category with previews and the options from Manage");
+    const change = (el, value) => {
+      el.value = value;
+      el.dispatchEvent(new el.ownerDocument.defaultView.Event("change"));
+    };
+    const follow = field("#sw-follow-theme");
+    const family = field("#sw-font-family"), size = field("#sw-font-size");
+    const chrome = win.document.documentElement;
+    const menu = win.document.getElementById("sine-ws-appearance");
+    check(field(".schemes").disabled && doc.getElementById("color-scheme").disabled &&
+      follow.checked && family.disabled && size.disabled && !chrome.dataset.sineFont,
+      "Follow Firefox keeps native colors and the theme font by default");
+    field('[value="graphite-light"]').click();
+    field('[value="iris"]').click();
+    follow.click();
+    change(family, "plex");
+    change(size, "16");
+    // The Settings document can show its pane before its linked CSS loads.
+    const sample = prefs().defaultView.getComputedStyle(field(".sw-specimen"));
+    for (let i = 0; i < 100 && !sample.getPropertyValue("--sw-rule"); i++) await wait(20);
+    check(!family.disabled && !size.disabled && sample.fontSize === "16px" &&
+      sample.fontFamily.includes("IBM Plex Sans") && chrome.dataset.sinePalette === "iris" &&
+      doc.getElementById("color-scheme").value === "iris" && doc.getElementById("sw-font-size").value === "16" &&
+      doc.documentElement.dataset.sineFont === "plex" && menu.querySelector('[value="plex"][checked]'),
+      "Settings applies the swatch and font to its sample, Manage, the menu and the browser");
+    change(doc.getElementById("color-scheme"), "ocean");
+    change(doc.getElementById("sw-font-family"), "mono");
+    menu.querySelector('[value="18"]').doCommand();
+    check(field('[value="ocean"]').checked && family.value === "mono" && size.value === "18" &&
+      sample.fontFamily.includes("JetBrains Mono") && sample.fontSize === "18px",
+      "Manage and menu changes update the open font preview");
+    doc.getElementById("sw-follow-theme").click();
+    check(follow.checked && size.disabled && family.disabled && !chrome.dataset.sineFont &&
+      !chrome.style.getPropertyValue("--sw-font-size") && sample.fontSize === "12.5px",
+      "Follow theme restores Graphite typography without removing the custom choices");
+    const toggleFont = menu.querySelector('menupopup [type="checkbox"]');
+    toggleFont.doCommand();
+    check(!follow.checked && size.value === "18" && family.value === "mono" && sample.fontSize === "18px",
+      "the workspace menu restores the last custom font and size");
+    toggleFont.doCommand();
+    field('[value="original"]').click();
+    field('[value="porcelain-dark"]').click();
+    field('[value="line"]').click();
+    field("#sw-round-websites").click();
+    check(appearance.value === "porcelain-dark" && !corners.checked && indicator.value === "line" &&
+      win.document.querySelector('#sine-ws-appearance [value="line"][checked]') &&
+      win.document.documentElement.dataset.sineLook === "porcelain-dark" && draft.value === "Unsaved change",
+      "Settings updates Manage and the menu without saving workspace edits");
+    await prefs().defaultView.gotoPref("paneSearch");
+    check(pane.hidden, "leaving Workspaces hides the custom controls");
+    await prefs().defaultView.gotoPref("paneWorkspaces");
+    win.document.querySelector('#sine-ws-appearance [value="native"]').doCommand();
+    check(!pane.hidden && field('[value="native"]').checked && prefs().querySelectorAll("#sine-ws-settings").length === 1,
+      "returning to Workspaces keeps the settings in sync");
+    field("button").click();
+    check(b.selectedBrowser === editor && draft.value === "Unsaved change",
+      "Manage from Firefox Settings returns to the same draft");
+    b.removeTab(prefsTab, { animate: false, skipSessionStore: true });
+    draft.value = savedName;
     c.select(otherWorkspace);
     await snapshots.library();
     const library = c.tools.panel;
@@ -241,7 +347,10 @@ export async function runFeatures(win, c, strip, store) {
 
   const { WorkspacesController } = ChromeUtils.importESModule("chrome://sine-workspaces/content/src/engine.sys.mjs");
   const openWindow = async isPrivate => {
-    const other = win.OpenBrowserWindow({ private: isPrivate });
+    // Closing about:privatebrowsing can abort an in-flight Firefox promo query.
+    const args = Cc["@mozilla.org/supports-string;1"].createInstance(Ci.nsISupportsString);
+    args.data = "about:blank";
+    const other = win.OpenBrowserWindow({ private: isPrivate, args });
     for (let n = 0; !other.gBrowserInit?.delayedStartupFinished && n < 200; n++) await wait(25);
     const controller = new WorkspacesController(other);
     controller.init();
@@ -250,7 +359,34 @@ export async function runFeatures(win, c, strip, store) {
   };
   const remote = await openWindow(false);
   const priv = await openWindow(true);
+  const { WorkspacesStrip } = ChromeUtils.importESModule("chrome://sine-workspaces/content/src/strip.sys.mjs");
+  const remoteStrip = new WorkspacesStrip(remote.win, remote);
   try {
+    remoteStrip.build();
+    win.document.querySelector('#sine-ws-appearance [value="copper"]').doCommand();
+    const round = win.document.querySelector('#sine-ws-appearance > [type="checkbox"]');
+    round.doCommand();
+    win.document.querySelector('#sine-ws-appearance [value="gradient"]').doCommand();
+    win.document.querySelector('#sine-ws-appearance [value="sand"]').doCommand();
+    const toggle = win.document.querySelector('#sine-ws-appearance menupopup [type="checkbox"]');
+    toggle.doCommand();
+    const remoteRoot = remote.win.document.documentElement;
+    check(remoteRoot.dataset.sineLook === "copper" && remoteRoot.hasAttribute("sine-rounded") &&
+      remoteRoot.dataset.sinePalette === "sand" && remoteRoot.dataset.sineFont === "mono" &&
+      remoteRoot.style.getPropertyValue("--sw-font-size") === "18px" &&
+      remoteRoot.getAttribute("sine-container-indicator") === "gradient",
+      "appearance, colors, fonts, corners and container choice reach an already open second window");
+    remoteStrip.destroy();
+    toggle.doCommand();
+    win.document.querySelector('#sine-ws-appearance [value="original"]').doCommand();
+    round.doCommand();
+    win.document.querySelector('#sine-ws-appearance [value="line"]').doCommand();
+    win.document.querySelector('#sine-ws-appearance [value="native"]').doCommand();
+    check(!remote.win.document.querySelector(".sine-frame") &&
+      !remoteRoot.dataset.sinePalette && !remoteRoot.dataset.sineFont && !remoteRoot.style.getPropertyValue("--sw-font-size") &&
+      !remoteRoot.hasAttribute("data-sine-look") && !remoteRoot.hasAttribute("sine-rounded") &&
+      !remoteRoot.hasAttribute("sine-container-indicator"),
+      "teardown removes the frame and preference observer");
     const address = base + "/remote-window/unique";
     const [normalTab] = remote.openTabs([{ url: address }], { wsId: "ws7" });
     const [privateTab] = priv.openTabs([{ url: address }], { wsId: "ws7" });

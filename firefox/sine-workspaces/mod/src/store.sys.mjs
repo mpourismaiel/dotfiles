@@ -50,6 +50,104 @@ const NONCE_PREF = "sine-workspaces.config-nonce";
 // external / command-line tab that carries no workspace tag yet.
 const LAST_ACTIVE_PREF = "sine-workspaces.last-active";
 
+// Appearance is a live profile preference, independent of pending rules or
+// workspace edits in any open Manage tab. Never use raw pref text as CSS.
+const LOOK_PREF = "sine-workspaces.appearance";
+const PALETTE_PREF = "sine-workspaces.palette.";
+const FOLLOW_PREF = "sine-workspaces.font.follow-theme";
+const FAMILY_PREF = "sine-workspaces.font.family";
+const SIZE_PREF = "sine-workspaces.font.size";
+const ROUND_PREF = "sine-workspaces.rounded-websites";
+const INDICATOR_PREF = "sine-workspaces.container-indicator";
+const hasChoice = (choices, id) => choices.some(([key]) => key === id);
+
+export const Appearance = {
+  // Keep the original preference IDs when adding their light/dark partners.
+  choices: [
+    ["native", "Follow Firefox"],
+    ["copper-light", "Copper Light"],
+    ["copper", "Copper Dark"],
+    ["graphite-light", "Graphite Light"],
+    ["graphite", "Graphite Dark"],
+    ["porcelain", "Porcelain Light"],
+    ["porcelain-dark", "Porcelain Dark"],
+  ],
+  palettes: [
+    ["original", "Original"], ["ocean", "Ocean"], ["iris", "Iris"],
+    ["rose", "Rose"], ["sand", "Sand"],
+  ],
+  families: [
+    ["system", "System"], ["inter", "Inter"], ["plex", "IBM Plex Sans"],
+    ["serif", "Noto Serif"], ["mono", "JetBrains Mono"],
+  ],
+  sizes: [12, 13, 14, 15, 16, 17, 18].map(px => [px, px + " px"]),
+  get value() {
+    const id = Services.prefs.getStringPref(LOOK_PREF, "native");
+    return hasChoice(this.choices, id) ? id : "native";
+  },
+  set value(id) {
+    if (hasChoice(this.choices, id)) Services.prefs.setStringPref(LOOK_PREF, id);
+  },
+  paletteFor(look) {
+    if (look === "native") return "original";
+    const id = Services.prefs.getStringPref(PALETTE_PREF + look, "original");
+    return hasChoice(this.palettes, id) ? id : "original";
+  },
+  get palette() { return this.paletteFor(this.value); },
+  set palette(id) {
+    const look = this.value;
+    if (look === "native" || !hasChoice(this.palettes, id)) return;
+    if (id === "original") Services.prefs.clearUserPref(PALETTE_PREF + look);
+    else Services.prefs.setStringPref(PALETTE_PREF + look, id);
+  },
+  get followTheme() { return Services.prefs.getBoolPref(FOLLOW_PREF, true); },
+  set followTheme(on) { Services.prefs.setBoolPref(FOLLOW_PREF, on); },
+  get family() {
+    const id = Services.prefs.getStringPref(FAMILY_PREF, "inter");
+    return hasChoice(this.families, id) ? id : "system";
+  },
+  set family(id) {
+    if (hasChoice(this.families, id)) Services.prefs.setStringPref(FAMILY_PREF, id);
+  },
+  get size() {
+    const px = Services.prefs.getIntPref(SIZE_PREF, 14);
+    return hasChoice(this.sizes, px) ? px : 14;
+  },
+  set size(px) {
+    if (hasChoice(this.sizes, px)) Services.prefs.setIntPref(SIZE_PREF, px);
+  },
+  // Apply the same validated overrides to browser chrome, Manage and the sample.
+  applyStyle(node) {
+    const palette = this.palette;
+    if (palette === "original") delete node.dataset.sinePalette;
+    else node.dataset.sinePalette = palette;
+    if (this.followTheme) {
+      delete node.dataset.sineFont;
+      node.style.removeProperty("--sw-font-size");
+    } else {
+      node.dataset.sineFont = this.family;
+      node.style.setProperty("--sw-font-size", this.size + "px");
+    }
+  },
+  get rounded() { return Services.prefs.getBoolPref(ROUND_PREF, false); },
+  set rounded(on) { Services.prefs.setBoolPref(ROUND_PREF, on); },
+  indicators: [["line", "Left line"], ["gradient", "Gradient"]],
+  get indicator() {
+    return Services.prefs.getStringPref(INDICATOR_PREF, "line") === "gradient" ? "gradient" : "line";
+  },
+  set indicator(id) {
+    if (hasChoice(this.indicators, id)) Services.prefs.setStringPref(INDICATOR_PREF, id);
+  },
+  observe(callback) {
+    const refresh = () => callback(this.value);
+    const prefs = [LOOK_PREF, PALETTE_PREF, FOLLOW_PREF, FAMILY_PREF, SIZE_PREF, ROUND_PREF, INDICATOR_PREF];
+    for (const pref of prefs) Services.prefs.addObserver(pref, refresh);
+    return () => {
+      for (const pref of prefs) Services.prefs.removeObserver(pref, refresh);
+    };
+  },
+};
+
 const Store = {
   _config: null,
   _loaded: false,

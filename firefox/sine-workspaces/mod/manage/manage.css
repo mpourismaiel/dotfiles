@@ -1,3 +1,6 @@
+@import url("chrome://sine-workspaces/content/styles/palettes.css");
+@import url("chrome://sine-workspaces/content/styles/font-controls.css");
+
 :root {
   --accent: AccentColor;
   --bg: Canvas;
@@ -7,10 +10,27 @@
   --card: color-mix(in srgb, CanvasText 4%, transparent);
 }
 
+:root[data-sine-look]:not([data-sine-look="native"]) {
+  --accent: var(--sw-accent);
+  --bg: var(--sw-bg);
+  --fg: var(--sw-fg);
+  --muted: var(--sw-muted);
+  --line: var(--sw-line);
+  --card: var(--sw-field);
+  color-scheme: var(--sw-scheme);
+}
+:root[data-sine-look]:not([data-sine-look="native"]) button.primary { color: var(--sw-bg); }
+.appearance { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.appearance label { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 600; }
+.appearance input { accent-color: var(--accent); }
+.appearance .sw-font-controls { --sw-choice: var(--accent); }
+.appearance select:disabled { opacity: .65; }
+.appearance .muted { font-size: .92em; }
+
 * { box-sizing: border-box; }
 
 body {
-  font: 14px system-ui, sans-serif;
+  font: var(--sw-font-size, 14px) var(--sw-font, system-ui, sans-serif);
   color: var(--fg);
   background: var(--bg);
   margin: 0;
@@ -21,12 +41,13 @@ body {
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
-h1 { font-size: 22px; margin: 0; }
-.actions { display: flex; align-items: center; gap: 8px; }
+h1 { font-size: 1.57em; margin: 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #status { color: var(--muted); font-size: 13px; }
 
 button {
@@ -60,7 +81,7 @@ input[type="color"] {
   cursor: pointer;
 }
 label.muted, .muted { color: var(--muted); }
-label.inline { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .93em; }
 
 /* ---- toolbar (badge color + rule tester) ---- */
 .toolbar {
@@ -74,12 +95,12 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; color: var(-
   border-radius: 12px;
   background: var(--card);
 }
-.tool-group { display: flex; align-items: center; gap: 8px; }
+.tool-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tool-group.grow { flex: 1; min-width: 260px; }
 .tool-label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .swatch { width: 16px; height: 16px; border-radius: 5px; border: 1px solid var(--line); }
 .test-input { flex: 1; min-width: 180px; }
-.test-result { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.test-result { font-size: .93em; color: var(--muted); overflow-wrap: anywhere; }
 .test-result.match { color: color-mix(in srgb, #30a46c 90%, CanvasText); font-weight: 600; }
 .test-result.nomatch { color: var(--muted); }
 
@@ -97,7 +118,7 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; color: var(-
 .card.drop-target { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
 
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.row.head { flex-wrap: nowrap; }
+.row select, .rule-row select { max-width: 100%; }
 
 .drag-handle {
   cursor: grab;
@@ -147,4 +168,4 @@ input.pattern-input { flex: 1; min-width: 18ch; }
 /* ---- rules ---- */
 .rules { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .rules h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
-.rule-row { display: flex; gap: 8px; margin-bottom: 6px; }
+.rule-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }

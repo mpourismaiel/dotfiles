@@ -10,6 +10,12 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
   Services.prefs.setBoolPref("browser.aboutwelcome.enabled", false);
   Services.prefs.setBoolPref("browser.shell.checkDefaultBrowser", false);
   const restart = Services.env.get("SINE_WORKSPACES_RESTART") === "1";
+  const resetAppearance = () => {
+    for (const key of ["appearance", "rounded-websites", "container-indicator", "font.follow-theme", "font.size", "font.family"]) {
+      Services.prefs.clearUserPref("sine-workspaces." + key);
+    }
+    for (const pref of Services.prefs.getChildList("sine-workspaces.palette.")) Services.prefs.clearUserPref(pref);
+  };
   Services.prefs.setIntPref("browser.startup.page", restart ? 3 : 0);
   Services.prefs.setBoolPref("browser.sessionstore.resume_from_crash", false);
   Services.prefs.setBoolPref("network.captive-portal-service.enabled", false);
@@ -30,6 +36,10 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         const { run } = ChromeUtils.importESModule("chrome://userscripts/content/workspaces.sys.mjs");
         const b = win.gBrowser;
         if (!b.tabContainer.verticalMode) throw new Error("Vertical tabs are disabled");
+        const sheet = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+        sheet.loadAndRegisterSheet(Services.io.newURI(
+          "chrome://sine-workspaces/content/styles/workspaces.css"
+        ), sheet.USER_SHEET);
         Store._config = Store._normalize({
           workspaces: Array.from({ length: 8 }, (_, i) => ({ id: "ws" + i })),
         });
@@ -37,6 +47,16 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
           Services.prefs.setIntPref("browser.startup.page", 0);
           const c = new WorkspacesController(win);
           c.init();
+          const restoredStrip = new WorkspacesStrip(win, c);
+          restoredStrip.build();
+          const chrome = win.document.documentElement;
+          if (chrome.dataset.sineLook !== "porcelain-dark" || !chrome.hasAttribute("sine-rounded") ||
+              chrome.dataset.sinePalette !== "iris" || chrome.dataset.sineFont !== "plex" ||
+              chrome.style.getPropertyValue("--sw-font-size") !== "15px" ||
+              chrome.getAttribute("sine-container-indicator") !== "gradient" || !win.document.querySelector(".sw-heading")) {
+            throw new Error("Missing appearance after restart");
+          }
+          dump("SW PASS Firefox restart restores the profile appearance\n");
           const [root, child, anchor] = c.orderedTabs("ws7");
           if (!anchor?.selected || !c.tree.folded(root) || c.tree.parent(child) !== root ||
               !child.hidden || c.isLoaded(child) || root.hidden) {
@@ -45,7 +65,9 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
           }
           c.tree.toggle(root);
           if (child.hidden || c.isLoaded(child)) throw new Error("Restarted branch did not unfold lazily");
+          restoredStrip.destroy();
           c.destroy();
+          resetAppearance();
           dump("SW PASS Firefox restart restores parked trees, workspace and selection\nSW DONE\n");
           Services.startup.quit(Ci.nsIAppStartup.eForceQuit);
           return;
@@ -57,10 +79,7 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
           if (tab !== start) b.removeTab(tab, { animate: false, skipSessionStore: true });
         }
         Store.setLastActiveId("ws0");
-        const sheet = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
-        sheet.loadAndRegisterSheet(Services.io.newURI(
-          "chrome://sine-workspaces/content/styles/workspaces.css"
-        ), sheet.USER_SHEET);
+        resetAppearance();
         const controller = new WorkspacesController(win);
         const strip = new WorkspacesStrip(win, controller);
         const shortcuts = new WorkspacesShortcuts(win, controller);
@@ -72,6 +91,10 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         await run(win, controller, strip, Store);
         const { runFeatures } = ChromeUtils.importESModule("chrome://userscripts/content/features.sys.mjs");
         await runFeatures(win, controller, strip, Store);
+        const { runAppearance } = ChromeUtils.importESModule("chrome://userscripts/content/appearance.sys.mjs");
+        await runAppearance(win, controller, strip);
+        const { runMedia } = ChromeUtils.importESModule("chrome://userscripts/content/media.sys.mjs");
+        await runMedia(win, controller, strip);
         // Firefox prunes empty new-tab pages from a saved session.
         const base = Services.env.get("SW_DUPLICATE_URL");
         const [root, anchor] = controller.openTabs([
@@ -87,6 +110,13 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         controller.select(anchor);
         await new Promise(resolve => win.setTimeout(resolve, 200));
         controller.tree.unload(root, true);
+        Services.prefs.setStringPref("sine-workspaces.appearance", "porcelain-dark");
+        Services.prefs.setStringPref("sine-workspaces.palette.porcelain-dark", "iris");
+        Services.prefs.setBoolPref("sine-workspaces.font.follow-theme", false);
+        Services.prefs.setStringPref("sine-workspaces.font.family", "plex");
+        Services.prefs.setIntPref("sine-workspaces.font.size", 15);
+        Services.prefs.setBoolPref("sine-workspaces.rounded-websites", true);
+        Services.prefs.setStringPref("sine-workspaces.container-indicator", "gradient");
         Services.prefs.setIntPref("browser.startup.page", 3);
         shortcuts.detach();
         strip.destroy();
@@ -96,6 +126,7 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         }
         dump("SW DONE\n");
       } catch (e) {
+        resetAppearance();
         dump("SW FAIL " + e + "\n" + e.stack + "\n");
       }
       Services.startup.quit(Ci.nsIAppStartup.eForceQuit);

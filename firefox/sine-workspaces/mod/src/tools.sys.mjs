@@ -6,6 +6,7 @@
 // Read currentURI and the tab label only. Both work on a lazy browser.
 import Store from "./store.sys.mjs";
 import Containers from "./containers.sys.mjs";
+import { mediaDescription } from "./media.sys.mjs";
 
 export function isPrivate(win) {
   return win.docShell.QueryInterface(Ci.nsILoadContext).usePrivateBrowsing;
@@ -197,7 +198,7 @@ export class WorkspaceTools {
         const url = controller.tools.url(tab);
         const title = tab.label || url;
         const path = [ws?.name, tab.group?.label].filter(Boolean).join(" / ");
-        const meta = [path, containers.get(tab.userContextId), !controller.isLoaded(tab) && "Unloaded",
+        const meta = [mediaDescription(tab), path, containers.get(tab.userContextId), !controller.isLoaded(tab) && "Unloaded",
           controller !== this.c && "Other window"].filter(Boolean).join(" · ");
         items.push({ controller, tab, title, meta, url,
           text: [title, meta, url].map(s => s.toLowerCase()) });

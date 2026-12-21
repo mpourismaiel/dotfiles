@@ -8,7 +8,10 @@
 // workspace name as tooltip, active chip highlighted). Right-click for search,
 // snapshots, unloading and workspace management.
 
-import Store from "./store.sys.mjs";
+import Store, { Appearance } from "./store.sys.mjs";
+import { WorkspaceFrame } from "./frame.sys.mjs";
+import { TabMedia } from "./media.sys.mjs";
+import { attachPreferences } from "./preferences.sys.mjs";
 
 const STRIP_ID = "sine-workspaces-strip";
 const MENU_ID = "sine-workspaces-menu";
@@ -42,8 +45,11 @@ export class WorkspacesStrip {
     this.strip.setAttribute("align", "center");
 
     this.#buildMenu();
+    this.frame = new WorkspaceFrame(this);
+    this.media = new TabMedia(this);
+    this._stopAppearance = Appearance.observe(id => this.#applyLook(id));
+    this.#applyLook(Appearance.value);
     this._unsub = this.controller.onChange((_, snapshot) => this.render(snapshot));
-    this.render();
 
     // Attach into the DOM, then keep watching so it survives update hiccups:
     // on a real session the sidebar/pinned-tabs container can be built AFTER this
@@ -52,6 +58,7 @@ export class WorkspacesStrip {
     // whenever it ends up detached.
     this.#place();
     this.#watch();
+    this._stopPreferences = attachPreferences(this.win, () => this.openManage());
   }
 
   // Insert the strip into its preferred home: inside the vertical-tabs list,
@@ -59,7 +66,11 @@ export class WorkspacesStrip {
   // sidebar's own tab area — deliberately NOT the nav-bar, which Natsumi
   // rearranges/breaks on Firefox updates. Returns true once attached.
   #place() {
-    if (!this.strip || this.strip.isConnected) return this.strip?.isConnected;
+    if (!this.strip) return false;
+    if (this.strip.isConnected) {
+      this.frame.mount();
+      return true;
+    }
 
     const tabsHost = this.doc.getElementById("tabbrowser-tabs");
     const pinned = this.doc.getElementById("pinned-tabs-container");
@@ -67,6 +78,7 @@ export class WorkspacesStrip {
       // #tabbrowser-tabs already holds several non-tab children (drop indicators,
       // promo card, splitter), so one more sibling is fine.
       tabsHost.insertBefore(this.strip, pinned);
+      this.frame.mount();
       return true;
     }
 
@@ -93,7 +105,9 @@ export class WorkspacesStrip {
   #watch() {
     if (this._observer) return;
     const reattach = () => {
-      if (this._reattachQueued) return;
+      if (this._reattachQueued || !this.strip) return;
+      if (this.strip.isConnected && this.strip.parentNode.id === "tabbrowser-tabs" &&
+          this.frame.attached) return;
       this._reattachQueued = true;
       this.win.requestAnimationFrame(() => {
         this._reattachQueued = false;
@@ -105,7 +119,7 @@ export class WorkspacesStrip {
         // but the sidebar anchor has since become available.
         const parkedInFallback =
           this.strip.isConnected && this.strip.parentNode !== tabsHost;
-        if (!this.strip.isConnected || (sidebarReady && parkedInFallback)) {
+        if (!this.strip.isConnected || !this.frame.attached || (sidebarReady && parkedInFallback)) {
           if (sidebarReady && parkedInFallback) this.strip.remove();
           this.#place();
         }
@@ -120,15 +134,61 @@ export class WorkspacesStrip {
 
   destroy() {
     if (this._unsub) this._unsub();
+    this._stopAppearance?.();
+    this._stopPreferences?.();
+    this.media?.destroy();
+    this.doc.documentElement.removeAttribute("sine-rounded");
+    this.doc.documentElement.removeAttribute("sine-container-indicator");
+    delete this.doc.documentElement.dataset.sinePalette;
+    delete this.doc.documentElement.dataset.sineFont;
+    this.doc.documentElement.style.removeProperty("--sw-font-size");
+    this.frame?.destroy();
     this._observer?.disconnect();
     this._observer = null;
     this.strip?.remove();
+    this.strip = null;
     this._chips.clear();
     this.doc.getElementById(MENU_ID)?.remove();
   }
 
+  #applyLook(id) {
+    Appearance.applyStyle(this.doc.documentElement);
+    // XUL uses checked="true" and removes the attribute for unchecked items.
+    const check = (item, on) => {
+      if (on === (item.getAttribute("checked") === "true")) return;
+      if (on) item.setAttribute("checked", "true");
+      else item.removeAttribute("checked");
+    };
+    const rounded = Appearance.rounded;
+    this.doc.documentElement.toggleAttribute("sine-rounded", rounded);
+    check(this.roundedItem, rounded);
+    const indicator = Appearance.indicator;
+    this.doc.documentElement.setAttribute("sine-container-indicator", indicator);
+    this.paletteMenu.disabled = id === "native";
+    const follow = Appearance.followTheme;
+    check(this.followItem, follow);
+    const selected = {
+      "sine-ws-look": id, "sine-ws-indicator": indicator, "sine-ws-palette": Appearance.palette,
+      "sine-ws-family": Appearance.family, "sine-ws-size": String(Appearance.size),
+    };
+    for (const item of this.lookPopup.querySelectorAll('menuitem[type="radio"]')) {
+      const name = item.getAttribute("name");
+      if (name === "sine-ws-family" || name === "sine-ws-size") item.disabled = follow;
+      check(item, item.getAttribute("value") === selected[name]);
+    }
+    // Independent preferences must preserve the open filter and reading mode.
+    if (this.frame.look === id) return;
+    this.frame.apply(id);
+    this.render();
+  }
+
+  openMenu(anchor, wsId) {
+    this.menuTargetWs = wsId;
+    this.doc.getElementById(MENU_ID).openPopup(anchor, "after_start", 0, 0, true, false);
+  }
+
   #buildMenu() {
-    if (this.doc.getElementById(MENU_ID)) return;
+    this.doc.getElementById(MENU_ID)?.remove();
     const popupset =
       this.doc.getElementById("mainPopupSet") || this.doc.documentElement;
     const menu = this.doc.createXULElement("menupopup");
@@ -156,7 +216,54 @@ export class WorkspacesStrip {
     library.setAttribute("label", "Workspace snapshots…");
     library.addEventListener("command", () => snapshots.library());
     save.disabled = library.disabled = !snapshots.available;
-    menu.append(search, unload, save, library, manage);
+    const looks = this.doc.createXULElement("menu");
+    looks.setAttribute("label", "Appearance");
+    this.lookPopup = this.doc.createXULElement("menupopup");
+    this.lookPopup.id = "sine-ws-appearance";
+    const radios = (popup, name, choices, choose) => {
+      for (const [id, label] of choices) {
+        const item = this.doc.createXULElement("menuitem");
+        item.setAttribute("type", "radio");
+        item.setAttribute("name", name);
+        item.setAttribute("label", label);
+        item.setAttribute("value", id);
+        item.addEventListener("command", () => choose(id));
+        popup.append(item);
+      }
+    };
+    radios(this.lookPopup, "sine-ws-look", Appearance.choices, id => { Appearance.value = id; });
+    const submenu = label => {
+      const entry = this.doc.createXULElement("menu");
+      entry.setAttribute("label", label);
+      const popup = this.doc.createXULElement("menupopup");
+      entry.append(popup);
+      this.lookPopup.append(entry);
+      return popup;
+    };
+    const checkbox = (label, toggle) => {
+      const item = this.doc.createXULElement("menuitem");
+      item.setAttribute("type", "checkbox");
+      item.setAttribute("autocheck", "false");
+      item.setAttribute("label", label);
+      item.addEventListener("command", toggle);
+      return item;
+    };
+    this.lookPopup.append(this.doc.createXULElement("menuseparator"));
+    const palettes = submenu("Color scheme");
+    this.paletteMenu = palettes.parentElement;
+    radios(palettes, "sine-ws-palette", Appearance.palettes, id => { Appearance.palette = id; });
+    const fontPopup = submenu("Font");
+    this.followItem = checkbox("Follow theme", () => { Appearance.followTheme = !Appearance.followTheme; });
+    fontPopup.append(this.followItem, this.doc.createXULElement("menuseparator"));
+    radios(fontPopup, "sine-ws-family", Appearance.families, id => { Appearance.family = id; });
+    fontPopup.append(this.doc.createXULElement("menuseparator"));
+    radios(fontPopup, "sine-ws-size", Appearance.sizes, px => { Appearance.size = px; });
+    radios(submenu("Container indicator"), "sine-ws-indicator", Appearance.indicators,
+      id => { Appearance.indicator = id; });
+    this.roundedItem = checkbox("Round website corners", () => { Appearance.rounded = !Appearance.rounded; });
+    this.lookPopup.append(this.roundedItem);
+    looks.append(this.lookPopup);
+    menu.append(search, unload, save, library, looks, manage);
     popupset.appendChild(menu);
   }
 
@@ -165,7 +272,7 @@ export class WorkspacesStrip {
     // Reuse an existing Manage tab if one is open.
     for (const tab of gBrowser.tabs) {
       if (tab.linkedBrowser?.currentURI?.spec === MANAGE_URL) {
-        gBrowser.selectedTab = tab;
+        this.controller.select(tab);
         return;
       }
     }
@@ -184,9 +291,11 @@ export class WorkspacesStrip {
       this.#buildChips();
     }
     const tabs = snapshot || this.controller.workspaceTabs();
+    this.frame.update(tabs.get(this.controller.activeId) || []);
     for (const [id, { chip, badge }] of this._chips) {
       const active = id === this.controller.activeId;
       if (active !== chip.hasAttribute("active")) {
+        chip.setAttribute("aria-pressed", String(active));
         if (active) chip.setAttribute("active", "true");
         else chip.removeAttribute("active");
       }
@@ -196,6 +305,7 @@ export class WorkspacesStrip {
         badge.hidden = count === 0;
       }
     }
+    this.media.updateChips();
   }
 
   #buildChips() {
@@ -215,28 +325,36 @@ export class WorkspacesStrip {
       chip.className = "sine-ws-chip";
       chip.setAttribute("align", "center");
       chip.setAttribute("tooltiptext", ws.name);
+      chip.setAttribute("aria-label", ws.name);
+      chip.setAttribute("role", "button");
+      chip.setAttribute("aria-pressed", "false");
+      chip.setAttribute("tabindex", "0");
       if (ws.color) chip.style.setProperty("--sine-ws-color", ws.color);
 
       const icon = this.doc.createXULElement("label");
       icon.className = "sine-ws-chip-icon";
       icon.setAttribute("value", ws.icon);
       chip.append(icon);
+      this.frame.addSymbol(chip, ws.icon);
 
       // Tab count as a small badge at the top-right of the icon (hidden when 0).
       const badge = this.doc.createXULElement("label");
       badge.className = "sine-ws-chip-count";
       chip.append(badge);
-      this._chips.set(ws.id, { chip, badge });
+      this._chips.set(ws.id, { chip, badge, name: ws.name });
 
       chip.addEventListener("click", (e) => {
         if (e.button === 0) this.controller.switchTo(ws.id);
       });
+      chip.addEventListener("keydown", e => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.controller.switchTo(ws.id);
+      });
       chip.addEventListener("contextmenu", (e) => {
         e.preventDefault();
-        this.menuTargetWs = ws.id;
-        this.doc
-          .getElementById(MENU_ID)
-          .openPopup(chip, "after_start", 0, 0, true, false);
+        this.openMenu(chip, ws.id);
       });
       this.strip.appendChild(chip);
     }

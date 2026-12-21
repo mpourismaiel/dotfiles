@@ -25,7 +25,7 @@ while IFS= read -r -d '' f; do
 done < <(find . -type f -name '*.json' -not -path './mod/config/workspaces.json' -print0)
 
 echo "== Python syntax =="
-for f in bin/ffws tests/run-firefox.py; do
+for f in bin/ffws bin/setup-sine tests/*.py; do
   if python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "$f" 2>/tmp/sw-check.err; then
     echo "  ok   $f"
   else

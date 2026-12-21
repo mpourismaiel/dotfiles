@@ -1,0 +1,136 @@
+/* Scoped to our about:preferences section. Follow Firefox's settings theme
+   outside the miniature previews, even when the sidebar is dark. */
+@import url("chrome://sine-workspaces/content/styles/palettes.css");
+@import url("chrome://sine-workspaces/content/styles/font-controls.css");
+
+#sine-ws-settings {
+  --sw-rule: color-mix(in srgb, currentColor 18%, transparent);
+  --sw-choice: var(--color-accent-primary, AccentColor);
+  --sw-secondary: var(--text-color-deemphasized, currentColor);
+  padding-block: 4px 32px;
+  gap: 0;
+  max-width: 760px;
+
+  & header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  & h1, & button { margin: 0; }
+  & p { margin: 12px 0; color: var(--sw-secondary); }
+  & fieldset {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+    gap: 8px;
+    margin: 16px 0 0;
+    padding: 0;
+    min-width: 0;
+    border: 0;
+  }
+  & legend { font-weight: 600; font-size: 1.15em; margin-bottom: 10px; padding: 0; }
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    margin: 0;
+    border: 1px solid var(--sw-rule);
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  & label:has([value="native"]) { grid-column: 1 / -1; }
+  & label:hover { background-color: color-mix(in srgb, currentColor 4%, transparent); }
+  & label:has(:checked) {
+    background-color: color-mix(in srgb, var(--sw-choice) 6%, transparent);
+    border-color: var(--sw-choice);
+  }
+  & label:has(:focus-visible) { outline: 2px solid var(--sw-choice); outline-offset: 2px; }
+  & input { margin: 0; flex: none; }
+  & small { display: block; font-size: .92em; color: var(--sw-secondary); margin-top: 3px; }
+  & .sw-preview, & .sample, & .panes {
+    display: flex;
+    flex: none;
+    width: 82px;
+    box-sizing: border-box;
+    padding: 6px;
+    border-radius: 7px;
+    border: 1px solid var(--sw-rule);
+  }
+  & .sw-preview {
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+    background: var(--sw-bg, Canvas);
+    color: var(--sw-fg, CanvasText);
+  }
+  & .landscape { display: none; height: 23px; border-radius: 3px; }
+  & [data-sine-look|="porcelain"] .landscape {
+    display: block;
+    background-image: var(--sw-landscape);
+    background-size: 100% 100%;
+    background-blend-mode: color, normal;
+  }
+  & [data-sine-look|="porcelain"] .dock { order: 1; }
+  & .find { height: 7px; background: var(--sw-field, var(--sw-rule)); border-radius: 4px; }
+  & .dock {
+    height: 6px;
+    color: var(--sw-accent, AccentColor);
+    background: radial-gradient(circle, currentColor 2px, transparent 2.5px) center / 14px 14px;
+  }
+  & [data-sine-look|="graphite"] { padding-inline-start: 20px; }
+  & [data-sine-look|="graphite"] .dock { position: absolute; inset: 3px auto 3px 4px; height: auto; width: 12px; }
+  & .row, & .sample::before {
+    content: "";
+    display: block;
+    height: 6px;
+    width: 85%;
+    background: radial-gradient(circle at 3px 50%, currentColor 2px, transparent 2.5px),
+                linear-gradient(currentColor, currentColor) right center / calc(100% - 10px) 2px no-repeat;
+    opacity: .7;
+  }
+  & .nested { margin-inline-start: 9px; width: 60%; opacity: .45; }
+  & .schemes { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); margin-bottom: 5px; }
+  & .schemes label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px;
+    font-size: .94em;
+    padding: 8px;
+  }
+  & .sw-swatch {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid var(--sw-rule);
+    background: linear-gradient(110deg, var(--sw-bg) 47%, var(--sw-touch) 47% 72%, var(--sw-accent) 72%);
+  }
+  & .schemes:disabled label { display: none; }
+  & .typography { grid-template-columns: 1fr; }
+  & .sw-font-controls label {
+    padding: 0;
+    border: none;
+    background: none;
+    gap: 8px;
+    border-radius: 4px;
+  }
+  & .sw-font-controls select { margin: 0; min-height: 32px; }
+  & .sw-specimen {
+    font: var(--sw-font-size, var(--sw-tab-size, 13px)) var(--sw-font, system-ui, sans-serif);
+    line-height: 1.5;
+    background: var(--sw-bg, Canvas);
+    color: var(--sw-fg, CanvasText);
+    border-radius: var(--sw-radius, 8px);
+    border: 1px solid var(--sw-line, var(--sw-rule));
+    padding: 12px;
+    overflow-wrap: anywhere;
+  }
+  & .sample {
+    --ink: light-dark(#6f37cf, #bd9bff);
+    position: relative;
+    padding: 9px 12px;
+  }
+  & .line::after { content: ""; position: absolute; inset: 6px auto 6px 4px; width: 3px; background: var(--ink); border-radius: 2px; }
+  & .gradient { background: linear-gradient(to right, color-mix(in srgb, var(--ink) 24%, transparent), transparent 65%); }
+  & .corners { margin-top: 18px; }
+  & .panes { height: 45px; gap: 4px; background: var(--sw-rule); padding: 4px; }
+  & .panes::before, & .panes::after { content: ""; flex: 1; background: Canvas; }
+  & .panes::before { outline: 1px solid var(--sw-choice); }
+  & :checked + .panes::before, & :checked + .panes::after { border-radius: 7px; }
+}

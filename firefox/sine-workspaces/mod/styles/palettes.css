@@ -1,0 +1,132 @@
+/* Colors and typography shared by browser chrome, Manage and Settings previews.
+   The layout controls density. The last rules tint the entire surface palette. */
+:is(:root, .sw-palette)[data-sine-look|="copper"] {
+  --sw-radius: 9px;
+  --sw-row-base: 32px;
+}
+:is(:root, .sw-palette)[data-sine-look|="graphite"] {
+  --sw-radius: 4px;
+  --sw-row-base: 27px;
+  --sw-tab-size: 12.5px;
+}
+:is(:root, .sw-palette)[data-sine-look|="porcelain"] {
+  --sw-radius: 10px;
+  --sw-row-base: 35px;
+}
+:is(:root, .sw-palette)[data-sine-look="copper"] {
+  --sw-scheme: dark;
+  --sw-bg: #21201f;
+  --sw-field: #2e2c2a;
+  --sw-fg: #faf8f7;
+  --sw-muted: #b7b0aa;
+  --sw-line: #403c38;
+  --sw-accent: #f4b184;
+  --sw-active: #46403b;
+  --sw-touch: #503c2f;
+  --sw-url-border: #675144;
+}
+:is(:root, .sw-palette)[data-sine-look="copper-light"] {
+  --sw-scheme: light;
+  --sw-bg: #f6f0e9;
+  --sw-field: #fffcf8;
+  --sw-fg: #36271f;
+  --sw-muted: #68594e;
+  --sw-line: #e1d3c5;
+  --sw-accent: #95411a;
+  --sw-active: #fff;
+  --sw-touch: #f6d6bc;
+  --sw-dock: #ece1d6;
+  --sw-url-border: #d7bcaa;
+}
+:is(:root, .sw-palette)[data-sine-look="graphite"] {
+  --sw-scheme: dark;
+  --sw-bg: #191a1b;
+  --sw-field: #232527;
+  --sw-fg: #f3f5f6;
+  --sw-muted: #abb0b5;
+  --sw-line: #323537;
+  --sw-accent: #7ed7bb;
+  --sw-active: #303436;
+  --sw-touch: #243931;
+  --sw-dock: #141516;
+}
+:is(:root, .sw-palette)[data-sine-look="graphite-light"] {
+  --sw-scheme: light;
+  --sw-bg: #eff1f3;
+  --sw-field: #fafbfc;
+  --sw-fg: #20252b;
+  --sw-muted: #515c66;
+  --sw-line: #d1d7dd;
+  --sw-accent: #006451;
+  --sw-active: #fff;
+  --sw-touch: #cde7de;
+  --sw-dock: #e2e6e9;
+}
+:is(:root, .sw-palette)[data-sine-look="porcelain"] {
+  --sw-scheme: light;
+  --sw-bg: #edf1ed;
+  --sw-field: #fdfefd;
+  --sw-fg: #172a27;
+  --sw-muted: #536961;
+  --sw-line: #d3ddd6;
+  --sw-accent: #20644f;
+  --sw-active: #fff;
+  --sw-touch: #d5e7db;
+  --sw-art: url("porcelain.svg");
+}
+:is(:root, .sw-palette)[data-sine-look="porcelain-dark"] {
+  --sw-scheme: dark;
+  --sw-bg: #14201f;
+  --sw-field: #1e302d;
+  --sw-fg: #eef6ee;
+  --sw-muted: #a9beb6;
+  --sw-line: #354d47;
+  --sw-accent: #9cddc3;
+  --sw-active: #2b423d;
+  --sw-touch: #26443c;
+  --sw-art: url("porcelain-dark.svg");
+}
+
+/* Separate inks keep accents readable on both the light and dark surfaces.
+   Use explicit modes because the Firefox window may use the opposite scheme. */
+[data-sine-palette="ocean"] { --sw-pigment: #3378bf; --sw-ink: #144f8e; --sw-glow: #90cdff; }
+[data-sine-palette="iris"]  { --sw-pigment: #8261c8; --sw-ink: #5636a1; --sw-glow: #c9b2ff; }
+[data-sine-palette="rose"]  { --sw-pigment: #c85878; --sw-ink: #912849; --sw-glow: #ffaec4; }
+[data-sine-palette="sand"]  { --sw-pigment: #b7803e; --sw-ink: #78470c; --sw-glow: #f5ca87; }
+
+:is(:root, .sw-palette)[data-sine-palette]:is([data-sine-look="porcelain"], [data-sine-look$="-light"]) {
+  --sw-bg: color-mix(in srgb, var(--sw-pigment) 10%, white);
+  --sw-field: color-mix(in srgb, var(--sw-pigment) 2%, white);
+  --sw-fg: color-mix(in srgb, var(--sw-ink) 32%, #18181c);
+  --sw-muted: color-mix(in srgb, var(--sw-ink) 25%, #555962);
+  --sw-accent: var(--sw-ink);
+  --sw-active: white;
+  --sw-dock: color-mix(in srgb, var(--sw-pigment) 17%, white);
+}
+:is(:root, .sw-palette)[data-sine-palette]:is([data-sine-look="copper"], [data-sine-look="graphite"], [data-sine-look="porcelain-dark"]) {
+  --sw-bg: color-mix(in srgb, var(--sw-pigment) 16%, #101216);
+  --sw-field: color-mix(in srgb, var(--sw-pigment) 22%, #191d22);
+  --sw-fg: color-mix(in srgb, var(--sw-glow) 14%, white);
+  --sw-muted: color-mix(in srgb, var(--sw-glow) 35%, #b4b6ba);
+  --sw-accent: var(--sw-glow);
+  --sw-active: color-mix(in srgb, var(--sw-pigment) 31%, #24272d);
+  --sw-dock: color-mix(in srgb, var(--sw-bg) 80%, black);
+}
+:is(:root, .sw-palette)[data-sine-look]:not([data-sine-look="native"])[data-sine-palette] {
+  --sw-line: color-mix(in srgb, var(--sw-accent) 18%, var(--sw-bg));
+  --sw-touch: color-mix(in srgb, var(--sw-pigment) 20%, var(--sw-bg));
+  --sw-url-border: color-mix(in srgb, var(--sw-accent) 32%, var(--sw-bg));
+  --sw-art-tint: color-mix(in srgb, var(--sw-pigment) 76%, transparent);
+  --sw-title: var(--sw-fg);
+  --sw-subtitle: var(--sw-fg);
+}
+:is(:root, .sw-palette)[data-sine-look|="porcelain"] {
+  --sw-landscape: linear-gradient(var(--sw-art-tint, transparent), var(--sw-art-tint, transparent)), var(--sw-art);
+}
+
+/* Family IDs come from the same allowlist as the settings controls. */
+[data-sine-font="system"] { --sw-font: system-ui, sans-serif; }
+[data-sine-font="inter"]  { --sw-font: Inter, system-ui, sans-serif; }
+[data-sine-font="plex"]   { --sw-font: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif; }
+[data-sine-font="serif"]  { --sw-font: "Noto Serif", Georgia, serif; }
+[data-sine-font="mono"]   { --sw-font: "JetBrains Mono", ui-monospace, monospace; }

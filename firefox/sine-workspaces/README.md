@@ -1,15 +1,98 @@
 # sine-workspaces
 
 A [Sine](https://github.com/CosmoCreeper/Sine) mod that adds **Sidebery-style
-workspaces** to Firefox's native vertical tabs. Click a chip above the pinned
-tabs to switch workspaces. Each workspace has its own pins, tabs and folders.
+workspaces** to Firefox's native vertical tabs. Each workspace has its own
+pins, tabs and folders. Sine Workspaces manages tab visibility, so leave
+Sidebery disabled. The built-in appearances run without Natsumi.
 
-Built for the Natsumi + Sine setup. Design A: this mod is the **sole owner of
-tab visibility** (no Sidebery running alongside it).
+## Appearance
+
+Enable vertical tabs and expand the sidebar. Open **Firefox Settings →
+Workspaces** (`about:preferences#workspaces`) for previews. You can also
+right-click a workspace icon and choose **Appearance**, or use the controls
+at the top of **Manage workspaces…**. Changes apply immediately across this
+profile. Switching looks leaves unsaved workspace edits alone.
+
+- **Follow Firefox** is the default. It uses Firefox’s layout and colors
+  and keeps the workspace controls, tab guides and container indicators.
+- **Copper Light** and **Copper Dark** put the workspace strip above the pins. Click the loaded or
+  sleeping count in the footer to open a list. Click it again to return.
+- **Graphite Light** and **Graphite Dark** have a separate workspace rail, compact rows and **All**,
+  **Loaded** and **Sleeping** filters. The rail scrolls if necessary.
+- **Porcelain Light** has a light sage frame and a mountain lake. **Porcelain Dark**
+  uses deep green and a moonlit landscape. Both put the workspace dock at
+  the bottom. Click the sidebar icon on the illustration for reading mode.
+  The same button at the top of the slim rail brings back the tab list.
+  Reading mode is local to the window.
+
+All six built-in looks include **Find a tab**, a new-tab button and a moon beside
+unloaded tabs. Pins wrap as the sidebar narrows. A filter lists matching
+tabs in the current workspace, including folded children. Choosing a
+result opens that tab and reveals its ancestors. Filtering alone won't
+load tabs. In Copper and Porcelain, open **Parked branches** to see
+folded branches with sleeping roots. Pick one to expand it without loading it.
+The original rows keep their native order for dragging and shortcuts.
+
+### Colors and fonts
+
+Choose **Original**, **Ocean**, **Iris**, **Rose** or **Sand** under
+**Color scheme**. Each built-in light and dark appearance saves its choice
+separately. For example, you can keep Porcelain Light in Rose and Porcelain
+Dark in Ocean. **Follow Firefox** leaves colors to Firefox.
+
+**Workspace font → Follow theme** starts on. Turn it off to choose a family
+and a size from 12 to 18 px. The first custom setting is Inter at 14 px.
+The other choices are System, IBM Plex Sans, Noto Serif and JetBrains Mono.
+Firefox uses locally installed fonts and falls back to a system face if a
+family is missing. The sample in Settings updates as you make changes.
+
+The custom font applies across layouts to vertical tab titles, folders,
+workspace controls, search, dialogs and Manage. Larger sizes give tabs
+more height. Narrow sidebars compact secondary controls to keep labels
+readable. Web pages and the address bar keep their own fonts. Turning
+**Follow theme** back on preserves the last custom family and size for later.
+
+### Tab and page details
+
+Inactive vertical tabs fade their icons and titles until you hover or select
+them. Unloaded tabs fade a little more. Only parent tabs reserve space for
+a chevron. These details also apply to **Follow Firefox**.
+
+Playing tabs have a blue speaker. Click it to mute or unmute as usual.
+Live microphone (amber), camera (purple) and screen, window or tab sharing
+(red) each get a separate icon, even on the selected tab. Muted audio and
+paused devices lose their live highlight. Pinned tabs and narrow rows use
+small corner badges.
+
+Other workspaces show their highest-priority activity on the workspace
+button. Hover for the full list. To jump to the source, press
+**Ctrl+Shift+F** and search for **playing audio**, **microphone**,
+**camera** or **sharing screen**. The search includes folded tabs.
+
+- **Container indicator** uses a **Left line** on ordinary tabs and a short
+  underline below pinned icons. **Gradient** fades the container color from
+  the left near the favicon and centers a soft tint behind pinned icons.
+  Tabs outside a container stay untinted. Forced colors keep the line.
+- **Round website corners** is off by default. Turn it on to inset single
+  pages and round both panes of a split separately. Firefox keeps its native
+  divider and active pane outline. Fullscreen suspends the custom corners.
+
+These settings are Firefox profile preferences, separate from `workspaces.json`.
+
+- `sine-workspaces.appearance` accepts `native`, `copper-light`, `copper`,
+  `graphite-light`, `graphite`, `porcelain` or `porcelain-dark`. Existing
+  IDs keep their original light or dark mode.
+- `sine-workspaces.palette.<appearance>` stores `ocean`, `iris`, `rose` or
+  `sand`. Choosing Original clears the override for that appearance.
+- `sine-workspaces.font.follow-theme` is a boolean. `sine-workspaces.font.family`
+  stores `system`, `inter`, `plex`, `serif` or `mono`. `sine-workspaces.font.size`
+  is an integer in pixels.
+- `sine-workspaces.container-indicator` accepts `line` or `gradient`.
+  `sine-workspaces.rounded-websites` is a boolean.
 
 ## Features
 
-- **Workspace switcher** above pinned tabs, with a navigation bar fallback.
+- **Workspace switcher** in the sidebar, with a navigation bar fallback.
   Switching reuses the chips and reads membership once for the whole window.
 - **Hide/show engine** over native tabs (`tab.hidden`) — tags every tab with its
   workspace via `SessionStore` custom values, so membership survives restarts.
@@ -60,8 +143,9 @@ tab visibility** (no Sidebery running alongside it).
 
 ### Branches and parking
 
-Expand the vertical sidebar to see indentation and arrows. Clicking the
-arrow folds or expands a branch. A folded arrow shows the descendant count.
+Expand the vertical sidebar to see arrows and nested rows. Each level insets
+the whole tab by 13 pixels, up to eight levels. Clicking the arrow folds or
+expands a branch. A folded arrow shows the descendant count.
 Right-click a parent and open **Branch** to collapse, expand, park, unload,
 bookmark, move or close the entire branch. **Move to workspace** still moves
 just the chosen tab or multi-selection. A URL rule that routes a child to
@@ -69,7 +153,9 @@ another workspace leaves the source branch and folder in place.
 
 **Park branch** moves focus outside the branch if needed, folds it, then asks
 Firefox to unload the parent and descendants. **Unload branch** leaves the
-fold state alone. Audio, sharing and pages Firefox protects can stay loaded.
+fold state alone. Branch unloading also keeps playing tabs loaded.
+All Workspaces unload commands, including the script API, skip camera, mic
+and screen capture sessions even when every track is paused.
 Expanding a parked branch keeps its pages asleep. Selecting a result in
 search reveals its folder and ancestors and opens that page.
 
@@ -98,12 +184,13 @@ firefox/sine-workspaces/
 ├── check.sh            # static validation (node --check, jq) — run before deploy
 ├── deploy.sh           # copy → profile sine-mods + register in mods.json
 ├── bin/ffws            # script-API CLI (see "Script API")
+├── bin/setup-sine      # optional Linux profile setup used by --setup-sine
 ├── tests/              # native Firefox tests for the dedicated test profile
 ├── mod.entry.json      # the mods.json entry Sine reads to load this mod
 └── mod/                # deployed payload → chrome/sine-mods/sine-workspaces/
     ├── sine-chrome.manifest   # registers chrome://sine-workspaces/content/
-    ├── src/            # engine, tree, search, snapshots, strip, routing and API
-    ├── styles/workspaces.css
+    ├── src/            # engine, tree, search, snapshots, strip, preferences, routing and API
+    ├── styles/         # base stylesheet, palettes, browser layouts and SVGs
     └── manage/         # manage page (html/js/css)
 ```
 
@@ -115,17 +202,38 @@ They require Firefox's Sine autoconfig hook and the closed, non-default
 profile `~/.mozilla/firefox/sine-workspaces-test` registered with that name.
 Reserve this profile for tests. The runner replaces its tabs with synthetic
 fixtures, changes its preferences and temporarily maps the repository modules
-through a test loader. It opens normal and private test windows, checks a
-snapshot round trip, then restarts Firefox to check session restore. It
+through a test loader. It opens normal and private test windows, checks
+Settings, palettes, font switching, container styles, split panes, fullscreen, tab filters, reading
+mode and a snapshot round trip, then restarts Firefox to check session
+and appearance restore. It
 refuses to overwrite an existing loader. Keep personal profiles out of testing
 and always specify a profile for `ffws` or `shoot.sh`.
 
 ### Manual deployment
 
 Open `about:profiles` in the Firefox instance you want to update. Copy the
-**Root Directory** of the profile in use. Sine must already be installed
-there. Close that Firefox instance, then run this from the repository root,
-replacing the quoted path with the directory you copied.
+**Root Directory** of the target profile. For a built-in appearance, disable
+Natsumi if present and keep Sine enabled. Close that Firefox instance before
+running either command below from the repository root.
+
+**First use in a fresh Linux profile.** Sine has a browser startup hook and
+a separate loader in each profile. If the same Firefox installation already
+runs Sine in another profile, open the new profile once and close it, then run
+
+```sh
+./firefox/sine-workspaces/deploy.sh --setup-sine "/absolute/path/to/your/firefox/profile"
+```
+
+This checks the startup hook in the Firefox installation identified by
+`compatibility.ini`. It downloads the official [profile bootloader](https://github.com/sineorg/bootloader/releases/tag/v0.1.4)
+and [Sine engine](https://github.com/CosmoCreeper/Sine/releases/tag/v2.3.3),
+verifies their SHA-256 digests, installs them under `chrome/utils` and
+`chrome/JS`, then deploys Workspaces. Existing loaders are never overwritten.
+An empty `chrome/sine-mods` directory alone cannot load the mod. If Firefox
+lacks the startup hook, follow the [Sine installation guide](https://github.com/sineorg/docs/blob/main/src/installation.md)
+first. No other profile is needed as a source.
+
+**Updates or profiles already running Sine** use the normal offline command
 
 ```sh
 ./firefox/sine-workspaces/deploy.sh "/absolute/path/to/your/firefox/profile"
@@ -134,7 +242,11 @@ replacing the quoted path with the directory you copied.
 The script runs the static checks, syncs the mod and updates its entry in
 `mods.json`. It preserves `config/workspaces.json` and replaces any other local
 edits inside the installed mod directory. Start that profile again to load
-the updated browser hooks.
+the updated browser hooks. If necessary, right-click the tab strip and choose
+**Turn on Vertical Tabs**. Expand the sidebar and open
+`about:preferences#workspaces`. The installer leaves Natsumi and other mods alone.
+To return to your previous Natsumi setup, choose **Follow Firefox**,
+re-enable Natsumi in Sine and restart Firefox.
 
 ## Script API (`bin/ffws`)
 
@@ -142,6 +254,14 @@ The mod watches a file mailbox in the profile
 (`<profile>/sine-workspaces-ipc/`, no network socket). `bin/ffws` (Python,
 stdlib only) talks to it and finds the running profile on its own
 (`--profile DIR` / `$FFWS_PROFILE` to override).
+
+For an unexpected browser exit on recent Arch Linux, start Firefox normally,
+then run `./firefox/sine-workspaces/bin/ffws watch-exit` from the repo root.
+Leave the terminal open. It prints the time and exit code or terminating
+signal once, then stops. Ctrl+C stops only the watcher. It reads the mod’s
+process ID and kernel status without requesting tab or call information.
+This helps distinguish a signal from a normal exit path. It cannot retrieve
+an earlier exit or identify the cause on its own.
 
 ```sh
 ffws state --tree                 # workspaces → folders → tabs (ids, urls, containers)

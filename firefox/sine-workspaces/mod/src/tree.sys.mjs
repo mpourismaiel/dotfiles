@@ -5,6 +5,7 @@
 // A per-window forest over Firefox's flat strip. Only tabs participating in
 // trees need records. Persist stable IDs, never native indexes or tab objects.
 import Store from "./store.sys.mjs";
+import { hasCaptureSession } from "./media.sys.mjs";
 
 export class TabTree {
   constructor(controller) {
@@ -225,7 +226,7 @@ export class TabTree {
     let kept = 0;
     for (const t of tabs) {
       if (!this.c.isLoaded(t)) continue;
-      if (t.pinned || t.soundPlaying || t.hasAttribute("sharing") ||
+      if (t.pinned || t.soundPlaying || hasCaptureSession(t) ||
           !this.b.discardBrowser(t, { renderDiscarded: true, skipOnClose: true })) kept++;
     }
     if (kept) this.c.tools.notice(kept === 1 ? "One protected or active tab stayed loaded."
@@ -270,6 +271,7 @@ export class TabTree {
   }
 
   paint(tab, depth, hidden, count) {
+    tab.toggleAttribute("sine-tree-folded", !!count && this.folded(tab));
     if (this.hidden(tab) !== hidden) {
       tab.toggleAttribute("sine-tree-hidden", hidden);
       this.c.syncVisibility(tab);

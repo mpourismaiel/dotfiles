@@ -24,6 +24,7 @@ import Containers from "./containers.sys.mjs";
 import { TabTree } from "./tree.sys.mjs";
 import { WorkspaceTools } from "./tools.sys.mjs";
 import { WorkspaceSnapshots } from "./snapshots.sys.mjs";
+import { hasCaptureSession } from "./media.sys.mjs";
 
 // Genuine "fresh tab" pages. A bare about:blank / "" is deliberately excluded:
 // Firefox's real new tab is about:newtab/home, so a bare about:blank with no
@@ -799,7 +800,7 @@ export class WorkspacesController {
   // Unload (discard) every tab in a workspace — used by the strip context menu.
   unloadWorkspace(wsId) {
     for (const tab of this.#tabsFor(wsId)) {
-      if (tab.selected || tab.pinned) continue;
+      if (tab.selected || tab.pinned || hasCaptureSession(tab)) continue;
       try {
         this.gBrowser.discardBrowser(tab);
       } catch (_e) {

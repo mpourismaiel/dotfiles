@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 128" preserveAspectRatio="none">
+  <title>Moonlight on a mountain lake</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#192e36"/><stop offset="1" stop-color="#3d6867"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fff5c3" stop-opacity=".24"/><stop offset="1" stop-color="#fff5c3" stop-opacity="0"/>
+    </radialGradient>
+    <path id="pine" d="M0 0 7-34 14 0v48H0Z"/>
+    <g id="trees">
+      <use href="#pine" transform="translate(0 8) scale(.7)"/>
+      <use href="#pine" x="6"/>
+      <use href="#pine" transform="translate(13 6) scale(.9)"/>
+      <use href="#pine" transform="translate(20 4) scale(1.2)"/>
+      <use href="#pine" x="27" y="5"/>
+      <use href="#pine" transform="translate(35 0) scale(1.25)"/>
+      <use href="#pine" x="43"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H360V128H0Z"/>
+  <circle cx="238" cy="27" r="57" fill="url(#light)"/>
+  <path fill="#fff1bc" d="M241 13a15 15 0 1 0 12 22 14 14 0 0 1-12-22Z"/>
+  <g fill="#e1f4e3">
+    <circle cx="147" cy="19" r="1"/><circle cx="169" cy="36" r=".8"/>
+    <circle cx="198" cy="11" r=".9"/><circle cx="217" cy="30" r=".7"/>
+    <circle cx="267" cy="11" r=".8"/><circle cx="260" cy="46" r="1"/>
+    <path d="m183 18 1 3 3 1-3 1-1 3-1-3-3-1 3-1zM261 23l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>
+  </g>
+  <path fill="#6c9892" d="M0 93 47 79 60 83 92 70 102 73 127 61 147 67 178 47 185 50 201 36 221 56 229 53 239 62 273 46 294 55 345 29 360 35v96H0Z"/>
+  <path fill="#c6dfd0" d="m163 57 15-10 7 3 16-14 20 20-13-8-7-7-2 9-4-1-12 9 2-5-7-2Z"/>
+  <path fill="#396160" d="M0 98 72 77 103 83 145 68 174 76 189 70 210 62 224 66 245 57 268 59 288 49 308 52 343 33 360 32V128H0Z"/>
+  <path fill="#264849" d="M0 98Q95 74 163 88T344 46L360 42v86H0Z"/>
+  <path fill="#527e77" d="M0 91h360v37H0Z"/>
+  <path d="M56 96h137m-60 7h66M8 106h78m21 9h70" stroke="#92b9ac" stroke-width="1.5"/>
+  <path d="M214 95h36m-23 4h16m-39 5h40m-23 7h14m-33 9h32" stroke="#ede6b0" stroke-width="2"/>
+  <g fill="#1b3939">
+    <use href="#trees" x="236" y="106"/><use href="#trees" x="286" y="99"/><use href="#trees" x="327" y="88"/>
+  </g>
+  <g fill="#0c2426">
+    <use href="#trees" x="267" y="125"/><use href="#trees" x="309" y="108"/>
+  </g>
+  <path d="M0 98q27 3 67 18l87 12H0Z" fill="#213f3d"/>
+</svg>
