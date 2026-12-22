@@ -318,3 +318,10 @@ tab-group:not(:has(.tabbrowser-tab:not([sine-ws-hidden="true"]))) {
   padding: 12px;
 }
 .sine-ws-notice button { white-space: nowrap; }
+
+/* Keep fallback icons distinguishable on sleeping tabs. */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:is([pending], [discarded])
+  .tab-content .tab-icon-stack .tab-icon-image[data-sine-icon] {
+  filter: none !important;
+  opacity: .95 !important;
+}

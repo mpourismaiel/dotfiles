@@ -252,6 +252,18 @@ const Store = {
 
   // ---- per-tab membership (persisted via SessionStore) --------------------
 
+  nickname(tab) {
+    try {
+      return SessionStore.getCustomTabValue(tab, "sine-short-name") || "";
+    } catch {
+      return "";
+    }
+  },
+
+  setNickname(tab, text) {
+    SessionStore.setCustomTabValue(tab, "sine-short-name", text.trim());
+  },
+
   treeData(tab) {
     try {
       const value = SessionStore.getCustomTabValue(tab, TREE_KEY);

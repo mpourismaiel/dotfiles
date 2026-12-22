@@ -10,6 +10,8 @@
 
 import Store from "./store.sys.mjs";
 
+import { paintName, watchTabs } from "./tab-display.sys.mjs";
+
 const MENU_ID = "sine-ws-move-menu";
 
 export class WorkspaceTabMenu {
@@ -41,6 +43,20 @@ export class WorkspaceTabMenu {
     if (anchor && anchor.parentNode === ctx) ctx.insertBefore(menu, anchor.nextSibling);
     else ctx.appendChild(menu);
 
+    this.rename = this.doc.createXULElement("menuitem");
+    this.rename.id = "sine-rename-tab";
+    this.rename.setAttribute("label", "Rename tab…");
+    this.rename.addEventListener("command", () => {
+      const tab = this.win.TabContextMenu?.contextTab || this.win.gBrowser.selectedTab;
+      const input = { value: Store.nickname(tab) || tab.label };
+      if (Services.prompt.prompt(this.win, "Rename tab",
+        "Short name (clear to restore the page title)", input, null, {})) {
+        Store.setNickname(tab, input.value);
+        paintName(tab, Store.nickname(tab));
+      }
+    });
+    menu.before(this.rename);
+    this.stopWatching = watchTabs(this.win, Store);
     this.menu = menu;
     this.popup = popup;
     this.branchMenu = this.doc.createXULElement("menu");
@@ -139,6 +155,8 @@ export class WorkspaceTabMenu {
     if (this._ctx && this._onShowing) {
       this._ctx.removeEventListener("popupshowing", this._onShowing);
     }
+    this.stopWatching?.();
+    this.rename?.remove();
     this.menu?.remove();
     this.branchMenu?.remove();
   }
