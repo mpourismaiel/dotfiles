@@ -302,3 +302,23 @@ the pref `sine-workspaces.api.enabled = false`.
   graph.
 - `"no-updates": true` keeps Sine's auto-updater from ever fetching/clobbering
   this local mod; `"origin": "store"` lets its scripts load.
+
+## Optional macOS launcher
+
+If Firefox opens a different profile after you quit, the workspace tabs can appear
+to be gone. With the macOS Command Line Tools installed, use the same command
+each time, including in any shortcut you create. Supply your actual app and
+profile paths (see the Root Directory in `about:profiles`).
+
+```sh
+./bin/launch-macos.swift "/Applications/Firefox.app" "/absolute/path/to/profile"
+```
+
+This activates the instance holding that profile's lock, or starts a separate
+instance with an explicit profile. Add `--dry-run` before the two paths to
+preview the decision. Enable **Open previous windows and tabs** in Firefox
+for session restore. The launcher leaves the default profile and other windows
+alone. It does not install Sine or recover deleted session files.
+
+Run `bash tests/launch-macos.sh` on macOS to check argument handling with a
+temporary fixture.
