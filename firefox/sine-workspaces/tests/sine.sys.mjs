@@ -65,6 +65,8 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
           }
           c.tree.toggle(root);
           if (child.hidden || c.isLoaded(child)) throw new Error("Restarted branch did not unfold lazily");
+          if (Store.nickname(root) !== "Saved parent") throw new Error("Missing nickname after restart");
+          dump("SW PASS Firefox restart restores the parked tab's nickname\n");
           restoredStrip.destroy();
           c.destroy();
           resetAppearance();
@@ -91,6 +93,8 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         await run(win, controller, strip, Store);
         const { runFeatures } = ChromeUtils.importESModule("chrome://userscripts/content/features.sys.mjs");
         await runFeatures(win, controller, strip, Store);
+        const { runTabDisplay } = ChromeUtils.importESModule("chrome://userscripts/content/tab-display.sys.mjs");
+        await runTabDisplay(win, controller, Store);
         const { runAppearance } = ChromeUtils.importESModule("chrome://userscripts/content/appearance.sys.mjs");
         await runAppearance(win, controller, strip);
         const { runMedia } = ChromeUtils.importESModule("chrome://userscripts/content/media.sys.mjs");
@@ -101,6 +105,7 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
           { url: base + "/session/parent" }, { url: "about:robots" },
         ], { wsId: "ws7" });
         controller.select(root);
+        Store.setNickname(root, "Saved parent");
         for (const t of [...b.tabs]) {
           if (t !== root && t !== anchor) b.removeTab(t, { animate: false, skipSessionStore: true });
         }

@@ -196,12 +196,12 @@ export class WorkspaceTools {
         if (!tab.isOpen) continue;
         const ws = Store.getWorkspace(Store.getTabWorkspace(tab));
         const url = controller.tools.url(tab);
-        const title = tab.label || url;
+        const title = Store.nickname(tab) || tab.label || url;
         const path = [ws?.name, tab.group?.label].filter(Boolean).join(" / ");
         const meta = [mediaDescription(tab), path, containers.get(tab.userContextId), !controller.isLoaded(tab) && "Unloaded",
           controller !== this.c && "Other window"].filter(Boolean).join(" · ");
         items.push({ controller, tab, title, meta, url,
-          text: [title, meta, url].map(s => s.toLowerCase()) });
+          text: [title, tab.label || "", meta, url].map(s => s.toLowerCase()) });
       }
     }
     return items.sort((a, b) => b.tab.lastAccessed - a.tab.lastAccessed);

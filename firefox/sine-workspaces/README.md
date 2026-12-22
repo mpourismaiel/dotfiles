@@ -141,6 +141,19 @@ These settings are Firefox profile preferences, separate from `workspaces.json`.
 - **Manage page** (`chrome://sine-workspaces/content/manage/manage.html`):
   create / rename / reorder / delete workspaces, set icon + container + rules.
 
+### Short names and sleeping tab icons
+
+Right-click a tab and choose **Rename tab…**. Clear the name to show the
+current page title again. Firefox session restore keeps the per-tab name.
+**Find a tab** matches both names. The page title and URL are unchanged.
+
+Tabs without an icon can reuse a PNG already present on a tab in the same
+window, container and origin. Otherwise a colored initial (D for local
+documents) fills the gap until Firefox supplies an icon. No icon service or
+extra page load is required.
+
+Run `node tests/tab-display.mjs` for the offline display checks.
+
 ### Branches and parking
 
 Expand the vertical sidebar to see arrows and nested rows. Each level insets
@@ -302,3 +315,24 @@ the pref `sine-workspaces.api.enabled = false`.
   graph.
 - `"no-updates": true` keeps Sine's auto-updater from ever fetching/clobbering
   this local mod; `"origin": "store"` lets its scripts load.
+
+## Optional macOS launcher
+
+If Firefox opens a different profile after you quit, the workspace tabs can appear
+to be gone. With the macOS Command Line Tools installed, use the same command
+each time, including in any shortcut you create. Supply your actual app and
+profile paths (see the Root Directory in `about:profiles`).
+
+```sh
+./bin/launch-macos.swift "/Applications/Firefox.app" "/absolute/path/to/profile"
+```
+
+This activates the matching Firefox instance or starts a separate instance
+with an explicit profile. If another process has the profile lock open and
+the requested app cannot be identified, the launcher stops. Add `--dry-run` before the two paths to
+preview the decision. Enable **Open previous windows and tabs** in Firefox
+for session restore. The launcher leaves the default profile and other windows
+alone. It does not install Sine or recover deleted session files.
+
+Run `bash tests/launch-macos.sh` on macOS to check argument handling with a
+temporary fixture.
