@@ -6,11 +6,13 @@
 //
 // Adds workspace chips above the pinned tabs (icon + live tab count,
 // workspace name as tooltip, active chip highlighted). Right-click for search,
-// snapshots, unloading and workspace management.
+// snapshots, unloading and workspace management. The ••• popover of the
+// built-in looks (appearance-menu.sys.mjs) offers the same commands.
 
 import Store, { Appearance } from "./store.sys.mjs";
 import { WorkspaceFrame } from "./frame.sys.mjs";
 import { TabMedia } from "./media.sys.mjs";
+import { WorkspaceMotion } from "./motion.sys.mjs";
 import { attachPreferences } from "./preferences.sys.mjs";
 
 const STRIP_ID = "sine-workspaces-strip";
@@ -53,6 +55,7 @@ export class WorkspacesStrip {
     this.doc.documentElement.append(this.pinSheet);
     this.frame = new WorkspaceFrame(this);
     this.media = new TabMedia(this);
+    this.motion = new WorkspaceMotion(this);
     this._stopAppearance = Appearance.observe(id => this.#applyLook(id));
     this.#applyLook(Appearance.value);
     this._unsub = this.controller.onChange((_, snapshot) => this.render(snapshot));
@@ -140,6 +143,7 @@ export class WorkspacesStrip {
     this._stopAppearance?.();
     this._stopPreferences?.();
     this.pinSheet?.remove();
+    this.motion?.destroy();
     this.media?.destroy();
     this.doc.documentElement.removeAttribute("sine-rounded");
     this.doc.documentElement.removeAttribute("sine-container-indicator");
@@ -157,6 +161,7 @@ export class WorkspacesStrip {
     this.strip = null;
     this._chips.clear();
     this.doc.getElementById(MENU_ID)?.remove();
+    this.lookPopup?.remove();
   }
 
   #applyLook(id) {
@@ -193,7 +198,7 @@ export class WorkspacesStrip {
       check(item, item.getAttribute("value") === selected[name]);
     }
     // Independent preferences must preserve the open filter and reading mode.
-    if (this.frame.look === id) return;
+    if (this.frame.look === id) return this.frame.menu.sync();
     this.frame.apply(id);
     this.render();
   }
@@ -203,6 +208,20 @@ export class WorkspacesStrip {
     this.doc.getElementById(MENU_ID).openPopup(anchor, "after_start", 0, 0, true, false);
   }
 
+  // The popover opens the native Appearance submenu on its own. Lend it to
+  // the popup set, because a submenu only opens from its parent item.
+  openAppearance(anchor) {
+    const popup = this.lookPopup, home = popup.parentNode;
+    if (home.localName !== "menu") return;
+    this.doc.getElementById(MENU_ID).parentNode.append(popup);
+    popup.addEventListener("popuphidden", function hidden(event) {
+      if (event.target !== popup) return;
+      popup.removeEventListener("popuphidden", hidden);
+      if (home.isConnected) home.append(popup);
+    });
+    popup.openPopup(anchor, "after_end", 0, 0, false, false);
+  }
+
   #buildMenu() {
     this.doc.getElementById(MENU_ID)?.remove();
     const popupset =
@@ -210,31 +229,25 @@ export class WorkspacesStrip {
     const menu = this.doc.createXULElement("menupopup");
     menu.id = MENU_ID;
 
-    const unload = this.doc.createXULElement("menuitem");
-    unload.setAttribute("label", "Unload all tabs");
-    unload.addEventListener("command", () => {
-      if (this.menuTargetWs) this.controller.unloadWorkspace(this.menuTargetWs);
+    // One list for this menu and the ••• popover: [label, command, options].
+    const { snapshots, tools } = this.controller;
+    const disabled = !snapshots.available;
+    this.commands = [
+      ["Find a tab…", () => tools.search(), { hint: "Ctrl+Shift+F" }],
+      ["Unload all tabs", () => this.controller.unloadWorkspace(this.menuTargetWs)],
+      ["Save workspace snapshot…", () => snapshots.prompt(this.menuTargetWs), { disabled }],
+      ["Workspace snapshots…", () => snapshots.library(), { disabled }],
+      ["Workspace settings…", () => this.win.openPreferences("paneWorkspaces")],
+      ["Manage workspaces…", () => this.openManage()],
+    ];
+    const items = this.commands.map(([label, command, options = {}]) => {
+      const item = this.doc.createXULElement("menuitem");
+      item.setAttribute("label", label);
+      if (options.hint) item.setAttribute("acceltext", options.hint);
+      item.disabled = !!options.disabled;
+      item.addEventListener("command", command);
+      return item;
     });
-
-    const manage = this.doc.createXULElement("menuitem");
-    manage.setAttribute("label", "Manage workspaces…");
-    manage.addEventListener("command", () => this.openManage());
-    const settings = this.doc.createXULElement("menuitem");
-    settings.setAttribute("label", "Workspace settings…");
-    settings.addEventListener("command", () => this.win.openPreferences("paneWorkspaces"));
-
-    const search = this.doc.createXULElement("menuitem");
-    search.setAttribute("label", "Find a tab…");
-    search.setAttribute("acceltext", "Ctrl+Shift+F");
-    search.addEventListener("command", () => this.controller.tools.search());
-    const snapshots = this.controller.snapshots;
-    const save = this.doc.createXULElement("menuitem");
-    save.setAttribute("label", "Save workspace snapshot…");
-    save.addEventListener("command", () => snapshots.prompt(this.menuTargetWs));
-    const library = this.doc.createXULElement("menuitem");
-    library.setAttribute("label", "Workspace snapshots…");
-    library.addEventListener("command", () => snapshots.library());
-    save.disabled = library.disabled = !snapshots.available;
     const looks = this.doc.createXULElement("menu");
     looks.setAttribute("label", "Appearance");
     this.lookPopup = this.doc.createXULElement("menupopup");
@@ -284,7 +297,7 @@ export class WorkspacesStrip {
     this.roundedItem = checkbox("Round website corners", () => { Appearance.rounded = !Appearance.rounded; });
     this.lookPopup.append(this.roundedItem);
     looks.append(this.lookPopup);
-    menu.append(search, unload, save, library, looks, settings, manage);
+    menu.append(...items.slice(0, 4), looks, ...items.slice(4));
     popupset.appendChild(menu);
   }
 
@@ -327,6 +340,7 @@ export class WorkspacesStrip {
       }
     }
     this.media.updateChips();
+    this.motion.sync(this.controller.activeId);
   }
 
   #buildChips() {

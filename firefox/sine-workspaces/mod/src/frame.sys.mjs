@@ -5,6 +5,7 @@
 // Optional browser frame for native vertical tabs. Keep the actual tab nodes,
 // the pinned splitter, tab order and Firefox's selection model intact.
 import Store from "./store.sys.mjs";
+import { AppearanceMenu } from "./appearance-menu.sys.mjs";
 
 const icons = {
   globe: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c-5.5 4-5.5 14 0 18 5.5-4 5.5-14 0-18",
@@ -41,6 +42,7 @@ export class WorkspaceFrame {
     this.root = this.doc.documentElement;
     this.host = this.c.gBrowser.tabContainer;
     this.parts = [];
+    this.menu = new AppearanceMenu(owner);
     this.view = "all";
     this.refresh = () => {
       if (this.frameId || !this.enabled) return;
@@ -66,6 +68,7 @@ export class WorkspaceFrame {
         this.look.split("-")[0] === look.split("-")[0]) {
       this.look = look;
       this.syncLayout();
+      this.menu.sync();
       return;
     }
     this.destroy();
@@ -103,12 +106,14 @@ export class WorkspaceFrame {
     if (this.host.verticalMode) this.root.setAttribute("data-sine-look", this.look);
     else delete this.root.dataset.sineLook;
     if (!this.host.verticalMode || !this.host.hasAttribute("expanded")) {
+      this.menu.close(false);
       this.setReading(false);
       this.resetView();
     }
   }
 
   destroy() {
+    this.menu.close(false);
     this.observer?.disconnect();
     this.host.removeEventListener("TabSelect", this.onSelect);
     this.host.removeEventListener("TabBrowserDiscarded", this.refresh);
@@ -172,7 +177,9 @@ export class WorkspaceFrame {
     this.detail = tools.element("span");
     title.append(this.name, this.detail);
     const menu = action("menu", "Workspace tools and appearance",
-      () => this.owner.openMenu(menu, this.c.activeId));
+      event => this.menu.toggle(menu, event));
+    menu.setAttribute("aria-haspopup", "dialog");
+    menu.setAttribute("aria-expanded", "false");
     this.read = action("sidebar", "Reading mode", () => {
       this.show("all");
       this.setReading(!this.root.hasAttribute("sine-reading"));
@@ -223,7 +230,10 @@ export class WorkspaceFrame {
   update(tabs) {
     if (!this.enabled) return;
     const ws = Store.getWorkspace(this.c.activeId);
-    if (this.lastId !== ws?.id) this.resetView();
+    if (this.lastId !== ws?.id) {
+      this.resetView();
+      this.menu.close(false);
+    }
     this.lastId = ws?.id;
     const sleeping = tabs.filter(t => !this.c.isLoaded(t));
     const parked = sleeping.filter(t => t.hasAttribute("sine-tree-folded") && !this.c.tree.hidden(t));

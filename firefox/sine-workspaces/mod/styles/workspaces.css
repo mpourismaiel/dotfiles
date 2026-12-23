@@ -5,6 +5,7 @@
 
 @import url("chrome://sine-workspaces/content/styles/palettes.css");
 @import url("chrome://sine-workspaces/content/styles/frame.css");
+@import url("chrome://sine-workspaces/content/styles/popover.css");
 @import url("chrome://sine-workspaces/content/styles/media.css");
 @import url("chrome://sine-workspaces/content/styles/pins.css");
 

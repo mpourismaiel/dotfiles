@@ -9,6 +9,9 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
   Services.prefs.setBoolPref("browser.tabs.insertAfterCurrent", false);
   Services.prefs.setBoolPref("browser.aboutwelcome.enabled", false);
   Services.prefs.setBoolPref("browser.shell.checkDefaultBrowser", false);
+  // Layout checks measure rows straight after a switch. switching.sys.mjs
+  // turns motion back on for its own checks.
+  Services.prefs.setIntPref("ui.prefersReducedMotion", 1);
   const restart = Services.env.get("SINE_WORKSPACES_RESTART") === "1";
   const resetAppearance = () => {
     for (const key of ["appearance", "rounded-websites", "container-indicator", "font.follow-theme", "font.size", "font.family",
@@ -109,6 +112,8 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         await runTabDisplay(win, controller, Store);
         const { runAppearance } = ChromeUtils.importESModule("chrome://userscripts/content/appearance.sys.mjs");
         await runAppearance(win, controller, strip);
+        const { runSwitching } = ChromeUtils.importESModule("chrome://userscripts/content/switching.sys.mjs");
+        await runSwitching(win, controller, strip);
         const { runMedia } = ChromeUtils.importESModule("chrome://userscripts/content/media.sys.mjs");
         await runMedia(win, controller, strip);
         const { runTreeDrag } = ChromeUtils.importESModule("chrome://userscripts/content/tree-drag.sys.mjs");

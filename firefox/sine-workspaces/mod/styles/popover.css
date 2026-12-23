@@ -1,0 +1,84 @@
+/* The ••• popover of the built-in looks, drawn from the current palette. */
+.sine-ws-popover {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 244px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 12px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  color-scheme: var(--sw-scheme);
+  color: var(--sw-fg);
+  background: var(--sw-field);
+  border: 1px solid var(--sw-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px #0003;
+  font: var(--sw-font-size, 13px)/1.35 var(--sw-font, system-ui, sans-serif);
+  -moz-window-dragging: no-drag;
+
+  & b { font-weight: 600; }
+  & hr { margin: 6px 0; border: 0; border-top: 1px solid var(--sw-line); }
+  & button {
+    appearance: none;
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  & .sw-circles {
+    display: flex;
+    justify-content: space-between;
+    margin: 10px 2px 8px;
+    & button {
+      width: 32px;
+      height: 32px;
+      min-width: 0;
+      padding: 0;
+      border-radius: 50%;
+      background: var(--sw-pigment);
+      forced-color-adjust: none;
+      &[value="original"] { background: var(--sw-accent); }
+      &[aria-checked="true"] { outline: 2px solid var(--sw-ring); outline-offset: 2px; }
+      &:focus-visible { box-shadow: 0 0 0 2px var(--sw-gap), 0 0 0 6px color-mix(in srgb, var(--sw-ring) 45%, transparent); }
+    }
+    /* The Original circle carries another palette, so name the ring here. */
+    --sw-ring: var(--sw-fg);
+    --sw-gap: var(--sw-field);
+  }
+  & .sw-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: calc(100% + 8px);
+    min-height: 30px;
+    margin-inline: -4px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    background: transparent;
+    text-align: start;
+    &:hover { background: color-mix(in srgb, var(--sw-fg) 8%, transparent); }
+    &:focus-visible { outline: 2px solid var(--sw-accent); outline-offset: -2px; }
+    &:disabled { opacity: .5; cursor: default; background: transparent; }
+    & kbd { font: max(11px, var(--sw-font-size, 13px) - 2px) var(--sw-font, system-ui, sans-serif); color: var(--sw-muted); white-space: nowrap; }
+  }
+  @media (forced-colors) {
+    & .sw-circles { --sw-ring: CanvasText; --sw-gap: Canvas; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transform-origin: 100% 0;
+    animation: sine-ws-pop .2s cubic-bezier(.2, 1.3, .4, 1);
+    &:dir(rtl) { transform-origin: 0 0; }
+    & .sw-circles button {
+      transition: transform .2s;
+      &:hover { transform: scale(1.14); }
+    }
+  }
+}
+@keyframes sine-ws-pop {
+  from { opacity: 0; transform: translateY(-10px) scale(.97); }
+}

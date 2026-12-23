@@ -91,6 +91,12 @@ export const Appearance = {
   set value(id) {
     if (hasChoice(this.choices, id)) Services.prefs.setStringPref(LOOK_PREF, id);
   },
+  isLight(look) { return look === "porcelain" || look.endsWith("-light"); },
+  // The same layout in the other mode, as [id, label]. Null for Follow Firefox.
+  get counterpart() {
+    const look = this.value;
+    return this.choices.find(([id]) => id !== look && id.split("-")[0] === look.split("-")[0]) || null;
+  },
   paletteFor(look) {
     if (look === "native") return "original";
     const id = Services.prefs.getStringPref(PALETTE_PREF + look, "original");

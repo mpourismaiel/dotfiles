@@ -33,6 +33,31 @@ load tabs. In Copper and Porcelain, open **Parked branches** to see
 folded branches with sleeping roots. Pick one to expand it without loading it.
 The original rows keep their native order for dragging and shortcuts.
 
+### The ••• menu
+
+Click **•••** beside the workspace name in any built-in look. Pick a color
+circle to change the current appearance, or click its light or dark
+counterpart, such as **Porcelain Dark**. Both save straight to your
+preferences. Each mode keeps its own color, so the counterpart opens in the
+one you last chose for it. **All appearance options** opens the full list of
+looks, fonts, container indicators and Live Tabs. Tab search, unloading,
+snapshots, settings and Manage are below the divider and act on the current
+workspace. Right-click any workspace icon for the same commands there.
+
+Left and right arrows pick a color. Up, down and Tab move through the rows.
+Escape closes the menu and returns to the button. A click elsewhere or a
+workspace switch also closes it.
+
+### Switching motion
+
+Pins, folders and tabs slide in from the side of the workspace you chose:
+from the right for a later one, from the left for an earlier one. The title and
+count rise into place. This also applies to **Follow Firefox**, shortcuts
+and jumps from search. The tab is selected before the motion starts. Only
+rows on screen move, the last one starts within 240 ms, and a new switch or a
+drag cancels the rest. The page, search field, Live Tabs, super-pins and dock
+stay still. Your system’s reduced motion setting turns it off.
+
 ### Colors and fonts
 
 Choose **Original**, **Ocean**, **Iris**, **Rose** or **Sand** under
@@ -48,7 +73,8 @@ family is missing. The sample in Settings updates as you make changes.
 
 The custom font applies across layouts to vertical tab titles, folders,
 workspace controls, search, dialogs and Manage. Larger sizes give tabs
-more height. Narrow sidebars compact secondary controls to keep labels
+more height. Porcelain keeps its serif workspace title and only follows the
+size. Narrow sidebars compact secondary controls to keep labels
 readable. Web pages and the address bar keep their own fonts. Turning
 **Follow theme** back on preserves the last custom family and size for later.
 
@@ -285,7 +311,7 @@ firefox/sine-workspaces/
 ├── mod.entry.json      # the mods.json entry Sine reads to load this mod
 └── mod/                # deployed payload → chrome/sine-mods/sine-workspaces/
     ├── sine-chrome.manifest   # registers chrome://sine-workspaces/content/
-    ├── src/            # engine, tree, search, snapshots, strip, preferences, routing and API
+    ├── src/            # engine, tree, search, motion, ••• menu, snapshots, strip, preferences, routing and API
     ├── styles/         # base stylesheet, palettes, browser layouts and SVGs
     └── manage/         # manage page (html/js/css)
 ```
@@ -301,9 +327,8 @@ fixtures, changes its preferences and temporarily maps the repository modules
 through a test loader. It opens normal and private test windows, checks
 Settings, rule editing, pin grids, palettes, font switching, container styles,
 split panes, fullscreen, tab filters, reading mode, nested tab drops, Live Tabs,
-super-pins and a snapshot round trip, then restarts Firefox to check session
-and appearance restore. It
-refuses to overwrite an existing loader. Keep personal profiles out of testing
+super-pins, the ••• menu, switching motion and a snapshot round trip, then
+restarts Firefox to check session and appearance restore. It refuses to overwrite an existing loader. Keep personal profiles out of testing
 and always specify a profile for `ffws` or `shoot.sh`.
 
 ### Manual deployment
