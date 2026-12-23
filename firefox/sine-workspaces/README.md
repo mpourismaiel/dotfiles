@@ -5,6 +5,24 @@ workspaces** to Firefox's native vertical tabs. Each workspace has its own
 pins, tabs and folders. Sine Workspaces manages tab visibility, so leave
 Sidebery disabled. The built-in appearances run without Natsumi.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-porcelain-dark.webp">
+  <img src="docs/images/hero-porcelain-light.webp" alt="Firefox with the Porcelain look: a lake illustration above the tab list, shortcuts for a calendar, a shared-screen call and playing music, a nested Norway trip folder, and the workspace dock at the bottom">
+</picture>
+
+Porcelain Light, Graphite Dark and Copper Dark:
+
+![Three sidebars side by side. Porcelain Light has a mountain lake header and a workspace dock at the bottom. Graphite Dark has a workspace rail on the left and All, Loaded and Sleeping filters. Copper Dark has the workspace strip on top and tab counts at the bottom](docs/images/looks.webp)
+
+| Live Tabs and super-pins | Nested tabs |
+|---|---|
+| <img src="docs/images/live-tabs.webp" alt="A super-pinned calendar, a call sharing the screen with camera and microphone on, and a playing music tab, all above the pinned tabs"> | <img src="docs/images/nested-tabs.webp" alt="A Release 2.4 folder with two tabs nested under a pull request, and a sleeping tab marked with a moon"> |
+| Calls and music stay in reach from every workspace, next to the tabs you super-pin | Links open under the page they came from, in folders too. Moons mark sleeping tabs |
+
+Switching workspaces, in Copper Light:
+
+![The same window in the Personal, Development and Photography workspaces: tabs and pins change, the super-pinned calendar, the call and the music stay](docs/images/switch-workspaces.webp)
+
 ## Appearance
 
 Enable vertical tabs and expand the sidebar. Open **Firefox Settings →
@@ -308,6 +326,7 @@ firefox/sine-workspaces/
 ├── bin/ffws            # script-API CLI (see "Script API")
 ├── bin/setup-sine      # optional Linux profile setup used by --setup-sine
 ├── tests/              # native Firefox tests for the dedicated test profile
+├── docs/images/        # README screenshots (synthetic demo tabs)
 ├── mod.entry.json      # the mods.json entry Sine reads to load this mod
 └── mod/                # deployed payload → chrome/sine-mods/sine-workspaces/
     ├── sine-chrome.manifest   # registers chrome://sine-workspaces/content/

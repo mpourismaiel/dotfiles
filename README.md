@@ -68,15 +68,36 @@ There's also [`quickshell/emaqs`](quickshell/emaqs/README.md), a small bottom-ed
 
 ## Firefox workspaces 👉 [`firefox/sine-workspaces`](firefox/sine-workspaces)
 
-A [Sine](https://github.com/CosmoCreeper/Sine) mod that adds Sidebery-style workspaces to Firefox's own vertical tabs. Each workspace has its own pins, tabs and folders.
+A [Sine](https://github.com/CosmoCreeper/Sine) mod that adds Sidebery-style workspaces to Firefox's own vertical tabs. Each workspace has its own pins, tabs and folders, so work, side projects and that trip you keep planning stop sharing one long list.
 
-- Nested tabs, and parking a whole branch to unload it
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="firefox/sine-workspaces/docs/images/hero-porcelain-dark.webp">
+  <img src="firefox/sine-workspaces/docs/images/hero-porcelain-light.webp" alt="Firefox with the Porcelain look: a lake illustration above the tab list, shortcuts for a calendar, a shared-screen call and playing music, a nested Norway trip folder, and the workspace dock at the bottom">
+</picture>
+
+### Pick a look
+
+**Porcelain** has a dock at the bottom and a reading mode that tucks the tabs away. **Graphite** has a side rail, compact rows and filters. **Copper** puts the strip on top. Each comes in light and dark, with a few palettes, or you can just follow Firefox.
+
+![Three sidebars side by side. Porcelain Light has a mountain lake header and a workspace dock at the bottom. Graphite Dark has a workspace rail on the left and All, Loaded and Sleeping filters. Copper Dark has the workspace strip on top and tab counts at the bottom](firefox/sine-workspaces/docs/images/looks.webp)
+
+### What it does
+
+| Live Tabs and super-pins | Nested tabs |
+|---|---|
+| <img src="firefox/sine-workspaces/docs/images/live-tabs.webp" alt="A super-pinned calendar, a call sharing the screen with camera and microphone on, and a playing music tab, all above the pinned tabs"> | <img src="firefox/sine-workspaces/docs/images/nested-tabs.webp" alt="A Release 2.4 folder with two tabs nested under a pull request, and a sleeping tab marked with a moon"> |
+| Calls and music stay in reach from every workspace, next to the tabs you super-pin | Links open under the page they came from, in folders too. Moons mark sleeping tabs |
+
+Switching swaps the pins, tabs and folders. Super-pins and anything live stay put (this one is Copper Light):
+
+![The same window in the Personal, Development and Photography workspaces: tabs and pins change, the super-pinned calendar, the call and the music stay](firefox/sine-workspaces/docs/images/switch-workspaces.webp)
+
+- Park a whole branch to unload it
 - URL rules that send new tabs to a workspace and container
 - Search across tabs, and workspace snapshots
-- A few built-in looks, or just follow Firefox
 - `ffws`, a small CLI so scripts and agents can list, open and organize tabs
 
-Setup and everything else is in [its README](firefox/sine-workspaces/README.md).
+The screenshots are the real mod with made-up sites. Setup and everything else is in [its README](firefox/sine-workspaces/README.md).
 
 ## Everything else
 
