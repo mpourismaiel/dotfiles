@@ -12,7 +12,7 @@ export async function runFeatures(win, c, strip, store) {
   });
   const close = t => b.removeTab(t, { animate: false });
   c.switchTo("ws6");
-  const root = b.selectedTab;
+  const root = c.newTabInWorkspace("ws6");
   const end = c.newTabInWorkspace("ws6", { select: false });
   const one = child("one");
   b.selectedTab = one;

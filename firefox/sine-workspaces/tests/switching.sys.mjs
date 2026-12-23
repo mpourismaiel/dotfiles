@@ -180,6 +180,7 @@ export async function runSwitching(win, c, strip) {
     const split = b.addTabSplitView(pair);
     const many = add("ws6", 90);
     c.switchTo("ws6");
+    if (c.viewing) c.newTabInWorkspace("ws6");
     c.switchTo("ws0");
     await wait(700);
     const lazy = [pinned, parent, child, folded, grouped, left, ...many];

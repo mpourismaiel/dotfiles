@@ -489,7 +489,9 @@ async function apply(req) {
   // 3. Only now, and only when asked, bring something to the front.
   if (req.focus && ctx.touched && !ctx.touched.closing) {
     const w = winOf(ctx.touched);
-    w.gBrowser.selectedTab = ctx.touched; // switches to its workspace
+    // Both switch to its workspace. Firefox ignores a tab already in front.
+    if (ctx.touched.selected) controllerFor(ctx.touched)?.select(ctx.touched);
+    else w.gBrowser.selectedTab = ctx.touched;
     w.focus();
   }
   return { ok: true, results, plan };

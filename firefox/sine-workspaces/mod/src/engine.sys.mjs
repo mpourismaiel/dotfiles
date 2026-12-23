@@ -12,6 +12,10 @@
 // Slack/Telegram, or a selected tab a rule moves) takes you to its workspace;
 // background tabs move quietly.
 //
+// Visiting a workspace never opens a tab. If it has no loaded tab and no New
+// Tab, the window VIEWS it: the sidebar lists its tabs with no active row, and
+// Firefox keeps the page from the previous workspace selected (see `viewing`).
+//
 // Tab groups (folders) are workspace-bound: every tab in a group carries the
 // group's workspace. A tab joining a group (drag, "Move to group") is retagged
 // to that group's workspace, and moving a grouped tab to another workspace
@@ -47,6 +51,8 @@ export class WorkspacesController {
     this._pendingRule = new WeakMap();
     this._adopt = null; // { wsId, manual } for the next tab WE open (see #openTab)
     this._switching = false;
+    this._source = null; // the selected tab left behind while viewing
+    this._heir = null; // the tab replacing it, without leaving the view
     this._boundHandlers = {};
     this._tabsProgress = null;
   }
@@ -98,11 +104,15 @@ export class WorkspacesController {
     c.removeEventListener("TabOpen", this._boundHandlers.open);
     c.removeEventListener("TabClose", this._boundHandlers.close);
     c.removeEventListener("TabSelect", this._boundHandlers.select);
+    c.removeEventListener("TabMultiSelect", this._boundHandlers.multi);
+    c.removeEventListener("mousedown", this._boundHandlers.mousedown, true);
     c.removeEventListener("TabGrouped", this._boundHandlers.grouped);
     c.removeEventListener("SSTabRestoring", this._boundHandlers.restore);
     this.superPins.clear();
     this._restoreAddTab?.();
     this._restoreRemoveTab?.();
+    this._restoreBulkClose?.();
+    this._source = null;
     if (this._tabsProgress) this.gBrowser.removeTabsProgressListener(this._tabsProgress);
     this.listeners.clear();
   }
@@ -111,7 +121,7 @@ export class WorkspacesController {
     const c = this.gBrowser.tabContainer;
     this._boundHandlers.open = (e) => this.#onTabOpen(e.target, e.detail);
     this._boundHandlers.close = (e) => this.#onTabClose(e.target);
-    this._boundHandlers.select = (e) => this.#onTabSelect(e.target);
+    this._boundHandlers.select = (e) => this.#onTabSelect(e.target, e.detail?.previousTab);
     // Firefox dispatches TabGrouped on the GROUP (bubbling) with the tab in
     // `detail` — see tab.js #updateOnTabGrouped.
     this._boundHandlers.grouped = (e) => this.#onTabGrouped(e.detail);
@@ -128,8 +138,21 @@ export class WorkspacesController {
     c.addEventListener("TabClose", this._boundHandlers.close);
     c.addEventListener("TabSelect", this._boundHandlers.select);
     c.addEventListener("TabGrouped", this._boundHandlers.grouped);
+    // Firefox adds the selected tab to every multi-selection. While viewing,
+    // drop that hidden page again. Firefox then selects one of the others.
+    this._boundHandlers.multi = () => {
+      if (this.viewing) this.gBrowser.removeFromMultiSelectedTabs(this._source);
+    };
+    // Alt+click pairs a row with the selected tab in a split view.
+    this._boundHandlers.mousedown = (e) => {
+      const tab = e.button === 0 && e.altKey && this.viewing && e.target.closest?.(".tabbrowser-tab");
+      if (tab) this.select(tab);
+    };
+    c.addEventListener("TabMultiSelect", this._boundHandlers.multi);
+    c.addEventListener("mousedown", this._boundHandlers.mousedown, true);
     this.#installOpenHandler();
     this.#installCloseHandler();
+    this.#installBulkCloseHandler();
 
     // Rule fallback for new tabs whose URL wasn't known when they opened (a
     // Ctrl+T tab the user then types into): evaluate once, on the first real
@@ -178,6 +201,15 @@ export class WorkspacesController {
   }
 
   // ---- queries -------------------------------------------------------------
+
+  #workspaceOf(tab) {
+    return Store.getTabWorkspace(tab) || Store.defaultId;
+  }
+
+  // The sidebar shows a workspace while the selected page belongs to another.
+  get viewing() {
+    return !!this._source?.selected && this.#workspaceOf(this._source) !== this.activeId;
+  }
 
   isLoaded(tab) {
     return tab.isOpen && !!tab.linkedPanel &&
@@ -233,9 +265,15 @@ export class WorkspacesController {
   #setTabHidden(tab, hidden) {
     hidden ||= this.tree.hidden(tab);
     if (hidden) {
-      if (tab.selected) return; // never hide the active tab
+      // Never hide the active tab in its own workspace. While viewing another
+      // one, hide just its row. Firefox must keep treating it as an open tab,
+      // or closing the last row on view would close the window.
+      const source = tab.selected;
+      if (source && !this.viewing) return;
       if (!tab.hasAttribute("sine-ws-hidden")) tab.setAttribute("sine-ws-hidden", "true");
-      if (!tab.pinned && !tab.hidden) {
+      if (source) {
+        if (tab.hidden) this.gBrowser.showTab(tab);
+      } else if (!tab.pinned && !tab.hidden) {
         try { this.gBrowser.hideTab(tab); } catch (_e) { /* ignore */ }
       }
     } else {
@@ -260,6 +298,8 @@ export class WorkspacesController {
     this.tools.rememberLazyURL(tab);
     this.tree.reveal(tab);
     if (tab.group?.collapsed) tab.group.collapsed = false;
+    // Firefox sends no TabSelect for the page that is already in front.
+    if (tab.selected && this.viewing) return this.#activate(this.#workspaceOf(tab), tab);
     this.#setTabHidden(tab, false);
     this.gBrowser.selectedTab = tab;
   }
@@ -367,14 +407,13 @@ export class WorkspacesController {
     const entering = snapshot.get(wsId) || [];
     if (leaving.includes(prevSel)) this.lastActiveByWs.set(this.activeId, prevSel);
 
-    // Create a fallback before touching visibility. A failed open should leave
-    // the current workspace intact, and a discarded tab must never be selected.
-    const target = this.#loadedTarget(wsId, entering) || this.#freshTab(wsId);
-    if (!target) return;
-    if (!entering.includes(target)) {
-      entering.push(target);
-      snapshot.set(wsId, entering);
-    }
+    // Coming back from a view, the page never lost its selection. With no
+    // target the window only views the workspace.
+    const target = entering.includes(prevSel) ? prevSel : this.#landingTab(wsId, entering);
+    if (target === prevSel) this.tree.reveal(target);
+    else if (target) this.tools.rememberLazyURL(target);
+    // Selecting a tab does this too. Commands must not reach hidden tabs.
+    else this.gBrowser.clearMultiSelectedTabs();
 
     this._switching = true;
     try {
@@ -391,16 +430,19 @@ export class WorkspacesController {
         if (tab.group) groups.add(tab.group);
       }
       this.#updateGroups(groups);
-      this.gBrowser.selectedTab = target;
-      if (this.gBrowser.selectedTab !== target) {
-        // Firefox can refuse a switch during a modal dialog.
-        this.applyVisibility();
-        return;
+      if (target) {
+        this.gBrowser.selectedTab = target;
+        if (this.gBrowser.selectedTab !== target) {
+          // Firefox can refuse a switch during a modal dialog.
+          this.applyVisibility();
+          return;
+        }
+        this.lastActiveByWs.set(wsId, target);
       }
       this.activeId = wsId;
-      this.lastActiveByWs.set(wsId, target);
+      this._source = target ? null : prevSel;
       Store.setLastActiveId(wsId);
-      if (prevSel && prevSel !== target) {
+      if (prevSel !== target) {
         this.#setTabHidden(prevSel, true);
         if (prevSel.group) this.#updateGroups([prevSel.group]);
       }
@@ -410,17 +452,42 @@ export class WorkspacesController {
     this.emit(snapshot);
   }
 
-  // Use the destination's own remembered position. On a tie prefer the next
-  // tab. Only an explicit user selection may wake a pending/discarded page.
-  #loadedTarget(wsId, tabs) {
+  // A visit may select a loaded tab, or else wake a New Tab. Only an explicit
+  // user selection may wake any other page. Folded rows don't qualify, so a
+  // visit never expands a branch.
+  #landingTab(wsId, tabs) {
+    return this.#nearestTab(wsId, tabs, t => this.isLoaded(t)) ||
+      this.#nearestTab(wsId, tabs, t => this.#isSleepingNewTab(t));
+  }
+
+  // Use the destination's own remembered position. On a tie prefer the next tab.
+  #nearestTab(wsId, tabs, eligible) {
     const index = Math.max(0, tabs.indexOf(this.lastActiveByWs.get(wsId)));
     for (let distance = 0; distance < tabs.length; distance++) {
       const next = tabs[index + distance];
-      if (next && !this.tree.hidden(next) && this.isLoaded(next)) return next;
+      if (next && !this.tree.hidden(next) && eligible(next)) return next;
       const prev = tabs[index - distance];
-      if (distance && prev && !this.tree.hidden(prev) && this.isLoaded(prev)) return prev;
+      if (distance && prev && !this.tree.hidden(prev) && eligible(prev)) return prev;
     }
     return null;
+  }
+
+  // Go by the page that waking would restore, never by a title. about:blank
+  // can stand in for a page Firefox has yet to restore, and an address that
+  // was still loading when the tab went to sleep takes the place of its page.
+  #isSleepingNewTab(tab) {
+    const isNewTab = url => NEWTAB.has(url) ||
+      (url === this.win.BROWSER_NEW_TAB_URL && url !== "about:blank");
+    const url = this.tools.url(tab);
+    if (this.isLoaded(tab) || (url && url !== "about:blank" && !isNewTab(url))) return false;
+    try {
+      const { entries, index, userTypedValue, userTypedClear } =
+        JSON.parse(this.win.SessionStore.getTabState(tab));
+      return isNewTab((userTypedClear && userTypedValue) || entries[(index || entries.length) - 1]?.url);
+    } catch (e) {
+      console.warn("[sine-workspaces] unreadable session state:", e);
+      return false;
+    }
   }
 
   // ---- tab lifecycle -------------------------------------------------------
@@ -432,6 +499,18 @@ export class WorkspacesController {
     const browser = this.gBrowser;
     const add = browser.addTab;
     const wrapped = (url, options = {}) => {
+      // While viewing, only links on the selected page belong with that page.
+      // Everything else opens at the end of the workspace on view, without
+      // the page's position, folder, opener or container.
+      const detached = this.viewing && !this._adopt && !options.openerBrowser &&
+        (NEWTAB.has(url) || options.fromExternal ||
+          !(options.relatedToCurrent ?? options.referrerInfo?.originalReferrer));
+      if (detached) {
+        options = { ...options, relatedToCurrent: false };
+        if (options.tabIndex == null && options.elementIndex == null && !options.tabGroup) {
+          Object.assign(options, { tabIndex: Infinity, tabGroup: false });
+        }
+      }
       if (this._adopt || options.insertTab === false || options.createLazyBrowser ||
           options.skipLoad || options.pinned || typeof url !== "string") {
         return add.call(browser, url, options);
@@ -447,9 +526,10 @@ export class WorkspacesController {
       const opener = opts.openerBrowser && browser.getTabForBrowser(opts.openerBrowser);
       // Ctrl+T has no opener. Use the selection for position, independently
       // of Firefox's related-tab rules for inheriting the page's container.
-      const source = opener || browser.selectedTab;
+      const source = opener || (detached ? null : browser.selectedTab);
       const group = opts.tabGroup || source?.group;
-      const origin = this.#groupWorkspace(group) || Store.getTabWorkspace(source) || this.activeId;
+      const origin = this.#groupWorkspace(group) ||
+        (source && Store.getTabWorkspace(source)) || this.activeId;
       const hit = fresh ? null : Rules.match(Store.workspaces, url);
       const wsId = hit?.workspace.id || origin;
       const def = Store.getWorkspace(wsId)?.containerId;
@@ -525,6 +605,7 @@ export class WorkspacesController {
       });
     }
     if (wsId !== this.activeId) this.#setTabHidden(tab, true);
+    else if (this.viewing) tab.owner = null; // don't return to the hidden page
     if (plan && !plan.fresh) this.tools.track(tab, plan.url, { opening: true });
     // Firefox selects foreground opens after TabOpen. External launches
     // should also follow when the caller initially opened in the background.
@@ -586,7 +667,14 @@ export class WorkspacesController {
       Store.setSuperPinned(newTab, true);
       this.superPins.add(newTab);
     }
-    if (tab.selected) this.gBrowser.selectedTab = newTab;
+    if (tab.selected) {
+      this._heir = newTab;
+      try {
+        this.gBrowser.selectedTab = newTab;
+      } finally {
+        this._heir = null;
+      }
+    }
     this.gBrowser.removeTab(tab, { animate: false, skipSessionStore: true });
     return newTab;
   }
@@ -629,12 +717,15 @@ export class WorkspacesController {
 
   // Use visible strip order, so collapsed folders and other workspaces
   // cannot steal focus. A move can take several neighboring tabs with it.
+  // While viewing, stay in the page's own workspace, where every row is hidden.
   #nextLoadedNeighbor(tab, moving = null) {
     const tabs = this.gBrowser.tabs;
     const index = tabs.indexOf(tab);
-    const eligible = t => !moving?.has(t) && t.visible &&
-      !t.hasAttribute("sine-ws-hidden") && this.isLoaded(t) &&
-      (Store.getTabWorkspace(t) || Store.defaultId) === this.activeId;
+    const wsId = this.viewing ? this.#workspaceOf(tab) : this.activeId;
+    const shown = this.viewing ? t => !this.tree.hidden(t) && !t.group?.collapsed
+      : t => t.visible && !t.hasAttribute("sine-ws-hidden");
+    const eligible = t => !moving?.has(t) && shown(t) && this.isLoaded(t) &&
+      this.#workspaceOf(t) === wsId;
     for (let i = index + 1; i < tabs.length; i++) {
       if (eligible(tabs[i])) return tabs[i];
     }
@@ -655,6 +746,12 @@ export class WorkspacesController {
         return remove.call(browser, tab, options);
       }
       let target = this.#nextLoadedNeighbor(tab);
+      // Closing the page behind a view leaves the view open. When its own
+      // workspace has nothing loaded, continue in the one on view.
+      const heir = this.viewing ? target : null;
+      if (!target && this.viewing) {
+        target = this.#landingTab(this.activeId, this.#tabsFor(this.activeId));
+      }
       // Firefox considers a window with only hidden peers empty. Keep those
       // workspaces intact, but honor native behavior for the actual last tab.
       let fresh = null;
@@ -665,9 +762,11 @@ export class WorkspacesController {
       if (!target) return remove.call(browser, tab, options);
       const previous = browser.getSuccessor(tab);
       browser.setSuccessor(tab, target);
+      this._heir = heir;
       try {
         return remove.call(browser, tab, options);
       } finally {
+        this._heir = null;
         // A beforeunload prompt may have cancelled the close.
         if (tab.isConnected && !tab.closing) {
           browser.setSuccessor(tab, previous?.isConnected ? previous : null);
@@ -683,12 +782,57 @@ export class WorkspacesController {
     };
   }
 
-  #onTabSelect(tab) {
+  // These menu commands act on every tab Firefox considers visible, which
+  // includes the page behind a view. Keep them to the rows on screen.
+  #installBulkCloseHandler() {
+    const browser = this.gBrowser;
+    const undo = [];
+    const wrap = (name, make) => {
+      const original = browser[name];
+      const wrapped = make(original);
+      browser[name] = wrapped;
+      undo.push(() => {
+        if (browser[name] === wrapped) browser[name] = original;
+      });
+    };
+    for (const name of ["_getTabsToTheStartFrom", "_getTabsToTheEndFrom"]) {
+      wrap(name, original => (...args) => {
+        const tabs = original.apply(browser, args);
+        return this.viewing ? tabs.filter(t => t !== this._source) : tabs;
+      });
+    }
+    // The tab that stays open ends up selected anyway.
+    wrap("removeAllTabsBut", original => (tab, ...args) => {
+      if (this.viewing && tab && this.#workspaceOf(tab) === this.activeId) this.select(tab);
+      return original.call(browser, tab, ...args);
+    });
+    this._restoreBulkClose = () => undo.forEach(restore => restore());
+  }
+
+  #onTabSelect(tab, previous) {
     this.tools.selected(tab);
     if (this._switching) return;
+    const source = this._source;
+    this._source = null;
+    if (source && source === previous && this.#workspaceOf(source) !== this.activeId) {
+      // The other pane of a split page, or the replacement for a page that
+      // closed. The page changed, but nobody chose another workspace.
+      const pane = tab.splitview && tab.splitview === source.splitview;
+      if (pane) Store.setTabWorkspace(tab, this.#workspaceOf(source));
+      if (pane || (tab === this._heir && this.#workspaceOf(tab) !== this.activeId)) {
+        this._source = tab;
+        this.lastActiveByWs.set(this.#workspaceOf(tab), tab);
+        this.syncVisibility(tab);
+        this.syncVisibility(source);
+        this.#updateGroups([tab.group, source.group].filter(Boolean));
+        return;
+      }
+      // Its row was already hidden. Now Firefox can hide the tab as well.
+      this.syncVisibility(source);
+    }
     this.tree.reveal(tab);
     // Selecting a tab that lives in another workspace switches to that workspace.
-    const wid = Store.getTabWorkspace(tab) || Store.defaultId;
+    const wid = this.#workspaceOf(tab);
     if (wid !== this.activeId && Store.hasWorkspace(wid)) {
       this.#activate(wid, tab);
     } else {
@@ -700,6 +844,7 @@ export class WorkspacesController {
   #activate(wsId, tab) {
     this.lastActiveByWs.set(wsId, tab);
     this.activeId = wsId;
+    this._source = null;
     Store.setLastActiveId(wsId);
     this.applyVisibility();
     this.emit();
@@ -732,7 +877,8 @@ export class WorkspacesController {
 
     const active = this.gBrowser.selectedTab;
     let replacement = null;
-    if (wsId !== this.activeId && list.includes(active)) {
+    // The page behind a view has no row here to replace.
+    if (wsId !== this.activeId && list.includes(active) && !this.viewing) {
       replacement = this.#nextLoadedNeighbor(active, new Set(list)) || this.#freshTab(this.activeId);
       if (!replacement) return;
     }
@@ -853,7 +999,7 @@ export class WorkspacesController {
       if (!Store.hasWorkspace(id)) this.lastActiveByWs.delete(id);
     }
     if (!Store.hasWorkspace(this.activeId)) {
-      this.activeId = Store.defaultId;
+      this.activeId = this.#workspaceOf(this.gBrowser.selectedTab);
       Store.setLastActiveId(this.activeId);
     }
     this.#normalizeGroups();

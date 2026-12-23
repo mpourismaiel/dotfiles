@@ -71,7 +71,7 @@ workspace switch also closes it.
 Pins, folders and tabs slide in from the side of the workspace you chose:
 from the right for a later one, from the left for an earlier one. The title and
 count rise into place. This also applies to **Follow Firefox**, shortcuts
-and jumps from search. The tab is selected before the motion starts. Only
+and jumps from search. Any tab to select is selected before the motion starts. Only
 rows on screen move, the last one starts within 240 ms, and a new switch or a
 drag cancels the rest. The page, search field, Live Tabs, super-pins and dock
 stay still. Your system’s reduced motion setting turns it off.
@@ -190,9 +190,13 @@ These settings are Firefox profile preferences, separate from `workspaces.json`.
 - **Hide/show engine** over native tabs (`tab.hidden`) — tags every tab with its
   workspace via `SessionStore` custom values, so membership survives restarts.
 - **Switching** returns to the last selected tab if it is loaded, then tries
-  the nearest loaded tab in that workspace. An empty or fully unloaded
-  workspace gets one fresh tab. Explicit clicks and tab shortcuts can still
-  load a discarded page.
+  the nearest loaded tab in that workspace. If nothing is loaded, it reuses a
+  New Tab already in that workspace, waking it if necessary. Tabs in folded
+  branches don't count, so a visit never expands a branch. Explicit clicks and
+  tab shortcuts can still load a discarded page.
+- **Viewing** an empty or fully unloaded workspace without a New Tab opens and
+  wakes nothing. The sidebar lists its tabs with none selected, and the page you
+  came from stays in front. See [Viewing a workspace](#viewing-a-workspace).
 - **Closing the current tab** selects the next visible loaded tab below it,
   then searches upward. If neither exists, a fresh tab keeps the workspace
   open. Closing the last tab in the whole window follows Firefox's preference.
@@ -233,6 +237,25 @@ These settings are Firefox profile preferences, separate from `workspaces.json`.
   first; 9 = last); `Ctrl+Shift+1…9` switch workspace.
 - **Manage page** (`chrome://sine-workspaces/content/manage/manage.html`):
   create / rename / reorder / delete workspaces, set icon + container + rules.
+
+### Viewing a workspace
+
+Firefox always needs a selected tab. While you view a workspace without one,
+the page from the previous workspace stays selected and on screen. It keeps its
+workspace, folder and position, and its row stays out of the list on view.
+
+- Pick a row, use `Ctrl+1…9` or choose a search result to select a tab and end
+  the view. Choosing the page still in front, or switching back, returns to
+  its workspace.
+- `Ctrl+T`, the plus button and external links open at the end of the workspace
+  on view, in its default container. Links on the page itself stay with it.
+- The address bar, reload and `Ctrl+W` act on the page in front. Closing it
+  brings up its next loaded neighbor and keeps the view. If that workspace has
+  no other loaded tab, a tab opens or is reused in the workspace on view.
+- `Ctrl`, `Shift` or `Alt` with a click on a row, and Firefox's commands for
+  several tabs, leave the hidden page alone. Adding rows to a selection
+  selects one of them, which loads it.
+- Restarting Firefox during a view restores the page and its own workspace.
 
 ### Editing workspaces in Firefox Settings
 
@@ -346,8 +369,9 @@ fixtures, changes its preferences and temporarily maps the repository modules
 through a test loader. It opens normal and private test windows, checks
 Settings, rule editing, pin grids, palettes, font switching, container styles,
 split panes, fullscreen, tab filters, reading mode, nested tab drops, Live Tabs,
-super-pins, the ••• menu, switching motion and a snapshot round trip, then
-restarts Firefox to check session and appearance restore. It refuses to overwrite an existing loader. Keep personal profiles out of testing
+super-pins, the ••• menu, switching motion, viewing workspaces without a tab
+and a snapshot round trip, then restarts Firefox to check session and
+appearance restore. It refuses to overwrite an existing loader. Keep personal profiles out of testing
 and always specify a profile for `ffws` or `shoot.sh`.
 
 ### Manual deployment

@@ -2,8 +2,8 @@
 // @ignorecache
 // ==/UserScript==
 //
-// Entrance motion for a workspace switch. The engine has already selected and
-// revealed the real tabs by the time this runs, so motion is paint only: it
+// Entrance motion for a workspace switch. The engine has already revealed the
+// real tabs, and selected one if it could, so motion is paint only: it
 // never delays a selection, changes visibility or moves a tab.
 import Store from "./store.sys.mjs";
 

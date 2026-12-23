@@ -8,15 +8,19 @@ export async function run(win, c, strip, store) {
   };
   const asleep = t => t.hasAttribute("pending") && !t.linkedPanel;
   const fresh = (id = c.activeId) => c.newTabInWorkspace(id, { select: false });
+  // An ordinary page. Unloaded, it must not pass for a reusable New Tab.
+  const page = (id = c.activeId) => c.openTabs([{ url: "https://page.invalid/" }], { wsId: id, lazy: false })[0];
   const close = t => b.removeTab(t, { animate: false });
   const discard = t => b.discardBrowser(t, { forceDiscard: true });
 
   const home = b.selectedTab;
   const chips = [...strip.strip.children];
   c.switchTo("ws1");
-  const first = b.selectedTab;
-  const second = fresh();
-  check(first !== home && home.hidden, "empty workspace opens its own tab");
+  check(home.selected && c.viewing && !c.count("ws1"), "empty workspace opens without a tab");
+  const first = page();
+  const second = page();
+  b.selectedTab = first;
+  check(!c.viewing && home.hidden, "selecting a tab there hides the previous page");
   c.switchTo("ws0");
   check(discard(first) && asleep(first), "fixture has a discarded remembered tab");
   c.switchTo("ws1");
@@ -24,13 +28,14 @@ export async function run(win, c, strip, store) {
   c.switchTo("ws0");
   check(discard(second), "fixture has no loaded tabs in the destination");
   c.switchTo("ws1");
-  const fallback = b.selectedTab;
-  check(asleep(first) && asleep(second) && !fallback.group &&
-    c.count("ws1") === 3 && store.getTabWorkspace(fallback) === "ws1",
-    "all-unloaded switch creates just one standalone tab");
+  check(asleep(first) && asleep(second) && home.selected && c.viewing && c.count("ws1") === 2,
+    "all-unloaded switch opens nothing and wakes nothing");
+  const fallback = c.newTabInWorkspace("ws1");
+  check(fallback.selected && !fallback.group && c.count("ws1") === 3 &&
+    store.getTabWorkspace(fallback) === "ws1", "an explicit new tab stands alone");
   c.switchTo("ws0");
   c.switchTo("ws1");
-  check(b.selectedTab === fallback && c.count("ws1") === 3, "return visit reuses the fresh tab");
+  check(b.selectedTab === fallback && c.count("ws1") === 3, "return visit reuses the open tab");
 
   const middle = fresh();
   const after = fresh();
@@ -183,11 +188,13 @@ export async function run(win, c, strip, store) {
   check(!lazy.group && asleep(lazy) && lazy.hidden && src.selected && intact(),
     "scripted lazy open stays out of the selected folder and keeps focus");
   c.switchTo("ws5");
-  check(asleep(lazy) && !b.selectedTab.group && c.count("ws5") === 2,
-    "switch fallback is ungrouped even with insertAfterCurrent enabled");
-  const anchor = b.selectedTab;
-  const following = fresh();
-  const reordered = fresh();
+  check(asleep(lazy) && src.selected && c.viewing && c.count("ws5") === 1,
+    "a workspace with one sleeping page opens for viewing");
+  const anchor = await ctrlT();
+  check(!anchor.group && intact() && store.getTabWorkspace(anchor) === "ws5" && c.count("ws5") === 2,
+    "Ctrl+T there is ungrouped even with insertAfterCurrent enabled");
+  const following = page();
+  const reordered = page();
   b.moveTabAfter(reordered, anchor);
   close(anchor);
   check(reordered.selected && !following.selected, "close respects a last-moment reorder");
@@ -195,8 +202,8 @@ export async function run(win, c, strip, store) {
   c.unloadWorkspace("ws5");
   check(asleep(reordered) && asleep(following), "workspace unload discards background peers");
   for (let i = 0; i < 10; i++) c.switchTo(i % 2 ? "ws0" : "ws5");
-  check([lazy, reordered, following].every(asleep) && c.count("ws5") === 4 &&
-    src.selected && intact(), "rapid switching never wakes lazy tabs or duplicates the fallback");
+  check([lazy, reordered, following].every(asleep) && c.count("ws5") === 3 &&
+    src.selected && intact(), "rapid switching never wakes lazy tabs or opens new ones");
   check(chips.every((chip, i) => chip === strip.strip.children[i] &&
     chip.hasAttribute("active") === (i === 0) &&
     Number(chip.lastElementChild.getAttribute("value")) === c.count("ws" + i)),

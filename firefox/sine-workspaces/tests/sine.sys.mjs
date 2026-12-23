@@ -65,6 +65,8 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
           }
           dump("SW PASS Firefox restart restores the profile appearance\n");
           const [root, child, anchor] = c.orderedTabs("ws7");
+          if (c.activeId !== "ws7" || c.viewing || c.count("ws3")) throw new Error("A view survived the restart");
+          dump("SW PASS quitting while viewing restores the selected page with its workspace\n");
           if (!c.superPins.has(child) || !restoredStrip.media.section.querySelector("[data-super-pinned]")) {
             throw new Error("Missing super-pin after Firefox restart");
           }
@@ -105,6 +107,8 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         strip.build();
         shortcuts.attach();
         dump("SW START Firefox " + Services.appinfo.version + " with vertical tabs\n");
+        const { runViewing } = ChromeUtils.importESModule("chrome://userscripts/content/viewing.sys.mjs");
+        await runViewing(win, controller, strip, Store);
         await run(win, controller, strip, Store);
         const { runFeatures } = ChromeUtils.importESModule("chrome://userscripts/content/features.sys.mjs");
         await runFeatures(win, controller, strip, Store);
@@ -147,6 +151,9 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         Services.prefs.setStringPref("sine-workspaces.container-indicator", "circle");
         Services.prefs.setStringPref("sine-workspaces.live-tabs", "capture");
         Services.prefs.setIntPref("browser.startup.page", 3);
+        // Quit from a view. The restart below must bring back the page itself.
+        controller.switchTo("ws3");
+        if (!controller.viewing || !anchor.selected || controller.count("ws3")) throw new Error("Missing view before quitting");
         shortcuts.detach();
         strip.destroy();
         controller.destroy();

@@ -58,15 +58,17 @@ export function runSelfTest(win, controller, strip) {
       return;
     }
 
-    // 3. Switch to the 2nd workspace (empty → cascade should open a fresh tab).
+    // 3. Switch to the 2nd workspace. An empty one opens for viewing, without a tab.
     const targetId = wss[1].id;
+    const before = win.gBrowser.tabs.length;
     controller.switchTo(targetId);
     const afterSwitch = snapshot(controller);
     console.log(`${P} after switchTo(${targetId}) ${JSON.stringify(afterSwitch)}`);
     const ok1 =
       afterSwitch.active === targetId &&
       afterSwitch.visible === afterSwitch.counts[targetId] &&
-      afterSwitch.visible >= 1;
+      win.gBrowser.tabs.length === before &&
+      (afterSwitch.visible >= 1 || controller.viewing);
     console.log(`${P} switch+isolation ${ok1 ? "PASS" : "FAIL"}`);
 
     // 4. Switch back to the first workspace; its tabs should reappear.
@@ -101,8 +103,8 @@ export function runSelfTest(win, controller, strip) {
       console.log(`${P} pinned-tab test skipped (no eligible tab)`);
     }
 
-    // 6. A visible tab alone isn't enough. Verify that every original tab
-    // stays asleep and exactly one fresh tab wins the selection.
+    // 6. Verify that a fully unloaded workspace opens no tab and wakes nothing
+    // but a New Tab it already had.
     controller.switchTo(firstId);
     const originals = controller.orderedTabs(targetId);
     for (const tt of originals) {
@@ -113,10 +115,9 @@ export function runSelfTest(win, controller, strip) {
     controller.switchTo(targetId);
     const s6 = snapshot(controller);
     const selected = win.gBrowser.selectedTab;
-    const ok4 = s6.active === targetId && Store.getTabWorkspace(selected) === targetId &&
-      originals.length > 0 && !originals.includes(selected) &&
-      s6.counts[targetId] === originals.length + 1 &&
-      originals.every(t => t.hasAttribute("pending") && !t.linkedPanel);
+    const ok4 = s6.active === targetId && s6.counts[targetId] === originals.length &&
+      controller.viewing !== originals.includes(selected) &&
+      originals.every(t => t === selected || !controller.isLoaded(t));
     console.log(`${P} unloaded-switch ${JSON.stringify(s6)} ${ok4 ? "PASS" : "FAIL"}`);
     controller.switchTo(firstId);
 
