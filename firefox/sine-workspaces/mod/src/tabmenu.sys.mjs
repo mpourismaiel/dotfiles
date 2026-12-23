@@ -2,7 +2,7 @@
 // @ignorecache
 // ==/UserScript==
 //
-// sine-workspaces — workspace and branch commands on the native tab context menu.
+// sine-workspaces — workspace, super-pin and branch commands on the native tab context menu.
 //
 // Firefox blocks dragging tabs out of the tab strip onto the toolbar, so this is
 // the way to move tabs between workspaces: right-click a tab (or a multi-selection)
@@ -59,6 +59,13 @@ export class WorkspaceTabMenu {
     this.stopWatching = watchTabs(this.win, Store);
     this.menu = menu;
     this.popup = popup;
+    this.superPin = this.doc.createXULElement("menuitem");
+    this.superPin.id = "sine-ws-super-pin";
+    this.superPin.addEventListener("command", () => {
+      const tabs = this.#targetTabs();
+      this.controller.setSuperPinned(tabs, !tabs.every(tab => this.controller.superPins.has(tab)));
+    });
+    menu.before(this.superPin);
     this.branchMenu = this.doc.createXULElement("menu");
     this.branchMenu.id = "sine-ws-branch";
     this.branchPopup = this.doc.createXULElement("menupopup");
@@ -87,6 +94,11 @@ export class WorkspaceTabMenu {
     while (this.popup.firstChild) this.popup.firstChild.remove();
 
     const tabs = this.#targetTabs();
+    const pinned = tabs.every(tab => this.controller.superPins.has(tab));
+    this.superPin.hidden = !tabs.length;
+    this.superPin.setAttribute("label", pinned
+      ? (tabs.length === 1 ? "Remove super-pin" : "Remove super-pins")
+      : (tabs.length === 1 ? "Super-pin tab" : `Super-pin ${tabs.length} tabs`));
     this.rename.hidden = tabs.length !== 1;
     this.#branch(tabs);
     this.menu.setAttribute(
@@ -159,6 +171,7 @@ export class WorkspaceTabMenu {
     this.stopWatching?.();
     this.rename?.remove();
     this.menu?.remove();
+    this.superPin?.remove();
     this.branchMenu?.remove();
   }
 }

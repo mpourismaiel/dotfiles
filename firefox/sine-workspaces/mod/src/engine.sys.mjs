@@ -39,6 +39,7 @@ export class WorkspacesController {
     this.tools = new WorkspaceTools(this);
     this.snapshots = new WorkspaceSnapshots(this);
     this.activeId = null;
+    this.superPins = new Set();
     this.lastActiveByWs = new Map(); // wsId -> tab (remembered active tab)
     this.listeners = new Set();
     // Keep the original selection until the first real navigation, in case
@@ -77,7 +78,10 @@ export class WorkspacesController {
     // external tab created before we wired up) into the ACTIVE workspace, so
     // they stay visible instead of being hidden away in the default one.
     for (const tab of this.gBrowser.tabs) {
-      if (!Store.getTabWorkspace(tab)) Store.setTabWorkspace(tab, this.activeId);
+      if (Store.isSuperPinned(tab)) this.superPins.add(tab);
+      const id = Store.getTabWorkspace(tab);
+      if (!id) Store.setTabWorkspace(tab, this.activeId);
+      else if (!Store.hasWorkspace(id)) Store.setTabWorkspace(tab, Store.defaultId);
     }
     Store.setLastActiveId(this.activeId);
 
@@ -95,6 +99,8 @@ export class WorkspacesController {
     c.removeEventListener("TabClose", this._boundHandlers.close);
     c.removeEventListener("TabSelect", this._boundHandlers.select);
     c.removeEventListener("TabGrouped", this._boundHandlers.grouped);
+    c.removeEventListener("SSTabRestoring", this._boundHandlers.restore);
+    this.superPins.clear();
     this._restoreAddTab?.();
     this._restoreRemoveTab?.();
     if (this._tabsProgress) this.gBrowser.removeTabsProgressListener(this._tabsProgress);
@@ -109,6 +115,15 @@ export class WorkspacesController {
     // Firefox dispatches TabGrouped on the GROUP (bubbling) with the tab in
     // `detail` — see tab.js #updateOnTabGrouped.
     this._boundHandlers.grouped = (e) => this.#onTabGrouped(e.detail);
+    this._boundHandlers.restore = ({ target: tab }) => {
+      if (!tab.isOpen) return;
+      const pinned = Store.isSuperPinned(tab);
+      if (this.superPins.has(tab) === pinned) return;
+      if (pinned) this.superPins.add(tab);
+      else this.superPins.delete(tab);
+      this.emit();
+    };
+    c.addEventListener("SSTabRestoring", this._boundHandlers.restore);
     c.addEventListener("TabOpen", this._boundHandlers.open);
     c.addEventListener("TabClose", this._boundHandlers.close);
     c.addEventListener("TabSelect", this._boundHandlers.select);
@@ -190,6 +205,18 @@ export class WorkspacesController {
 
   count(wsId) {
     return this.#tabsFor(wsId).length;
+  }
+
+  // Super-pins are shortcuts. Keep native pinning, order, grouping, and
+  // whether the tab has a loaded browser independent of this setting.
+  setSuperPinned(tabs, enabled) {
+    for (const tab of tabs) {
+      if (!tab.isOpen || tab.container !== this.gBrowser.tabContainer || this.superPins.has(tab) === enabled) continue;
+      Store.setSuperPinned(tab, enabled);
+      if (enabled) this.superPins.add(tab);
+      else this.superPins.delete(tab);
+    }
+    this.emit();
   }
 
   // Public, ordered (pinned-first) view of a workspace's tabs — used by shortcuts.
@@ -480,6 +507,7 @@ export class WorkspacesController {
       return;
     }
     if (Store.getTabWorkspace(tab)) {
+      if (Store.isSuperPinned(tab)) this.superPins.add(tab);
       this.tree.scheduleRestore();
       this.emit();
       return;
@@ -554,6 +582,10 @@ export class WorkspacesController {
     });
     if (!newTab) return null;
     if (local) this.tree.replace(tab, newTab);
+    if (this.superPins.has(tab)) {
+      Store.setSuperPinned(newTab, true);
+      this.superPins.add(newTab);
+    }
     if (tab.selected) this.gBrowser.selectedTab = newTab;
     this.gBrowser.removeTab(tab, { animate: false, skipSessionStore: true });
     return newTab;
@@ -587,6 +619,7 @@ export class WorkspacesController {
   }
 
   #onTabClose(tab) {
+    this.superPins.delete(tab);
     this.tree.remove(tab);
     this.lastActiveByWs.forEach((v, k) => {
       if (v === tab) this.lastActiveByWs.delete(k);
@@ -810,9 +843,19 @@ export class WorkspacesController {
     this.emit();
   }
 
-  // Called when the config changes on disk (Manage page edits).
+  // Keep open tabs accessible when their workspace was removed in Settings.
   onConfigReloaded() {
-    if (!Store.hasWorkspace(this.activeId)) this.activeId = Store.defaultId;
+    for (const tab of this.gBrowser.tabs) {
+      const id = Store.getTabWorkspace(tab);
+      if (id && !Store.hasWorkspace(id)) Store.setTabWorkspace(tab, Store.defaultId);
+    }
+    for (const id of this.lastActiveByWs.keys()) {
+      if (!Store.hasWorkspace(id)) this.lastActiveByWs.delete(id);
+    }
+    if (!Store.hasWorkspace(this.activeId)) {
+      this.activeId = Store.defaultId;
+      Store.setLastActiveId(this.activeId);
+    }
     this.#normalizeGroups();
     this.applyVisibility();
     this.emit();

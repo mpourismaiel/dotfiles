@@ -54,6 +54,7 @@ export class WorkspaceSnapshots {
         return {
           url: supported(url) ? url : "about:blank", title: tab.label,
           userContextId: tab.userContextId, pinned: tab.pinned, folder: folders.indexOf(tab.group),
+          superPinned: this.c.superPins.has(tab),
           parent: indices.get(tree.parent(tab)) ?? -1, folded: tree.folded(tab),
         };
       }),
@@ -133,6 +134,8 @@ export class WorkspaceSnapshots {
       }
       tree.render();
       this.c.applyVisibility();
+      const favorites = tabs.filter((_, i) => data.tabs[i].superPinned === true);
+      if (favorites.length) this.c.setSuperPinned(favorites, true);
       await Store.addWorkspace(ws);
     } catch (e) {
       for (const t of this.c.orderedTabs(ws.id)) {

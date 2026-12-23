@@ -45,6 +45,12 @@ export class WorkspacesStrip {
     this.strip.setAttribute("align", "center");
 
     this.#buildMenu();
+    // Firefox matches ::part(items-wrapper) on the pinned scrollbox only
+    // from the browser document, not from Sine's user stylesheet.
+    this.pinSheet = this.doc.createElementNS("http://www.w3.org/1999/xhtml", "link");
+    this.pinSheet.rel = "stylesheet";
+    this.pinSheet.href = "chrome://sine-workspaces/content/styles/pin-grid.css";
+    this.doc.documentElement.append(this.pinSheet);
     this.frame = new WorkspaceFrame(this);
     this.media = new TabMedia(this);
     this._stopAppearance = Appearance.observe(id => this.#applyLook(id));
@@ -67,20 +73,16 @@ export class WorkspacesStrip {
   // rearranges/breaks on Firefox updates. Returns true once attached.
   #place() {
     if (!this.strip) return false;
-    if (this.strip.isConnected) {
-      this.frame.mount();
-      return true;
-    }
-
     const tabsHost = this.doc.getElementById("tabbrowser-tabs");
     const pinned = this.doc.getElementById("pinned-tabs-container");
     if (tabsHost && pinned && pinned.parentNode === tabsHost) {
-      // #tabbrowser-tabs already holds several non-tab children (drop indicators,
-      // promo card, splitter), so one more sibling is fine.
-      tabsHost.insertBefore(this.strip, pinned);
+      const { section } = this.media;
+      if (section.nextElementSibling !== pinned) tabsHost.insertBefore(section, pinned);
+      if (this.strip.nextElementSibling !== section) tabsHost.insertBefore(this.strip, section);
       this.frame.mount();
       return true;
     }
+    if (this.strip.isConnected) return true;
 
     // Fallback (no vertical tabs / anchor not ready): the old nav-bar placement,
     // right-aligned before the right-hand toolbar cluster.
@@ -107,7 +109,7 @@ export class WorkspacesStrip {
     const reattach = () => {
       if (this._reattachQueued || !this.strip) return;
       if (this.strip.isConnected && this.strip.parentNode.id === "tabbrowser-tabs" &&
-          this.frame.attached) return;
+          this.media.section.isConnected && this.frame.attached) return;
       this._reattachQueued = true;
       this.win.requestAnimationFrame(() => {
         this._reattachQueued = false;
@@ -119,7 +121,8 @@ export class WorkspacesStrip {
         // but the sidebar anchor has since become available.
         const parkedInFallback =
           this.strip.isConnected && this.strip.parentNode !== tabsHost;
-        if (!this.strip.isConnected || !this.frame.attached || (sidebarReady && parkedInFallback)) {
+        if (!this.strip.isConnected || !this.frame.attached ||
+            (sidebarReady && (parkedInFallback || !this.media.section.isConnected))) {
           if (sidebarReady && parkedInFallback) this.strip.remove();
           this.#place();
         }
@@ -136,9 +139,14 @@ export class WorkspacesStrip {
     if (this._unsub) this._unsub();
     this._stopAppearance?.();
     this._stopPreferences?.();
+    this.pinSheet?.remove();
     this.media?.destroy();
     this.doc.documentElement.removeAttribute("sine-rounded");
     this.doc.documentElement.removeAttribute("sine-container-indicator");
+    delete this.doc.documentElement.dataset.sinePins;
+    this.doc.documentElement.removeAttribute("sine-square-pins");
+    this.doc.documentElement.style.removeProperty("--sw-pin-columns");
+    this.doc.documentElement.style.removeProperty("--sw-pin-min");
     delete this.doc.documentElement.dataset.sinePalette;
     delete this.doc.documentElement.dataset.sineFont;
     this.doc.documentElement.style.removeProperty("--sw-font-size");
@@ -163,12 +171,20 @@ export class WorkspacesStrip {
     this.doc.documentElement.toggleAttribute("sine-rounded", rounded);
     check(this.roundedItem, rounded);
     const indicator = Appearance.indicator;
+    const liveTabs = Appearance.liveTabs;
+    this.media.setMode(liveTabs);
     this.doc.documentElement.setAttribute("sine-container-indicator", indicator);
+    const root = this.doc.documentElement;
+    root.dataset.sinePins = Appearance.pinStyle;
+    root.toggleAttribute("sine-square-pins", !!Appearance.columns);
+    root.style.setProperty("--sw-pin-columns", Appearance.columns);
+    root.style.setProperty("--sw-pin-min", Appearance.pinSize + "px");
     this.paletteMenu.disabled = id === "native";
     const follow = Appearance.followTheme;
     check(this.followItem, follow);
     const selected = {
       "sine-ws-look": id, "sine-ws-indicator": indicator, "sine-ws-palette": Appearance.palette,
+      "sine-ws-live-tabs": liveTabs,
       "sine-ws-family": Appearance.family, "sine-ws-size": String(Appearance.size),
     };
     for (const item of this.lookPopup.querySelectorAll('menuitem[type="radio"]')) {
@@ -203,6 +219,9 @@ export class WorkspacesStrip {
     const manage = this.doc.createXULElement("menuitem");
     manage.setAttribute("label", "Manage workspaces…");
     manage.addEventListener("command", () => this.openManage());
+    const settings = this.doc.createXULElement("menuitem");
+    settings.setAttribute("label", "Workspace settings…");
+    settings.addEventListener("command", () => this.win.openPreferences("paneWorkspaces"));
 
     const search = this.doc.createXULElement("menuitem");
     search.setAttribute("label", "Find a tab…");
@@ -260,10 +279,12 @@ export class WorkspacesStrip {
     radios(fontPopup, "sine-ws-size", Appearance.sizes, px => { Appearance.size = px; });
     radios(submenu("Container indicator"), "sine-ws-indicator", Appearance.indicators,
       id => { Appearance.indicator = id; });
+    radios(submenu("Live Tabs"), "sine-ws-live-tabs", Appearance.liveTabModes,
+      mode => { Appearance.liveTabs = mode; });
     this.roundedItem = checkbox("Round website corners", () => { Appearance.rounded = !Appearance.rounded; });
     this.lookPopup.append(this.roundedItem);
     looks.append(this.lookPopup);
-    menu.append(search, unload, save, library, looks, manage);
+    menu.append(search, unload, save, library, looks, settings, manage);
     popupset.appendChild(menu);
   }
 

@@ -11,7 +11,8 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
   Services.prefs.setBoolPref("browser.shell.checkDefaultBrowser", false);
   const restart = Services.env.get("SINE_WORKSPACES_RESTART") === "1";
   const resetAppearance = () => {
-    for (const key of ["appearance", "rounded-websites", "container-indicator", "font.follow-theme", "font.size", "font.family"]) {
+    for (const key of ["appearance", "rounded-websites", "container-indicator", "font.follow-theme", "font.size", "font.family",
+      "pins.style", "pins.columns", "pins.size", "live-tabs"]) {
       Services.prefs.clearUserPref("sine-workspaces." + key);
     }
     for (const pref of Services.prefs.getChildList("sine-workspaces.palette.")) Services.prefs.clearUserPref(pref);
@@ -53,11 +54,18 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
           if (chrome.dataset.sineLook !== "porcelain-dark" || !chrome.hasAttribute("sine-rounded") ||
               chrome.dataset.sinePalette !== "iris" || chrome.dataset.sineFont !== "plex" ||
               chrome.style.getPropertyValue("--sw-font-size") !== "15px" ||
-              chrome.getAttribute("sine-container-indicator") !== "gradient" || !win.document.querySelector(".sw-heading")) {
+              chrome.dataset.sinePins !== "filled" || chrome.style.getPropertyValue("--sw-pin-columns") !== "4" ||
+              chrome.style.getPropertyValue("--sw-pin-min") !== "48px" ||
+              chrome.getAttribute("sine-container-indicator") !== "circle" || !win.document.querySelector(".sw-heading") ||
+              load("store").Appearance.liveTabs !== "capture") {
             throw new Error("Missing appearance after restart");
           }
           dump("SW PASS Firefox restart restores the profile appearance\n");
           const [root, child, anchor] = c.orderedTabs("ws7");
+          if (!c.superPins.has(child) || !restoredStrip.media.section.querySelector("[data-super-pinned]")) {
+            throw new Error("Missing super-pin after Firefox restart");
+          }
+          dump("SW PASS Firefox restores a super-pin on a sleeping nested tab\n");
           if (!anchor?.selected || !c.tree.folded(root) || c.tree.parent(child) !== root ||
               !child.hidden || c.isLoaded(child) || root.hidden) {
             throw new Error("Missing parked branch after Firefox restart " + JSON.stringify(b.tabs.map(t =>
@@ -65,6 +73,10 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
           }
           c.tree.toggle(root);
           if (child.hidden || c.isLoaded(child)) throw new Error("Restarted branch did not unfold lazily");
+          c.tree.toggle(root);
+          restoredStrip.media.section.querySelector("[data-super-pinned] .sine-live-jump").click();
+          if (!child.selected || child.hidden || c.tree.folded(root)) throw new Error("Restored super-pin did not reveal its tab");
+          dump("SW PASS a restored super-pin opens the original tab inside a parked branch\n");
           if (Store.nickname(root) !== "Saved parent") throw new Error("Missing nickname after restart");
           dump("SW PASS Firefox restart restores the parked tab's nickname\n");
           restoredStrip.destroy();
@@ -99,6 +111,8 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         await runAppearance(win, controller, strip);
         const { runMedia } = ChromeUtils.importESModule("chrome://userscripts/content/media.sys.mjs");
         await runMedia(win, controller, strip);
+        const { runTreeDrag } = ChromeUtils.importESModule("chrome://userscripts/content/tree-drag.sys.mjs");
+        await runTreeDrag(win, controller, strip);
         // Firefox prunes empty new-tab pages from a saved session.
         const base = Services.env.get("SW_DUPLICATE_URL");
         const [root, anchor] = controller.openTabs([
@@ -115,17 +129,23 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         controller.select(anchor);
         await new Promise(resolve => win.setTimeout(resolve, 200));
         controller.tree.unload(root, true);
+        controller.setSuperPinned([controller.tree.branch(root)[1]], true);
         Services.prefs.setStringPref("sine-workspaces.appearance", "porcelain-dark");
         Services.prefs.setStringPref("sine-workspaces.palette.porcelain-dark", "iris");
         Services.prefs.setBoolPref("sine-workspaces.font.follow-theme", false);
         Services.prefs.setStringPref("sine-workspaces.font.family", "plex");
         Services.prefs.setIntPref("sine-workspaces.font.size", 15);
+        Services.prefs.setStringPref("sine-workspaces.pins.style", "filled");
+        Services.prefs.setIntPref("sine-workspaces.pins.columns", 4);
+        Services.prefs.setIntPref("sine-workspaces.pins.size", 48);
         Services.prefs.setBoolPref("sine-workspaces.rounded-websites", true);
-        Services.prefs.setStringPref("sine-workspaces.container-indicator", "gradient");
+        Services.prefs.setStringPref("sine-workspaces.container-indicator", "circle");
+        Services.prefs.setStringPref("sine-workspaces.live-tabs", "capture");
         Services.prefs.setIntPref("browser.startup.page", 3);
         shortcuts.detach();
         strip.destroy();
         controller.destroy();
+        if (win.document.querySelector(".sine-live-tabs")) throw new Error("Live Tabs survived strip teardown");
         if (b.addTab !== addTab || b.removeTab !== removeTab) {
           throw new Error("Browser methods were not restored");
         }

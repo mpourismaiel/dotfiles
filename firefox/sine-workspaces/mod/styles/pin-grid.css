@@ -1,0 +1,17 @@
+/* Use the same inset as regular tabs. Auto-fill keeps empty columns in a
+   short row. Round down only the track minimum so fractional widths never
+   cost a column, then let 1fr distribute every remaining pixel. */
+:root[sine-square-pins]:not([sine-reading]) #tabbrowser-tabs[orient="vertical"][expanded] {
+  & #pinned-tabs-container::part(items-wrapper) {
+    display: grid !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    padding: 3px var(--tab-margin-inline-inner) !important;
+    align-content: start !important;
+    gap: var(--sw-pin-gap) !important;
+    --sw-pin-track: calc((100% + var(--sw-pin-gap)) / var(--sw-pin-columns) - var(--sw-pin-gap));
+    grid-template-columns: repeat(auto-fill,
+      minmax(max(var(--sw-pin-min), round(down, var(--sw-pin-track), 1px)), 1fr)) !important;
+    grid-auto-rows: auto !important;
+  }
+}

@@ -131,6 +131,18 @@ export async function runAppearance(win, c, strip) {
   await wait(120);
   const box = (t, selector) => rect(t.querySelector(selector));
   const line = ".tab-context-line";
+  const circle = tab => css(tab.querySelector(".tab-icon-stack"), "::before");
+  const centeredCircle = tab => {
+    const disk = circle(tab);
+    const icon = box(tab, ".tab-icon-image");
+    const stack = box(tab, ".tab-icon-stack");
+    const offset = new win.DOMMatrixReadOnly(disk.transform);
+    return !box(tab, line).width && disk.pointerEvents === "none" &&
+      disk.borderRadius === "50%" && disk.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+      parseFloat(disk.width) === icon.width + 6 && parseFloat(disk.height) === icon.height + 6 &&
+      Math.abs(stack.left + parseFloat(disk.left) + offset.e - icon.left + 3) < .1 &&
+      Math.abs(stack.top + parseFloat(disk.top) + offset.f - icon.top + 3) < .1;
+  };
   const iconGap = tab => box(tab, ".tab-icon-stack").left - box(tab, line).right;
   const opacity = (tab, selector) => Number(css(tab.querySelector(selector)).opacity);
   Services.prefs.setStringPref("sine-workspaces.palette.copper", "unknown");
@@ -194,6 +206,13 @@ export async function runAppearance(win, c, strip) {
       [first, second].every(tab => tint(tab).includes("linear-gradient") && tint(tab).includes("100px")) &&
       tint(pin).includes("radial-gradient"),
       id + " limits the tint on ordinary rows and centers the pinned tint");
+    const titleLeft = rect(title).left;
+    const pinColor = css(pin.querySelector(line)).backgroundColor;
+    theme("circle");
+    check([first, second, third, pin].every(centeredCircle) &&
+      circle(pin).backgroundColor === pinColor && circle(parent).content === "none" &&
+      !tint(pin).includes("radial-gradient") && rect(title).left === titleLeft,
+      id + " centers the container circle on pinned and nested favicons without shifting titles or tinting ordinary tabs");
     theme("line");
   }
   const left = add(), right = add();
@@ -205,6 +224,10 @@ export async function runAppearance(win, c, strip) {
   check(split.group === folder && box(first, ".tab-group-line").left === box(left, ".tab-group-line").left &&
     [left, right].every(t => iconGap(t) === 8),
     "grouped split tabs keep the folder guide aligned and the same compact icon spacing");
+  theme("circle");
+  check([left, right].every(centeredCircle), "container circles stay centered on each grouped split favicon");
+  theme("line");
+  check(circle(left).content === "none" && box(left, line).width, "switching back to line removes the circle");
   const divider = b.tabpanels.querySelector(".split-view-splitter");
   const panel = tab => surface(tab).closest(".split-view-panel");
   check([left, right].every(t => isRounded(surface(t)) && css(panel(t)).borderRadius === "16px") &&
@@ -234,4 +257,99 @@ export async function runAppearance(win, c, strip) {
   for (const t of [first, second, third, pin, left, right]) b.removeTab(t, { animate: false, skipSessionStore: true });
   if (!expanded) host.removeAttribute("expanded");
   theme("native");
+  await checkPins(win, c, Appearance, wait, check);
+}
+
+async function checkPins(win, c, appearance, wait, check) {
+  const b = win.gBrowser, previous = b.selectedTab;
+  const sidebar = win.SidebarController;
+  const main = sidebar.sidebarMain;
+  const width = main.style.width, expanded = sidebar._state.launcherExpanded;
+  const custom = main.getAttribute("customWidth");
+  const rect = node => node.getBoundingClientRect();
+  const pins = Array.from({ length: 7 }, () => b.addTrustedTab("about:blank",
+    { inBackground: true, userContextId: 2, skipAnimation: true }));
+  const [sleeping] = c.openTabs([{ url: "https://pin.invalid/sleeping", title: "Sleeping pin" }], { wsId: c.activeId });
+  pins.push(sleeping);
+  const background = tab => tab.querySelector(".tab-background");
+  const paint = tab => win.getComputedStyle(background(tab)).backgroundColor;
+  const grid = columns => {
+    // A previous snapshot fixture also has a pin in this workspace.
+    const container = win.document.getElementById("pinned-tabs-container");
+    const visible = [...container.querySelectorAll(".tabbrowser-tab")].filter(t => rect(t).width);
+    const area = rect(b.tabContainer.querySelector(".sw-searchbar") ||
+      win.document.getElementById("vertical-pinned-tabs-splitter"));
+    const size = (area.width - 6 * (columns - 1)) / columns;
+    const near = (a, b) => Math.abs(a - b) < .1;
+    return visible.length > 0 && visible.every((t, index) => {
+      const tile = rect(background(t));
+      return near(tile.left, area.left + (index % columns) * (size + 6)) &&
+        near(tile.top, rect(visible[0]).top + Math.floor(index / columns) * (size + 6)) &&
+        near(tile.width, size) && near(tile.height, size) &&
+        near(rect(t).width, size) && near(rect(t).height, size);
+    });
+  };
+  try {
+    sidebar._state.launcherExpanded = true;
+    await wait(200);
+    main.style.width = "348px";
+    main.setAttribute("customWidth", "true");
+    for (const tab of pins) b.pinTab(tab);
+    c.select(pins[2]);
+    appearance.value = "porcelain-dark";
+    await wait(300);
+    check(grid(6), "six square pins fill the tab area and align with the search bar");
+    main.style.width = "398px";
+    await wait(200);
+    check(grid(6) && rect(pins[0]).width === 57, "resizing Porcelain grows six pins to 57 px with 13 px side insets");
+    const idle = paint(pins[0]);
+    win.InspectorUtils.addPseudoClassLock(pins[0], ":hover");
+    await wait(200);
+    check(new Set([idle, paint(pins[0]), paint(pins[2]), paint(sleeping)]).size === 4 && !c.isLoaded(sleeping),
+      "framed pin idle, hover, selected and sleeping states have distinct fills");
+    win.InspectorUtils.removePseudoClassLock(pins[0], ":hover");
+    appearance.columns = 4;
+    appearance.pinSize = 48;
+    appearance.pinStyle = "filled";
+    appearance.indicator = "gradient";
+    for (const [id] of appearance.choices) {
+      appearance.value = id;
+      await wait(60);
+      check(grid(4) && win.getComputedStyle(background(pins[1])).backgroundImage.includes("radial-gradient"),
+        id + " fits four square pins to its inner width and retains the container gradient");
+    }
+    appearance.value = "graphite";
+    appearance.pinStyle = "minimal";
+    appearance.columns = 6;
+    appearance.pinSize = 36;
+    main.style.width = "229px";
+    await wait(250);
+    check(grid(4) && !c.isLoaded(sleeping), "narrow Graphite rail wraps square pins without waking them");
+    appearance.pinSize = 48;
+    check(grid(3), "raising the minimum wraps pins to three equal squares");
+    for (const pin of pins.slice(2)) b.unpinTab(pin);
+    appearance.pinSize = 32;
+    main.style.width = "348px";
+    await wait(250);
+    check(grid(6), "a partial first row keeps the same column width and starts at the tab edge");
+    main.style.removeProperty("width");
+    main.removeAttribute("customWidth");
+    sidebar._state.launcherExpanded = false;
+    await wait(350);
+    check(!b.tabContainer.hasAttribute("expanded") && rect(pins[0]).top < rect(pins[1]).top,
+      "collapsing the sidebar returns to one column at " + rect(main).width + "px");
+  } finally {
+    win.InspectorUtils.removePseudoClassLock(pins[0], ":hover");
+    c.select(previous);
+    for (const pin of pins) b.removeTab(pin, { animate: false, skipSessionStore: true });
+    sidebar._state.launcherExpanded = expanded;
+    main.style.width = width;
+    if (custom === null) main.removeAttribute("customWidth");
+    else main.setAttribute("customWidth", custom);
+    appearance.value = "native";
+    appearance.indicator = "line";
+    appearance.pinStyle = "framed";
+    appearance.columns = 6;
+    appearance.pinSize = 32;
+  }
 }

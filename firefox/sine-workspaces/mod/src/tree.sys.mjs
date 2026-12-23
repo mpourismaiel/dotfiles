@@ -6,6 +6,7 @@
 // trees need records. Persist stable IDs, never native indexes or tab objects.
 import Store from "./store.sys.mjs";
 import { hasCaptureSession } from "./media.sys.mjs";
+import { TreeDrag } from "./tree-drag.sys.mjs";
 
 export class TabTree {
   constructor(controller) {
@@ -36,12 +37,14 @@ export class TabTree {
 
   init() {
     this.restore();
+    this.drag = new TreeDrag(this);
     for (const type of ["TabMove", "TabPinned", "SSTabRestoring"]) {
       this.b.tabContainer.addEventListener(type, this.onEvent);
     }
   }
 
   destroy() {
+    this.drag?.destroy();
     for (const type of ["TabMove", "TabPinned", "SSTabRestoring"]) {
       this.b.tabContainer.removeEventListener(type, this.onEvent);
     }
@@ -162,6 +165,29 @@ export class TabTree {
       if (node.parent && moving.has(tab) !== moving.has(node.parent)) this.link(tab, null);
     }
     this.render();
+  }
+
+  // Commit physical order and parentage together. The normal TabMove
+  // heuristic would otherwise undo explicit sibling and top-level drops.
+  moveBranch(tab, { anchor, before, parent }) {
+    const branch = this.branch(tab);
+    const ws = this.c.activeId;
+    const ordinary = t => t.isOpen && !t.pinned && !t.splitview &&
+      Store.getTabWorkspace(t) === ws;
+    if (!branch.every(ordinary) || branch.includes(anchor) || branch.includes(parent) ||
+        (parent && !ordinary(parent)) || (anchor && anchor.localName !== "tab-group" && !ordinary(anchor))) return;
+    this.muted = true;
+    try {
+      for (const t of branch) this.moves.delete(t);
+      if (before) this.b.moveTabsBefore(branch, anchor);
+      else this.b.moveTabsAfter(branch, anchor);
+      if (parent) this.node(parent).folded = false;
+      if (this.parent(tab) !== parent) this.link(tab, parent);
+    } finally {
+      this.muted = false;
+    }
+    this.render();
+    this.c.emit();
   }
 
   finishMoves() {

@@ -2,6 +2,7 @@
    outside the miniature previews, even when the sidebar is dark. */
 @import url("chrome://sine-workspaces/content/styles/palettes.css");
 @import url("chrome://sine-workspaces/content/styles/font-controls.css");
+@import url("chrome://sine-workspaces/content/styles/pins.css");
 
 #sine-ws-settings {
   --sw-rule: color-mix(in srgb, currentColor 18%, transparent);
@@ -34,7 +35,7 @@
     border-radius: 12px;
     cursor: pointer;
   }
-  & label:has([value="native"]) { grid-column: 1 / -1; }
+  & label:has(input[value="native"]) { grid-column: 1 / -1; }
   & label:hover { background-color: color-mix(in srgb, currentColor 4%, transparent); }
   & label:has(:checked) {
     background-color: color-mix(in srgb, var(--sw-choice) 6%, transparent);
@@ -73,7 +74,7 @@
     color: var(--sw-accent, AccentColor);
     background: radial-gradient(circle, currentColor 2px, transparent 2.5px) center / 14px 14px;
   }
-  & [data-sine-look|="graphite"] { padding-inline-start: 20px; }
+  & .sw-preview[data-sine-look|="graphite"] { padding-inline-start: 20px; }
   & [data-sine-look|="graphite"] .dock { position: absolute; inset: 3px auto 3px 4px; height: auto; width: 12px; }
   & .row, & .sample::before {
     content: "";
@@ -102,6 +103,35 @@
     background: linear-gradient(110deg, var(--sw-bg) 47%, var(--sw-touch) 47% 72%, var(--sw-accent) 72%);
   }
   & .schemes:disabled label { display: none; }
+  & .sw-pins {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    & > label { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+    & small, & .sw-pin-options { grid-column: 1 / -1; }
+  }
+  & .sw-pin-sample {
+    grid-area: 1 / 1 / 2 / -1;
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+    padding: 10px 0;
+    background: var(--sw-bg, Canvas);
+    border-radius: 7px;
+    color: var(--sw-fg, CanvasText);
+    & .sw-pin { width: 31px; height: 31px; border-radius: 7px; display: grid; place-items: center; }
+    & .sw-pin[selected] { background: var(--sw-active, var(--sw-rule)); }
+    & .sw-pin::before {
+      content: "";
+      width: 15px;
+      height: 15px;
+      background: currentColor;
+      mask: url("chrome://browser/skin/library.svg") center / contain;
+    }
+    & .sw-pin[selected]::before { mask-image: url("chrome://browser/skin/bookmark.svg"); }
+    & .sw-pin[pending]::before { mask-image: url("chrome://browser/skin/history.svg"); opacity: .36; }
+  }
+  & .sw-pin-options { display: flex; gap: 6px 20px; flex-wrap: wrap; margin-top: 4px; }
+  & .sw-pin-options label { padding: 0; border: none; background: none; gap: 6px; }
+  & .sw-pin-options select { margin: 0; padding-inline-end: 36px; }
   & .typography { grid-template-columns: 1fr; }
   & .sw-font-controls label {
     padding: 0;
@@ -121,16 +151,154 @@
     padding: 12px;
     overflow-wrap: anywhere;
   }
+  & .sw-indicators, & .sw-live-tabs {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    & label { gap: 8px; padding-inline: 10px; }
+  }
+  & .sw-live-tabs small { grid-column: 1 / -1; }
   & .sample {
     --ink: light-dark(#6f37cf, #bd9bff);
     position: relative;
+    width: 64px;
     padding: 9px 12px;
   }
   & .line::after { content: ""; position: absolute; inset: 6px auto 6px 4px; width: 3px; background: var(--ink); border-radius: 2px; }
   & .gradient { background: linear-gradient(to right, color-mix(in srgb, var(--ink) 24%, transparent), transparent 65%); }
+  & .circle { background: radial-gradient(circle at 15px 50%, var(--ink) 5px, transparent 5.5px); }
   & .corners { margin-top: 18px; }
   & .panes { height: 45px; gap: 4px; background: var(--sw-rule); padding: 4px; }
   & .panes::before, & .panes::after { content: ""; flex: 1; background: Canvas; }
   & .panes::before { outline: 1px solid var(--sw-choice); }
   & :checked + .panes::before, & :checked + .panes::after { border-radius: 7px; }
+}
+
+/* Workspace order stays compact. Only the active workspace's routes and
+   container choices are mounted in the modal editor. */
+#sine-ws-settings .sw-editor {
+  margin-block: 14px 8px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--sw-rule);
+  & h2 { font-size: 1.15em; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+  & label { border: none; background: none; padding: 0; gap: 8px; }
+  & label:has(:focus-visible) { outline: none; }
+  & button, & input, & select { margin: 0; min-width: 0; max-width: 100%; box-sizing: border-box; }
+  & button { cursor: pointer; white-space: nowrap; }
+  & button:disabled { cursor: default; }
+  & input:is([type="text"], [type="search"]), & select {
+    width: 100%;
+    height: 32px;
+    border-radius: 6px;
+    font: inherit;
+    text-overflow: ellipsis;
+  }
+  & input:is([type="text"], [type="search"]) {
+    padding: 4px 8px;
+    color: inherit;
+    background-color: var(--background-color-box, Canvas);
+    border: 1px solid var(--sw-rule);
+  }
+  & .sw-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  & .sw-actions { justify-content: end; margin-top: 12px; }
+  & [role="status"] { color: var(--sw-secondary); margin-inline-end: auto; font-size: .92em; }
+  & .sw-badge { justify-content: start; margin-top: 14px; }
+  & input[type="color"] { width: 30px; height: 26px; padding: 1px; }
+  & .sw-list {
+    margin-top: 10px;
+    border: 1px solid var(--sw-rule);
+    border-radius: 12px;
+    overflow: auto;
+    max-height: clamp(190px, 36vh, 352px);
+    scrollbar-width: thin;
+    container-type: inline-size;
+  }
+  & .sw-space {
+    display: grid;
+    grid-template-columns: 16px 32px minmax(0,1fr) 28px 28px auto 28px;
+    align-items: center;
+    padding: 6px 9px;
+    gap: 4px;
+    & + & { border-top: 1px solid var(--sw-rule); }
+    & .sw-name:not(:focus,:hover) { background: transparent; border-color: transparent; }
+    &:hover, &:focus-within { background-color: color-mix(in srgb, currentColor 3%, transparent); }
+    &.sw-target { box-shadow: inset 0 2px var(--sw-choice); }
+  }
+  & .sw-grip { cursor: grab; user-select: none; color: var(--sw-secondary); font-size: 18px; }
+  & .sw-routing {
+    background: color-mix(in srgb, var(--sw-choice) 7%, transparent);
+    color: inherit;
+    font-size: .93em;
+    font-weight: 500;
+    border: none;
+    padding-inline: 12px;
+    &:hover { background: color-mix(in srgb, var(--sw-choice) 14%, transparent); }
+  }
+  & .sw-icon-button {
+    border: none;
+    color: var(--sw-secondary);
+    border-radius: 7px;
+    padding: 0;
+    width: 28px;
+    min-height: 28px;
+    font-size: 17px;
+    font-weight: normal;
+    background-color: transparent;
+    &:enabled:hover { background-color: color-mix(in srgb, currentColor 10%, transparent); }
+    &:disabled { opacity: .35; }
+  }
+  & .sw-emoji { font-size: 19px; width: 32px; }
+  & .sw-modal {
+    background: var(--background-color-box, Canvas);
+    color: inherit;
+    border: 1px solid var(--sw-rule);
+    border-radius: 16px;
+    box-shadow: 0 14px 60px #0003;
+    margin: auto;
+    padding: 22px;
+    width: min(700px, 92vw);
+    max-height: 88vh;
+    box-sizing: border-box;
+    overflow: auto;
+    &::backdrop { background: rgb(10 14 25 / 42%); }
+    & h2 { margin-bottom: 16px; font-size: 1.32em; }
+    & .sw-actions { padding-top: 14px; border-top: 1px solid var(--sw-rule); }
+  }
+  & .sw-icons {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(38px, 1fr));
+    margin-top: 10px;
+    & button { width: 100%; min-height: 38px; font-size: 21px; }
+  }
+  & .sw-rule-body {
+    display: grid;
+    gap: 8px;
+    & label { justify-content: space-between; margin-bottom: 8px; }
+    & label select { width: min(55%, 260px); }
+    & small { margin: 0; }
+    & [role="status"] { color: var(--sw-choice); font-weight: 600; min-height: 1.5em; }
+  }
+  & .sw-rules { max-height: 36vh; padding: 3px; margin: 0 -3px 8px; overflow: auto; scrollbar-width: thin; }
+  & .sw-rule-row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) 165px repeat(3, 28px);
+    align-items: center;
+    gap: 5px;
+    & + & { margin-top: 8px; }
+    & input:invalid { border-color: var(--text-color-error, red); }
+    & select { padding-inline-start: 9px; }
+  }
+  @container (width < 490px) {
+    & .sw-space { grid-template-columns: 14px 32px minmax(0, 1fr) repeat(3, 28px); }
+    & .sw-routing { grid-area: 2 / 3 / 3 / -1; justify-self: start; }
+  }
+  @media (max-width: 595px) {
+    & .sw-rule-row { grid-template-columns: 1fr repeat(3, 28px); }
+    & .sw-rule-row input { grid-column: 2 / -1; }
+    & .sw-rule-row + .sw-rule-row { margin-top: 16px; }
+  }
 }

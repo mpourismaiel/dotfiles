@@ -8,9 +8,9 @@ Sidebery disabled. The built-in appearances run without Natsumi.
 ## Appearance
 
 Enable vertical tabs and expand the sidebar. Open **Firefox Settings →
-Workspaces** (`about:preferences#workspaces`) for previews. You can also
+Workspaces** (`about:preferences#workspaces`) for previews and workspace editing. You can also
 right-click a workspace icon and choose **Appearance**, or use the controls
-at the top of **Manage workspaces…**. Changes apply immediately across this
+at the top of **Manage workspaces…**. Appearance changes apply immediately across this
 profile. Switching looks leaves unsaved workspace edits alone.
 
 - **Follow Firefox** is the default. It uses Firefox’s layout and colors
@@ -52,6 +52,49 @@ more height. Narrow sidebars compact secondary controls to keep labels
 readable. Web pages and the address bar keep their own fonts. Turning
 **Follow theme** back on preserves the last custom family and size for later.
 
+### Pinned tabs
+
+**Settings → Workspaces → Pinned tabs** previews each style using the current
+palette. **Framed** uses the search field’s surface with a subtle border.
+**Filled** uses a tint of the theme accent. Both distinguish hover, selection
+and unloaded tabs. **Minimal** keeps the previous look. The container
+indicator is independent of these choices.
+
+The default is six framed squares per row. Choose two to eight columns.
+The squares resize with the sidebar and fill the same width as regular
+tabs. A partial row starts at the first column and keeps the same tile size.
+**Minimum tile size** controls when the grid wraps to fewer columns. It
+defaults to 32 px and respects previously saved tile sizes as minimums.
+The collapsed sidebar and reading mode use one column. Choose **Firefox
+layout** to use Firefox’s automatic widths.
+
+### Live Tabs and super-pins
+
+Right-click a tab and choose **Super-pin tab** to put a shortcut above the
+media rows in every workspace in this window. This also works for a
+multi-selection, an ordinary pin or a sleeping tab. The original stays in
+place. Click the shortcut to visit it, or click the pushpin to remove the
+shortcut. You can also right-click the original and choose **Remove super-pin**.
+
+Super-pins follow their tabs through workspace moves and session restore.
+They stay visible when automatic Live Tabs are off. If a super-pinned tab
+starts a call or plays audio, its shortcut shows the activity in place.
+
+The expanded vertical sidebar shows one shortcut per live tab across the
+current window’s workspaces. Screen sharing comes first, followed by camera,
+microphone and audio. Click a shortcut to reveal its original tab, even in a
+folded branch or collapsed folder. Click the speaker to mute playback without
+leaving your workspace. This keeps your microphone and camera unchanged.
+
+The list scrolls when busy and disappears when empty. A divider separates
+shortcuts from visible pins only when both are present. Collapsed sidebars
+and reading mode keep the compact tab badges.
+
+In **Settings → Workspaces → Live Tabs**, choose **All media** (default),
+**Camera, mic and screen** to omit audio-only tabs, or **Off** to keep just
+the regular indicators. The same choices appear in the workspace
+**Appearance** menu and **Manage workspaces…**.
+
 ### Tab and page details
 
 Inactive vertical tabs fade their icons and titles until you hover or select
@@ -72,6 +115,8 @@ button. Hover for the full list. To jump to the source, press
 - **Container indicator** uses a **Left line** on ordinary tabs and a short
   underline below pinned icons. **Gradient** fades the container color from
   the left near the favicon and centers a soft tint behind pinned icons.
+  **Circle** places a solid disk in the container color behind the favicon,
+  extending 3 px on each side. The circle fades on unloaded tabs.
   Tabs outside a container stay untinted. Forced colors keep the line.
 - **Round website corners** is off by default. Turn it on to inset single
   pages and round both panes of a split separately. Firefox keeps its native
@@ -87,8 +132,12 @@ These settings are Firefox profile preferences, separate from `workspaces.json`.
 - `sine-workspaces.font.follow-theme` is a boolean. `sine-workspaces.font.family`
   stores `system`, `inter`, `plex`, `serif` or `mono`. `sine-workspaces.font.size`
   is an integer in pixels.
-- `sine-workspaces.container-indicator` accepts `line` or `gradient`.
+- `sine-workspaces.container-indicator` accepts `line`, `gradient` or `circle`.
   `sine-workspaces.rounded-websites` is a boolean.
+- `sine-workspaces.live-tabs` accepts `all`, `capture` or `off`.
+- `sine-workspaces.pins.style` accepts `framed`, `filled` or `minimal`.
+  `sine-workspaces.pins.columns` accepts 2–8 or 0 for automatic widths.
+  `sine-workspaces.pins.size` sets the minimum in pixels and accepts 32, 36, 40 or 48.
 
 ## Features
 
@@ -141,6 +190,21 @@ These settings are Firefox profile preferences, separate from `workspaces.json`.
 - **Manage page** (`chrome://sine-workspaces/content/manage/manage.html`):
   create / rename / reorder / delete workspaces, set icon + container + rules.
 
+### Editing workspaces in Firefox Settings
+
+Right-click a workspace and choose **Workspace settings…**. Edit names in
+place, click an icon to change it, and drag rows or use the arrows to change
+the workspace order. The first workspace receives tabs from removed
+workspaces. You can also change the tab count badge color here.
+
+Open **Container & rules…** on a row to set the default container, add glob
+or regex patterns and reorder them. A rule can inherit the default, force
+no container or choose a different container. Paste a URL into the tester
+to see the first matching workspace, container and rule in the draft.
+**Cancel** or Escape discards that dialog’s edits. **Done** stages them.
+Use **Save changes** on the list to apply the draft across windows or
+**Reset** to discard it. The separate bulk editor remains available.
+
 ### Short names and sleeping tab icons
 
 Right-click a tab and choose **Rename tab…**. Clear the name to show the
@@ -159,6 +223,25 @@ Run `node tests/tab-display.mjs` for the offline display checks.
 Expand the vertical sidebar to see arrows and nested rows. Each level insets
 the whole tab by 13 pixels, up to eight levels. Clicking the arrow folds or
 expands a branch. A folded arrow shows the descendant count.
+
+Drag one ordinary tab in the expanded vertical sidebar to move it and
+its descendants together. Watch the outline or insertion line as you drag.
+
+- **Middle of a row** outlines the target. Drop to become its first child.
+  A folded target opens.
+- **Upper or lower edge** shows a line where the branch will land. Use the
+  edges of siblings to reorder them or join another branch. The gap below an
+  expanded parent is the first child position. The gap after a folded parent
+  skips its hidden descendants.
+- **Outer gutter** to the left of the row in a left-to-right sidebar shows
+  a full-width line. Drop to move to the top level, outside the enclosing
+  branch or folder. Dropping at the end of the list also promotes a tab.
+
+To create a native folder, Ctrl-click the tabs, right-click the selection
+and choose Firefox’s new group command under **Add Tabs to Group** or
+directly in the menu. Firefox still handles dragging multiple selected tabs,
+native pins, split views, copies and tabs from other windows.
+
 Right-click a parent and open **Branch** to collapse, expand, park, unload,
 bookmark, move or close the entire branch. **Move to workspace** still moves
 just the chosen tab or multi-selection. A URL rule that routes a child to
@@ -180,7 +263,7 @@ from any chip to restore or delete a snapshot. **Restore copy** creates a
 new workspace with the original icon, colour and default container. URL
 rules stay with the original so the copy cannot compete for incoming links.
 
-Snapshots save URLs, titles, order, containers, pins, folders, nested tabs,
+Snapshots save URLs, titles, order, containers, pins, super-pins, folders, nested tabs,
 folds and the selected loaded tab. Background web pages open lazily. Firefox
 internal pages outside the supported list and temporary URLs such as
 `blob:` become blank tabs. If a required container is missing, restoration
@@ -216,8 +299,9 @@ profile `~/.mozilla/firefox/sine-workspaces-test` registered with that name.
 Reserve this profile for tests. The runner replaces its tabs with synthetic
 fixtures, changes its preferences and temporarily maps the repository modules
 through a test loader. It opens normal and private test windows, checks
-Settings, palettes, font switching, container styles, split panes, fullscreen, tab filters, reading
-mode and a snapshot round trip, then restarts Firefox to check session
+Settings, rule editing, pin grids, palettes, font switching, container styles,
+split panes, fullscreen, tab filters, reading mode, nested tab drops, Live Tabs,
+super-pins and a snapshot round trip, then restarts Firefox to check session
 and appearance restore. It
 refuses to overwrite an existing loader. Keep personal profiles out of testing
 and always specify a profile for `ffws` or `shoot.sh`.

@@ -1,6 +1,7 @@
 // Add a native category to the privileged about:preferences document only.
 // Firefox still owns navigation, history, search and the surrounding page.
 import { Appearance } from "./store.sys.mjs";
+import { workspaceEditor } from "./workspace-editor.sys.mjs";
 
 const PANE = "paneWorkspaces";
 const descriptions = {
@@ -54,6 +55,30 @@ export function syncFonts(group) {
   size.value = Appearance.size;
 }
 
+function pinControls(el) {
+  const section = el("fieldset", { class: "sw-pins" }, el("legend", {}, "Pinned tabs"));
+  for (const [id, label] of Appearance.pinStyles) {
+    const radio = el("input", { type: "radio", name: "sw-pins", value: id });
+    radio.addEventListener("change", () => { if (radio.checked) Appearance.pinStyle = id; });
+    const sample = el("span", { class: "sw-pin-sample sw-palette", "data-sine-pins": id, "aria-hidden": "true" });
+    for (const state of [{}, { selected: "" }, { pending: "" }]) {
+      sample.append(el("span", { class: "sw-pin", ...state }));
+    }
+    section.append(el("label", {}, radio, label, sample));
+  }
+  const options = el("div", { class: "sw-pin-options" });
+  const add = (key, label, choices) => {
+    const select = el("select", { id: "sw-" + key });
+    for (const [value, name] of choices) select.append(el("option", { value }, name));
+    select.addEventListener("change", () => { Appearance[key] = Number(select.value); });
+    options.append(el("label", {}, label, select));
+  };
+  add("columns", "Pins per row", Appearance.pinColumns);
+  add("pinSize", "Minimum tile size", Appearance.pinSizes);
+  section.append(options, el("small", {}, "Squares fill the tab area. When they reach the minimum size, fewer pins fit per row."));
+  return section;
+}
+
 export function attachPreferences(win, openManage) {
   const cleanups = new Set();
   const attach = doc => {
@@ -85,7 +110,7 @@ export function attachPreferences(win, openManage) {
     if (anchor) anchor.after(nav);
     else categories.append(nav);
 
-    const manage = el("button", { type: "button" }, "Manage workspaces…");
+    const manage = el("button", { type: "button" }, "Open bulk editor…");
     manage.addEventListener("click", openManage);
     const looks = el("fieldset", {}, el("legend", {}, "Appearance"));
     const preview = id => el("span", { class: "sw-preview sw-palette", "data-sine-look": id, "aria-hidden": "true" },
@@ -108,9 +133,19 @@ export function attachPreferences(win, openManage) {
     }
     const paletteHint = el("small");
     const fonts = fontControls(doc);
+    const pins = pinControls(el);
+    const liveTabs = el("fieldset", { class: "sw-live-tabs" }, el("legend", {}, "Live Tabs"));
+    for (const [id, label] of Appearance.liveTabModes) {
+      const radio = el("input", { type: "radio", name: "sw-live-tabs", value: id });
+      radio.addEventListener("change", () => { if (radio.checked) Appearance.liveTabs = id; });
+      liveTabs.append(el("label", {}, radio, label));
+    }
+    liveTabs.append(el("small", {},
+      "Show shortcuts above pins across this window’s workspaces. The speaker mutes playback only. " +
+      "Right-click a tab and choose Super-pin tab to keep it above these shortcuts, even with Live Tabs off."));
     const specimen = el("div", { class: "sw-palette sw-specimen" }, "The quick brown fox jumps over the lazy dog. 0123456789");
     const typography = el("fieldset", { class: "typography" }, el("legend", {}, "Workspace font"), fonts, specimen);
-    const indicators = el("fieldset", {}, el("legend", {}, "Container indicator"));
+    const indicators = el("fieldset", { class: "sw-indicators" }, el("legend", {}, "Container indicator"));
     for (const [id, label] of Appearance.indicators) {
       const radio = el("input", { type: "radio", name: "sw-indicator", value: id });
       radio.addEventListener("change", () => { if (radio.checked) Appearance.indicator = id; });
@@ -119,19 +154,20 @@ export function attachPreferences(win, openManage) {
     }
     const rounded = el("input", { type: "checkbox", id: "sw-round-websites" });
     rounded.addEventListener("change", () => { Appearance.rounded = rounded.checked; });
+    pane.append(el("header", {}, el("h1", {}, "Workspaces"), manage));
+    const stopEditor = workspaceEditor(pane, el);
     pane.append(
-      el("header", {}, el("h1", {}, "Workspaces"), manage),
-      el("p", {}, "Changes apply immediately to all windows in this profile. Expand vertical tabs to see the full sidebar."),
-      looks, palettes, paletteHint, typography, indicators,
+      el("p", {}, "Appearance changes apply immediately to all windows in this profile."),
+      looks, palettes, paletteHint, pins, liveTabs, typography, indicators,
       el("label", { class: "corners" }, rounded,
         el("span", { class: "panes", "aria-hidden": "true" }),
         el("span", {}, el("strong", {}, "Round website corners"),
-          el("small", {}, "Each split pane gets its own corners. Fullscreen stays edge to edge."))),
-      el("p", {}, "Use Manage workspaces to edit your workspace names, icons, containers and URL rules.")
+          el("small", {}, "Each split pane gets its own corners. Fullscreen stays edge to edge.")))
     );
     const refresh = () => {
       const look = Appearance.value;
-      const selected = { "sw-look": look, "sw-indicator": Appearance.indicator, "sw-palette": Appearance.palette };
+      const selected = { "sw-look": look, "sw-indicator": Appearance.indicator,
+        "sw-palette": Appearance.palette, "sw-pins": Appearance.pinStyle, "sw-live-tabs": Appearance.liveTabs };
       for (const radio of pane.querySelectorAll('input[type="radio"]')) {
         radio.checked = radio.value === selected[radio.name];
       }
@@ -145,6 +181,13 @@ export function attachPreferences(win, openManage) {
         ? "Choose a built-in appearance to change its colors."
         : "Each light and dark appearance remembers its own colors.";
       for (const swatch of palettes.querySelectorAll(".sw-swatch")) swatch.dataset.sineLook = look;
+      for (const tile of pins.querySelectorAll(".sw-pin-sample")) {
+        tile.dataset.sineLook = look;
+        Appearance.applyStyle(tile);
+      }
+      pins.querySelector("#sw-columns").value = Appearance.columns;
+      pins.querySelector("#sw-pinSize").value = Appearance.pinSize;
+      pins.querySelector("#sw-pinSize").disabled = !Appearance.columns;
       syncFonts(fonts);
       specimen.dataset.sineLook = look;
       Appearance.applyStyle(specimen);
@@ -154,6 +197,7 @@ export function attachPreferences(win, openManage) {
     const stop = Appearance.observe(refresh);
     const cleanup = () => {
       stop();
+      stopEditor();
       cleanups.delete(cleanup);
       page.removeEventListener("unload", cleanup);
       nav.remove();

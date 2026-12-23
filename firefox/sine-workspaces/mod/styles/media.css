@@ -24,7 +24,8 @@
     --sine-fill: var(--sine-sound);
     --sine-icon: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg");
   }
-  & .sine-capture image, & .sine-ws-chip[sine-device]::after {
+  & .sine-capture image, & .sine-ws-chip[sine-device]::after,
+  & .sine-live-row [sine-device] {
     color-scheme: var(--sw-scheme, inherit);
     flex: none;
     width: 21px;
@@ -148,6 +149,134 @@
   }
 }
 
+/* These are shortcuts, never tab nodes. Keep the compact tab badges in
+   collapsed and reading modes. Long lists scroll independently of the pins. */
+.sine-live-tabs { display: none; }
+:root:not([sine-reading]) #tabbrowser-tabs[orient="vertical"][expanded] > .sine-live-tabs:not(:empty) {
+  --live-base: var(--sw-bg, Canvas);
+  --live-rule: var(--sw-line, color-mix(in srgb, CanvasText 18%, Canvas));
+  --live-height: max(49px, 3.65em);
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-width: 0;
+  max-height: min(25vh, calc(2 * var(--live-height) + 6px));
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  gap: 6px;
+  margin: 3px var(--tab-margin-inline-inner, 8px);
+  font: var(--sw-font-size, 13px)/1.25 var(--sw-font, system-ui, sans-serif);
+  color: var(--sw-fg, CanvasText);
+  -moz-window-dragging: no-drag;
+  container: live-tabs / inline-size;
+  &:has([data-super-pinned]) {
+    max-height: min(34vh, calc(4 * var(--live-height) + 18px));
+  }
+}
+/* Copper puts pins before search. Match their order and let DOM order
+   keep the shortcuts directly above the visible grid. */
+:root[data-sine-look|="copper"] .sine-live-tabs { order: -3; }
+#tabbrowser-tabs:not([sine-filter]) > .sine-live-tabs:not(:empty):has(
+    + #pinned-tabs-container .tabbrowser-tab[pinned]:not([sine-ws-hidden], [hidden], [closing])) {
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--live-rule);
+}
+#tabbrowser-tabs[orient="vertical"] .sine-live-row {
+  &:not([sine-device]) { --sine-fill: var(--sw-accent, AccentColor); }
+  display: flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  height: var(--live-height);
+  padding-inline-end: 8px;
+  border-radius: var(--sw-radius, 10px);
+  border: 1px solid color-mix(in srgb, var(--sine-fill) 27%, var(--live-rule));
+  background: linear-gradient(105deg, color-mix(in srgb, var(--sine-fill) 17%, var(--live-base)),
+    color-mix(in srgb, var(--sine-fill) 7%, var(--live-base)));
+  &:hover { border-color: var(--sine-fill); }
+  & button {
+    appearance: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    min-height: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  & button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+  & .sine-unpin {
+    margin-inline-start: 5px;
+    width: 25px;
+    height: 28px;
+    border-radius: 6px;
+    flex: none;
+    color: var(--sw-accent, AccentColor);
+    &:hover { background-color: color-mix(in srgb, currentColor 16%, transparent); }
+    & svg {
+      display: block;
+      margin: auto;
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: currentColor;
+    }
+  }
+  & .sine-live-jump {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    height: 100%;
+    text-align: start;
+    padding-inline-start: 10px;
+    gap: 9px;
+    border-radius: inherit;
+  }
+  & img { width: 16px; height: 16px; flex: none; }
+  & .sine-live-jump > span:first-of-type { flex: 1; min-width: 0; }
+  & strong, & small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  & strong { font-weight: 600; }
+  & small { font-size: var(--sw-caption, 11px); color: var(--sw-muted, inherit); }
+  & small span:last-child { color: var(--sine-fill); }
+  & small span:last-child::before { content: " · "; }
+  & .sine-live-devices { display: flex; gap: 4px; }
+  & .sine-live-devices:empty { display: none; }
+  & button[sine-device="audio"] {
+    margin-inline-start: 6px;
+    width: 31px;
+    height: 31px;
+    border-radius: 9px;
+    background-size: 17px;
+    &:hover { outline: 2px solid currentColor; }
+  }
+  @container live-tabs (width < 255px) {
+    & .sine-live-jump {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-content: center;
+      padding-inline-start: 6px;
+      gap: 1px 5px;
+    }
+    & .sine-live-jump > span:first-of-type { display: contents; }
+    & img { grid-row: 1 / 3; }
+    & strong { grid-column: 2 / -1; }
+    & small span:last-child { display: none; }
+    & .sine-live-devices { gap: 2px; }
+    & .sine-live-devices span[sine-device] { width: 16px; height: 16px; background-size: 12px; }
+    & button[sine-device="audio"] { margin-inline-start: 4px; width: 25px; height: 25px; }
+  }
+}
+
 @media (forced-colors) {
   #tabbrowser-tabs[orient="vertical"], #sine-workspaces-strip {
     --sine-sound: Highlight;
@@ -155,7 +284,7 @@
     --sine-camera: Highlight;
     --sine-mic: Highlight;
     --sine-glyph: HighlightText;
-    & .sine-capture image, & .sine-ws-chip[sine-device]::after,
+    & .sine-capture image, & .sine-ws-chip[sine-device]::after, & .sine-live-row [sine-device],
     & .tabbrowser-tab[sine-media~="audio"] :is(.tab-audio-button, .tab-icon-overlay) {
       forced-color-adjust: none;
     }

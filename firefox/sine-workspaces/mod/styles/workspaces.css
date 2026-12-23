@@ -6,6 +6,7 @@
 @import url("chrome://sine-workspaces/content/styles/palettes.css");
 @import url("chrome://sine-workspaces/content/styles/frame.css");
 @import url("chrome://sine-workspaces/content/styles/media.css");
+@import url("chrome://sine-workspaces/content/styles/pins.css");
 
 /* Hide tabs that don't belong to the active workspace. This attribute-based hide
    works for PINNED tabs too (gBrowser.hideTab refuses pinned). */
@@ -197,6 +198,36 @@ tab-group:not(:has(.tabbrowser-tab:not([sine-ws-hidden="true"]))) {
   }
 }
 @media not (forced-colors) {
+  :root[sine-container-indicator="circle"] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[usercontextid]:not([usercontextid="0"]) {
+    & .tab-context-line { display: none !important; }
+    /* The icon stack includes the label gap on its trailing side. Anchor
+       the circle to the favicon's leading edge and leave the hit area alone. */
+    & .tab-icon-stack {
+      position: relative;
+      isolation: isolate;
+      &::before {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+        z-index: -1;
+        inset-inline-start: -3px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: calc(var(--icon-size) + 6px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background-color: var(--sine-identity);
+      }
+    }
+    /* Separate similar favicon and container colors. Leave Firefox's
+       unloaded icon filters intact and soften the disk behind them. */
+    &:not([pending], [discarded]) .tab-icon-image {
+      filter: drop-shadow(0 0 1px rgb(0 0 0 / 50%));
+    }
+    &:is([pending], [discarded]):not([selected], :hover) .tab-icon-stack::before {
+      opacity: .5;
+    }
+  }
   :root[sine-container-indicator="gradient"] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[usercontextid]:not([usercontextid="0"]) {
     & .tab-context-line { display: none !important; }
     & .tab-background {
@@ -213,6 +244,39 @@ tab-group:not(:has(.tabbrowser-tab:not([sine-ws-hidden="true"]))) {
     }
   }
 }
+/* Drop feedback never changes a row's size or hit area. A full-width rule
+   marks a top-level insertion, an inset one follows the sibling depth. */
+#tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab[sine-drop] {
+  --sine-drop-color: var(--sw-accent, AccentColor);
+  &[sine-drop="nest"] .tab-background {
+    outline: 2px solid var(--sine-drop-color) !important;
+    outline-offset: -2px !important;
+    background-color: color-mix(in srgb, var(--sine-drop-color) 20%, var(--sw-bg, Canvas)) !important;
+  }
+  &:not([sine-drop="nest"]) > .tab-stack {
+    position: relative;
+    &::after {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      z-index: 3;
+      inset-inline: calc(var(--tab-margin-inline-inner) + var(--sine-row-inset, 0px) + var(--sine-drop-step, 0px))
+        var(--tab-margin-inline-inner);
+      inset-block-end: 0;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--sine-drop-color);
+    }
+  }
+  &[sine-drop="child"] { --sine-drop-step: 13px; }
+  &[sine-drop^="root-"] > .tab-stack::after { inset-inline-start: var(--tab-margin-inline-inner); }
+  &[sine-drop$="before"] > .tab-stack::after { inset-block: 0 auto; }
+  @media (forced-colors) {
+    --sine-drop-color: Highlight;
+    & > .tab-stack::after { forced-color-adjust: none; }
+  }
+}
+
 .sine-tree-toggle {
   appearance: none;
   border: none;

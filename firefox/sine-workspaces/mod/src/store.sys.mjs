@@ -41,6 +41,7 @@ const DEFAULT_PATH = PathUtils.join(PathUtils.profileDir, ...MOD_DIR, "workspace
 const TAG_KEY = "sine-workspaces-id";
 const MANUAL_KEY = "sine-workspaces-manual";
 const TREE_KEY = "sine-workspaces-tree";
+const SUPER_PIN_KEY = "sine-workspaces-super-pin";
 
 // Pref used purely as a cross-window "config changed" signal (Manage page bumps it).
 const NONCE_PREF = "sine-workspaces.config-nonce";
@@ -59,6 +60,8 @@ const FAMILY_PREF = "sine-workspaces.font.family";
 const SIZE_PREF = "sine-workspaces.font.size";
 const ROUND_PREF = "sine-workspaces.rounded-websites";
 const INDICATOR_PREF = "sine-workspaces.container-indicator";
+const LIVE_TABS_PREF = "sine-workspaces.live-tabs";
+const PINS_PREF = "sine-workspaces.pins.";
 const hasChoice = (choices, id) => choices.some(([key]) => key === id);
 
 export const Appearance = {
@@ -131,16 +134,51 @@ export const Appearance = {
   },
   get rounded() { return Services.prefs.getBoolPref(ROUND_PREF, false); },
   set rounded(on) { Services.prefs.setBoolPref(ROUND_PREF, on); },
-  indicators: [["line", "Left line"], ["gradient", "Gradient"]],
+  indicators: [["line", "Left line"], ["gradient", "Gradient"], ["circle", "Circle"]],
   get indicator() {
-    return Services.prefs.getStringPref(INDICATOR_PREF, "line") === "gradient" ? "gradient" : "line";
+    const id = Services.prefs.getStringPref(INDICATOR_PREF, "line");
+    return hasChoice(this.indicators, id) ? id : "line";
   },
   set indicator(id) {
     if (hasChoice(this.indicators, id)) Services.prefs.setStringPref(INDICATOR_PREF, id);
   },
+  liveTabModes: [["all", "All media"], ["capture", "Camera, mic and screen"], ["off", "Off"]],
+  get liveTabs() {
+    const mode = Services.prefs.getStringPref(LIVE_TABS_PREF, "all");
+    return hasChoice(this.liveTabModes, mode) ? mode : "all";
+  },
+  set liveTabs(mode) {
+    if (hasChoice(this.liveTabModes, mode)) Services.prefs.setStringPref(LIVE_TABS_PREF, mode);
+  },
+  pinStyles: [["framed", "Framed"], ["filled", "Filled"], ["minimal", "Minimal"]],
+  pinColumns: [[0, "Firefox layout"], ...[2, 3, 4, 5, 6, 7, 8].map(n => [n, String(n)])],
+  pinSizes: [32, 36, 40, 48].map(px => [px, px + " px"]),
+  get pinStyle() {
+    const style = Services.prefs.getStringPref(PINS_PREF + "style", "framed");
+    return hasChoice(this.pinStyles, style) ? style : "framed";
+  },
+  set pinStyle(id) {
+    if (hasChoice(this.pinStyles, id)) Services.prefs.setStringPref(PINS_PREF + "style", id);
+  },
+  get columns() {
+    const count = Services.prefs.getIntPref(PINS_PREF + "columns", 6);
+    return hasChoice(this.pinColumns, count) ? count : 6;
+  },
+  set columns(count) {
+    if (hasChoice(this.pinColumns, count)) Services.prefs.setIntPref(PINS_PREF + "columns", count);
+  },
+  // Existing tile size choices now set the minimum before the grid wraps.
+  get pinSize() {
+    const size = Services.prefs.getIntPref(PINS_PREF + "size", 32);
+    return hasChoice(this.pinSizes, size) ? size : 32;
+  },
+  set pinSize(px) {
+    if (hasChoice(this.pinSizes, px)) Services.prefs.setIntPref(PINS_PREF + "size", px);
+  },
   observe(callback) {
     const refresh = () => callback(this.value);
-    const prefs = [LOOK_PREF, PALETTE_PREF, FOLLOW_PREF, FAMILY_PREF, SIZE_PREF, ROUND_PREF, INDICATOR_PREF];
+    const prefs = [LOOK_PREF, PALETTE_PREF, FOLLOW_PREF, FAMILY_PREF, SIZE_PREF, ROUND_PREF,
+      INDICATOR_PREF, PINS_PREF, LIVE_TABS_PREF];
     for (const pref of prefs) Services.prefs.addObserver(pref, refresh);
     return () => {
       for (const pref of prefs) Services.prefs.removeObserver(pref, refresh);
@@ -196,6 +234,29 @@ const Store = {
     if (!config) return;
     await IOUtils.writeJSON(CONFIG_PATH, config, { tmpPath: CONFIG_PATH + ".tmp" });
     this._config = config;
+  },
+
+  // Both editors keep drafts. A snapshot can append workspaces while either
+  // is open. Preserve those additions and reject conflicting edits instead
+  // of silently replacing names, rules or the routing order.
+  async saveDraft(baseline, draft) {
+    const next = JSON.parse(JSON.stringify(draft));
+    if (!next.workspaces.length) throw new Error("Keep at least one workspace.");
+    for (const ws of next.workspaces) {
+      ws.name = ws.name.trim() || ws.id;
+      ws.icon = ws.icon.trim() || "•";
+      ws.rules = ws.rules.filter(r => r.pattern.trim());
+    }
+    const current = this._normalize(await IOUtils.readJSON(CONFIG_PATH));
+    const added = current.workspaces.splice(baseline.workspaces.length);
+    const original = this._normalize(JSON.parse(JSON.stringify(baseline)));
+    if (JSON.stringify(current) !== JSON.stringify(original)) {
+      throw new Error("Workspaces changed in another tab. Reload before saving.");
+    }
+    next.workspaces.push(...added);
+    await this.save(next);
+    this.bumpNonce();
+    return next;
   },
 
   // Publish a new workspace only once the write has succeeded. Callers can
@@ -275,6 +336,19 @@ const Store = {
 
   setTreeData(tab, data) {
     SessionStore.setCustomTabValue(tab, TREE_KEY, JSON.stringify(data));
+  },
+
+  isSuperPinned(tab) {
+    try {
+      return SessionStore.getCustomTabValue(tab, SUPER_PIN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  },
+
+  setSuperPinned(tab, enabled) {
+    if (enabled) SessionStore.setCustomTabValue(tab, SUPER_PIN_KEY, "1");
+    else SessionStore.deleteCustomTabValue(tab, SUPER_PIN_KEY);
   },
 
   getTabWorkspace(tab) {

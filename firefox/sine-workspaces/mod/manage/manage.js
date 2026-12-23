@@ -19,61 +19,17 @@ const { default: Rules } = ChromeUtils.importESModule(
 );
 
 let state = null; // working copy of config
-let knownIds; // avoid deleting a restored workspace when an older editor saves
+let baseline; // configuration at the start of this draft
+let saving = false;
 let containers = [];
 let openPickerId = null; // workspace id whose emoji picker is open
 let pickerQuery = ""; // emoji picker search text
 let dragIndex = null; // index being dragged
 let testUrl = ""; // live rule-tester input
 
-// Curated, searchable icon set. `k` = search keywords.
-const EMOJIS = [
-  { e: "🌐", k: "web globe world internet" }, { e: "🏠", k: "home house" },
-  { e: "💼", k: "work briefcase business" }, { e: "📚", k: "books study library learn" },
-  { e: "🎮", k: "games gaming play" }, { e: "🎵", k: "music audio song" },
-  { e: "🛒", k: "shopping cart buy store" }, { e: "💬", k: "chat talk message" },
-  { e: "📧", k: "email mail" }, { e: "🔧", k: "tools settings config" },
-  { e: "🎨", k: "art design paint" }, { e: "🐛", k: "bug debug issue" },
-  { e: "⭐", k: "star favorite" }, { e: "🔒", k: "lock secure private" },
-  { e: "📁", k: "folder files" }, { e: "💡", k: "idea light" },
-  { e: "🚀", k: "rocket launch startup" }, { e: "🧪", k: "lab test science experiment" },
-  { e: "🖥️", k: "desktop monitor computer" }, { e: "📝", k: "notes write edit" },
-  { e: "📊", k: "chart stats analytics graph" }, { e: "💰", k: "money finance cash" },
-  { e: "🎯", k: "target goal focus" }, { e: "🔍", k: "search find" },
-  { e: "🧠", k: "brain think ai" }, { e: "☁️", k: "cloud" },
-  { e: "⚙️", k: "gear settings config" }, { e: "📷", k: "camera photo" },
-  { e: "🎬", k: "film movie video" }, { e: "🍿", k: "popcorn cinema movie" },
-  { e: "✈️", k: "travel plane flight" }, { e: "🏦", k: "bank finance" },
-  { e: "🐙", k: "github octopus git" }, { e: "🦊", k: "firefox fox" },
-  { e: "🌙", k: "moon night dark" }, { e: "☀️", k: "sun day light" },
-  { e: "🔥", k: "fire hot trending" }, { e: "💎", k: "gem diamond premium" },
-  { e: "🌸", k: "flower blossom" }, { e: "🍀", k: "clover luck" },
-  { e: "🐧", k: "penguin linux" }, { e: "🤖", k: "robot bot ai" },
-  { e: "👾", k: "game alien invader" }, { e: "🎓", k: "school graduate education" },
-  { e: "🏋️", k: "gym fitness workout" }, { e: "🧭", k: "compass explore navigate" },
-  { e: "📌", k: "pin" }, { e: "❤️", k: "heart love" },
-  { e: "💻", k: "laptop code dev" }, { e: "📱", k: "phone mobile" },
-  { e: "🗓️", k: "calendar schedule" }, { e: "⏰", k: "clock time alarm" },
-  { e: "📦", k: "package box shipping" }, { e: "🔔", k: "bell notification" },
-  { e: "🏷️", k: "tag label" }, { e: "🗂️", k: "files folders organize" },
-  { e: "🧰", k: "toolbox tools" }, { e: "🛠️", k: "tools build" },
-  { e: "🔑", k: "key password" }, { e: "🛡️", k: "shield security" },
-  { e: "📈", k: "growth chart up stats" }, { e: "📉", k: "chart down loss" },
-  { e: "🧾", k: "receipt invoice bill" }, { e: "💳", k: "card payment credit" },
-  { e: "🎧", k: "headphones audio music" }, { e: "🎙️", k: "mic podcast record" },
-  { e: "📺", k: "tv stream video" }, { e: "🕹️", k: "joystick game arcade" },
-  { e: "🌍", k: "earth world global" }, { e: "🗺️", k: "map travel" },
-  { e: "🏢", k: "office building company" }, { e: "🏥", k: "hospital health medical" },
-  { e: "🍔", k: "food burger eat" }, { e: "☕", k: "coffee cafe java" },
-  { e: "🍺", k: "beer drink" }, { e: "⚽", k: "soccer sports football" },
-  { e: "🏀", k: "basketball sports" }, { e: "🎸", k: "guitar music" },
-  { e: "🎹", k: "piano music keys" }, { e: "🖌️", k: "brush paint design" },
-  { e: "✏️", k: "pencil write edit" }, { e: "📖", k: "book read" },
-  { e: "🗃️", k: "archive files box" }, { e: "🔗", k: "link url chain" },
-  { e: "⚡", k: "lightning fast power" }, { e: "🎉", k: "party celebrate" },
-  { e: "🐳", k: "whale docker" }, { e: "🐍", k: "snake python" },
-  { e: "🧩", k: "puzzle extension mod" }, { e: "🎲", k: "dice random game" },
-];
+const { EMOJIS } = ChromeUtils.importESModule(
+  "chrome://sine/content/sine-workspaces/src/icons.sys.mjs"
+);
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -135,10 +91,17 @@ function appearance() {
   });
   for (const [id, label] of Appearance.indicators) indicator.append(el("option", { value: id }, label));
   indicator.value = Appearance.indicator;
+  const liveTabs = el("select", {
+    id: "live-tabs",
+    onchange: e => { Appearance.liveTabs = e.target.value; },
+  });
+  for (const [id, label] of Appearance.liveTabModes) liveTabs.append(el("option", { value: id }, label));
+  liveTabs.value = Appearance.liveTabs;
   return el("div", { class: "appearance" },
     el("label", {}, "Appearance ", control),
     el("label", {}, "Color scheme ", palette),
     el("label", {}, "Container indicator ", indicator),
+    el("label", {}, "Live Tabs ", liveTabs),
     el("label", { class: "inline" }, el("input", {
       type: "checkbox", id: "round-websites", checked: Appearance.rounded,
       onchange: e => { Appearance.rounded = e.target.checked; },
@@ -441,25 +404,17 @@ function addWorkspace() {
 }
 
 async function save() {
-  for (const ws of state.workspaces) {
-    ws.name = (ws.name || "").trim() || ws.id;
-    ws.icon = (ws.icon || "•").trim() || "•";
-    ws.rules = (ws.rules || []).filter((r) => (r.pattern || "").trim() !== "");
-  }
-  await Store.reload();
-  for (const ws of Store.workspaces) {
-    if (!knownIds.has(ws.id) && !state.workspaces.some(w => w.id === ws.id)) {
-      state.workspaces.push(structuredClone(ws));
-    }
-  }
+  if (saving) return;
+  saving = true;
   try {
-    await Store.save(structuredClone(state));
+    baseline = await Store.saveDraft(baseline, state);
+    state = structuredClone(baseline);
   } catch (e) {
     setStatus("Could not save workspaces. " + e.message);
     return;
+  } finally {
+    saving = false;
   }
-  knownIds = new Set(state.workspaces.map(ws => ws.id));
-  Store.bumpNonce();
   render();
   setStatus("Saved ✓");
 }
@@ -467,7 +422,7 @@ async function save() {
 (async function init() {
   await Store.load();
   state = structuredClone(Store.config);
-  knownIds = new Set(state.workspaces.map(ws => ws.id));
+  baseline = Store.config;
   containers = Containers.list();
   const apply = id => {
     document.documentElement.dataset.sineLook = id;
@@ -480,9 +435,19 @@ async function save() {
     if ($(".sw-font-controls")) syncFonts($(".sw-font-controls"));
     if ($("#round-websites")) $("#round-websites").checked = Appearance.rounded;
     if ($("#container-indicator")) $("#container-indicator").value = Appearance.indicator;
+    if ($("#live-tabs")) $("#live-tabs").value = Appearance.liveTabs;
   };
   apply(Appearance.value);
   const stop = Appearance.observe(apply);
-  window.addEventListener("unload", stop, { once: true });
+  const stopConfig = Store.observeConfigChange(async () => {
+    if (saving) return;
+    const current = await Store.reload();
+    if (window.closed || saving || JSON.stringify(state) !== JSON.stringify(baseline)) return;
+    baseline = current;
+    state = structuredClone(current);
+    containers = Containers.list();
+    render();
+  });
+  window.addEventListener("unload", () => { stop(); stopConfig(); }, { once: true });
   render();
 })();

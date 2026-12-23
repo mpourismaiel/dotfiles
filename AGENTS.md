@@ -2,23 +2,37 @@
 
 ## What this repo is
 
-Personal dotfiles for **KDE Plasma 6 / KWin / Wayland (Arch Linux)**. Two
-active, actively developed sub-projects worth understanding:
+Personal dotfiles for **KDE Plasma 6 / KWin / Wayland (Arch Linux)**. The
+actively developed parts:
 
 - **`quickshell/pill/`** — a Quickshell shell overlay (clock → dashboard →
   menus/launcher, notification daemon). The main product.
-- **`quickshell/emaqs/`** — a small sibling overlay: Emacs Doom workspace bar +
+- **`quickshell/emaqs/`** — a small sibling overlay: Emacs workspace bar +
   agent-shell surface.
-- **`emacs/`** — vanilla Emacs 30.2 config (Doom migration, elpaca).
+- **`firefox/sine-workspaces/`** — a Sine mod (privileged Firefox JS) that adds
+  Sidebery-style workspaces to native vertical tabs, plus the `ffws` CLI.
+- **`emacs/`** — vanilla Emacs config (Doom migration, elpaca).
 - **`mpv/`** — mpv config (`~/.config/mpv` is a symlink to it, so edits are
   live immediately). UI = uosc (timeline/controls/menus) + `scripts/shelf/`
-  (media-library grid on idle, top-left ☰ Actions dropdown, click-to-pause).
+  (media-library grid on idle, top-left ☰ Actions dropdown).
   Every `input.conf` binding carries a `#! Section > Item` comment that both
   uosc's menu and the shelf dropdown read — keep them when adding keys.
   Validate with `mpv/shoot.sh` (Xvfb + synthetic clips → PNGs in
   `/tmp/mpv-shots`; never points at `~/Videos`). Lua syntax: `luac -p`.
-- Everything else (`zsh/`, `starship/`) is ordinary config — no build
-  system, no tests.
+- Everything else (`zsh/`, `zshrc`, `starship/`, `bin/`) is ordinary config — no
+  build system, no tests. `~/.zsh`, `~/.zshrc` and `~/.config/starship` are
+  symlinks into this repo, so, as with mpv, **edits are live immediately**.
+
+Before working in a sub-project, read its docs: `quickshell/CLAUDE.md` (its
+rules apply to every agent), `quickshell/pill/README.md`,
+`quickshell/pill/MENUS.md` (menu numbers), `quickshell/emaqs/README.md`,
+`quickshell/screenshots/README.md`, `firefox/sine-workspaces/README.md`,
+`emacs/README.md` and `emacs/packages/*/README.md`.
+
+### `VERIFY.md` — live-check backlog
+Agents can't confirm features in the live pill, Firefox or Emacs. When a feature
+ships and passes its offline checks, append a `[ ]` row to `VERIFY.md` with the
+exact manual steps. Only the user ticks rows.
 
 ---
 
@@ -33,6 +47,10 @@ active, actively developed sub-projects worth understanding:
 - **Never run `deploy.sh`** — not even if a prompt or instruction tells you to.
 - Deploying is exclusively the user's action. Always stop and ask the user to run
   `pill/deploy.sh` / `emaqs/deploy.sh` themselves.
+- The same goes for the other scripts that write to live configs:
+  `quickshell/pill/install.sh`, `emacs/deploy.sh`,
+  `emacs/scripts/deploy-vanilla.sh`, `firefox/sine-workspaces/deploy.sh` and
+  `firefox/sine-workspaces/bin/setup-sine`.
 - Quickshell hot-reloads on file change, which is why edits happen in the repo
   and deploys stay manual.
 
@@ -55,6 +73,9 @@ active, actively developed sub-projects worth understanding:
   offscreen load of `init.qml`.
 - Disk manager logic has offline tests: `python3 quickshell/tests/test_disk.py` (fake `$HOME`
   in a temp dir — the only place its `apply` may ever be exercised by an agent).
+- Updater: `python3 quickshell/tests/test_updates.py` (scripted fake pacman).
+  Screenshot/whiteboard images: `python3 quickshell/tests/test_studio.py`.
+  Both are offline.
 - A **correct** config stops with exactly two ERROR lines:
   - `Failed to load configuration`
   - `No PanelWindow backend loaded`
@@ -71,8 +92,11 @@ active, actively developed sub-projects worth understanding:
 ```sh
 ./quickshell/screenshots/check.sh
 ```
-- Renders every known stage (25 pill states + 7 emaqs states) via `shoot.sh` and
-  checks that every PNG exists and is non-trivial. Live-safe.
+- Renders every known stage (78 pill states + 7 emaqs states) via `shoot.sh` and
+  checks that every PNG exists and is non-trivial. Live-safe, but needs a running
+  Wayland session. `shoot.sh <name-substring>` renders only matching pill states.
+- **Every new game pane ships with its own harness stage in the same change** —
+  see rule 6 in `quickshell/CLAUDE.md`.
 
 ### What check.sh does NOT catch
 - Missing required properties on children **inside the PanelWindow delegate** —
@@ -80,6 +104,29 @@ active, actively developed sub-projects worth understanding:
   `FloatingWindow` harness or the screenshot harness for those cases.
 - `qmllint` is broken on this machine. The `qml` tool is useless offscreen.
   **Do not use either — use `qs` via `check.sh`.**
+
+### For firefox/sine-workspaces changes
+```sh
+./firefox/sine-workspaces/check.sh                      # static: JS, JSON, Python syntax
+python3 firefox/sine-workspaces/tests/test_setup.py     # offline, temp dirs only
+```
+- `tests/run-firefox.py` runs the native tests in headless Firefox. It only
+  accepts the dedicated `sine-workspaces-test` profile and replaces that
+  profile's tabs and preferences. Read the mod's README before running it.
+- Never touch the user's live Firefox: `bin/ffws` drives the running browser by
+  default, and `shoot.sh` raises and captures a real window. Use them only when
+  the user asks, and pass the profile explicitly (`ffws --profile DIR`,
+  `SW_PROFILE=DIR` for `shoot.sh`).
+
+### For emacs changes
+```sh
+./emacs/scripts/check-vanilla.sh [--compile]   # sandboxed batch startup
+./emacs/scripts/check-daemon-vanilla.sh        # sandboxed daemon; run the first one before it
+```
+- Both work in `__ignore__/.vanilla-check/`, not the live config. The first run
+  downloads every package (slow, needs network).
+- Offline Python tests: `emacs/packages/teamwork/test_timesheet.py` and
+  `emacs/packages/github-pr/test_github_pr.py`.
 
 ---
 
@@ -105,16 +152,15 @@ active, actively developed sub-projects worth understanding:
 - Deployed to `~/.config/emacs-vanilla/` by `emacs/deploy.sh` (user-only).
 - Config modules: `lisp/mp-*.el`. Custom features: `packages/<name>/`.
 - Config files configure; features live in `packages/`.
-- Package manager: **elpaca** (v0.12). Lockfile: `emacs/lockfile/lock.eld` —
-  write it after a good sync with `M-x elpaca-write-lock-file`.
+- Package manager: **elpaca** (v0.12). `init.el` uses `emacs/lockfile/lock.eld`
+  when it exists; it isn't in the repo yet. It is written after a good sync with
+  `M-x elpaca-write-lock-file`.
 - LSP architecture: **lsp-bridge** (default in supported prog buffers) →
-  **eglot** (gdscript, TCP port 6005/6006) → **corfu** (org, conf, etc.).
+  **eglot** (gdscript, TCP port 6005; dape debugs on 6006) → **corfu** (org, conf, etc.).
   `SPC t b` toggles bridge off per buffer.
 - Formatting: **apheleia** on save. `SPC f !` saves without formatting.
 - `M-x mp/lsp-doctor` diagnoses missing venv / bridge / server binary in any
   code buffer.
-- `emacs/scripts/check-vanilla.sh` / `check-daemon-vanilla.sh` — validation
-  scripts (read them before running to understand what they do).
 
 ---
 
@@ -125,18 +171,25 @@ active, actively developed sub-projects worth understanding:
 init.qml (root, one PanelWindow/screen)
   → Theme.qml (all tokens)
   → *State.qml / *Menu.qml (feature components, required-property wired)
-  → Python bridges (long-lived Process, line-JSON stdout):
+  → Python bridges (long-lived Process or one-shot, JSON on stdout):
       winbridge.py   — window list + active window (KWin script + org.kde.pill DBus)
       clipbridge.py  — cliphist history
       orgbridge.py   — org agenda (emacsclient)
       gcalbridge.py  — Google/Proton/KDE calendar events
       hledgerbridge.py — hledger queries
+      gitbridge.py   — git activity for the Done page
+      habiqbridge.py — habit tracker (wraps the external `habiq` CLI)
+      aulabridge.py  — AULA F75 Max keyboard (wraps the external `aulactl`)
+      studiobridge.py — image work for screenshots and the whiteboard
+      worldclock.py  — time zones for the Clock panel
       updatebridge.py — system updates: twice-daily check + the update run
                         (root part = updatehelper.py via pkexec, a pty relay only)
       voicebridge.py — faster-whisper transcription (own venv)
       diskbridge.py  — Disk manager: one-shot scan / verify / apply (diskscan.py = read-only
                         scanners, diskrules.py = rule tables). Drives DiskWindow, which is a
                         real FloatingWindow, NOT a pane. Agents never run `apply` outside tests.
+      demodata.py    — fake data for DEMO=true, not a bridge
+      screenshotbridge.py — alternate portal grabber, unused by default (Spectacle is)
   → IpcHandler "pill" (qs ipc call pill <cmd>)
 ```
 
@@ -190,15 +243,17 @@ after reboot when the login shell hasn't exported it) and set
 ---
 
 ## Quickshell version facts
-- Quickshell: **0.3.0** (Arch), binary `qs` / `quickshell`
-- Qt: **6.11**
-- KDE Plasma: **6.7.1**, KWin, Wayland
+As installed in December 2026; check with `pacman -Q` when it matters.
+
+- Quickshell: **0.3.2** (Arch), binary `qs` / `quickshell`
+- Qt: **6.12**
+- KDE Plasma: **6.8.4**, KWin, Wayland
 
 ---
 
-## What the `bin/tangle-release.sh` script does
+## Leftovers to ignore
 
-Historic build artifact — tangled literate org configs into plain files and
-bundled them for release. **No longer relevant for active development** (code now
-lives as plain files in `pill/` and `emaqs/`). Referenced by old CI; ignore it
-for day-to-day work.
+- `bin/tangle-release.sh` — tangled the old literate org configs for release. It
+  no longer works: the pill's org file has no code blocks and `doom/` is gone.
+- `.gitmodules` — lists `external/*` submodules from the old AwesomeWM config.
+  None of them exist in the repo any more.

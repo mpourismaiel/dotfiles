@@ -68,6 +68,16 @@ export async function runFeatures(win, c, strip, store) {
   actions.build();
   c.select(root);
   actions._onShowing({ target: win.document.getElementById("tabContextMenu") });
+  check(actions.superPin.getAttribute("label") === "Super-pin tab", "tab menu offers super-pinning");
+  // A synthetic command has no native popup trigger for Firefox telemetry.
+  actions.superPin.remove();
+  actions.superPin.dispatchEvent(new win.Event("command"));
+  actions._onShowing({ target: win.document.getElementById("tabContextMenu") });
+  check(actions.superPin.getAttribute("label") === "Remove super-pin" && c.superPins.has(root) &&
+    store.isSuperPinned(root) && !root.pinned && tree.parent(two) === root,
+    "super-pinning leaves native pinning and branches alone");
+  actions.superPin.dispatchEvent(new win.Event("command"));
+  check(!c.superPins.has(root) && !store.isSuperPinned(root), "the menu removes the super-pin");
   check(!actions.branchMenu.hidden && actions.branchPopup.querySelector('[label="Move branch to workspace"]') &&
     actions.branchPopup.querySelector('[label="Bookmark branch…"]') && win.PlacesCommandHook.bookmarkTabs &&
     actions.branchPopup.querySelector('[label="Close branch…"]'), "native tab menu exposes actions on the full branch");
@@ -176,6 +186,7 @@ export async function runFeatures(win, c, strip, store) {
   folder.collapsed = true;
   const [pin] = c.openTabs([{ url: "https://pin.invalid/", title: "Pin" }], { wsId: ws.id });
   b.pinTab(pin);
+  c.setSuperPinned([pin], true);
   const source = c.orderedTabs(ws.id);
   const before = await snapshots.list();
   const menu = win.document.getElementById("sine-workspaces-menu");
@@ -257,6 +268,20 @@ export async function runFeatures(win, c, strip, store) {
     const family = field("#sw-font-family"), size = field("#sw-font-size");
     const chrome = win.document.documentElement;
     const menu = win.document.getElementById("sine-ws-appearance");
+    const liveTabs = doc.getElementById("live-tabs");
+    field('[name="sw-live-tabs"][value="capture"]').click();
+    check(liveTabs.value === "capture" && menu.querySelector('[name="sine-ws-live-tabs"][value="capture"][checked]'),
+      "Live Tabs in Settings updates Manage and the menu");
+    change(liveTabs, "off");
+    check(field('[name="sw-live-tabs"][value="off"]').checked,
+      "Manage can turn off Live Tabs without saving workspace drafts");
+    menu.querySelector('[name="sine-ws-live-tabs"][value="all"]').doCommand();
+    check(liveTabs.value === "all" && field('[name="sw-live-tabs"][value="all"]').checked,
+      "the workspace menu restores All media in both editors");
+    field('[name="sw-indicator"][value="circle"]').click();
+    check(chrome.getAttribute("sine-container-indicator") === "circle" && indicator.value === "circle" &&
+      menu.querySelector('[name="sine-ws-indicator"][value="circle"][checked]') && field(".sample.circle"),
+      "Circle in Settings updates the browser, bulk editor and workspace menu together");
     check(field(".schemes").disabled && doc.getElementById("color-scheme").disabled &&
       follow.checked && family.disabled && size.disabled && !chrome.dataset.sineFont,
       "Follow Firefox keeps native colors and the theme font by default");
@@ -322,6 +347,9 @@ export async function runFeatures(win, c, strip, store) {
       source.every((tab, i) => c.orderedTabs(ws.id)[i] === tab) && restored.length === source.length,
       "Restore copy persists a new workspace without changing the source or duplicating rules");
     const twin = tab => restored[source.indexOf(tab)];
+    check(c.superPins.has(twin(pin)) && c.superPins.has(pin) && !c.isLoaded(twin(pin)),
+      "snapshots restore a super-pinned native pin without waking it");
+    c.setSuperPinned([pin, twin(pin)], false);
     check(twin(otherWorkspace).selected && twin(otherWorkspace).userContextId === 1 &&
       twin(pin).pinned && twin(pin).index < twin(end).index, "restored selection, containers and pins match");
     check(twin(end).group?.label === "Research" && twin(end).group.color === "blue" &&
@@ -333,6 +361,10 @@ export async function runFeatures(win, c, strip, store) {
     check(doc.getElementById("status").textContent.includes("Saved") &&
       (await IOUtils.readJSON(path)).workspaces.at(-1).id === copy.id,
       "saving a previously open Manage page preserves the restored workspace");
+    const { runSettings } = ChromeUtils.importESModule("chrome://userscripts/content/settings.sys.mjs");
+    await runSettings(win, c, store, path, check, wait);
+    check(doc.querySelector('input[type="color"]').value === "#1199bb",
+      "the open bulk editor picks up saved settings when it has no draft");
   } finally {
     await snapshots.remove(saved.file);
     if (previous) await IOUtils.write(path, previous);
