@@ -124,6 +124,11 @@ Super-pins follow their tabs through workspace moves and session restore.
 They stay visible when automatic Live Tabs are off. If a super-pinned tab
 starts a call or plays audio, its shortcut shows the activity in place.
 
+Every shortcut shows the same icon as its tab and follows it when the icon
+changes. That includes SVG favicons and the colored initial or borrowed PNG
+described under [Short names and sleeping tab icons](#short-names-and-sleeping-tab-icons).
+Shortcuts never request an icon from the site or wake a sleeping tab.
+
 The expanded vertical sidebar shows one shortcut per live tab across the
 current window’s workspaces. Screen sharing comes first, followed by camera,
 microphone and audio. Click a shortcut to reveal its original tab, even in a
@@ -369,7 +374,7 @@ fixtures, changes its preferences and temporarily maps the repository modules
 through a test loader. It opens normal and private test windows, checks
 Settings, rule editing, pin grids, palettes, font switching, container styles,
 split panes, fullscreen, tab filters, reading mode, nested tab drops, Live Tabs,
-super-pins, the ••• menu, switching motion, viewing workspaces without a tab
+super-pins and their favicons, the ••• menu, switching motion, viewing workspaces without a tab
 and a snapshot round trip, then restarts Firefox to check session and
 appearance restore. It refuses to overwrite an existing loader. Keep personal profiles out of testing
 and always specify a profile for `ffws` or `shoot.sh`.

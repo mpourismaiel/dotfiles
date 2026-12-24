@@ -114,6 +114,8 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         await runFeatures(win, controller, strip, Store);
         const { runTabDisplay } = ChromeUtils.importESModule("chrome://userscripts/content/tab-display.sys.mjs");
         await runTabDisplay(win, controller, Store);
+        const { runLiveIcons } = ChromeUtils.importESModule("chrome://userscripts/content/live-icons.sys.mjs");
+        await runLiveIcons(win, controller, strip);
         const { runAppearance } = ChromeUtils.importESModule("chrome://userscripts/content/appearance.sys.mjs");
         await runAppearance(win, controller, strip);
         const { runSwitching } = ChromeUtils.importESModule("chrome://userscripts/content/switching.sys.mjs");

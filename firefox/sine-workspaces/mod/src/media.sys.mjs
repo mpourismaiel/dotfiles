@@ -6,6 +6,7 @@
 // permissions or binding a discarded browser. Live Tabs mirrors each source
 // in this window while leaving its native tab and audio controls in place.
 import Store from "./store.sys.mjs";
+import { displayedIcon } from "./tab-display.sys.mjs";
 
 const labels = {
   screen: "Sharing screen",
@@ -117,7 +118,15 @@ export class TabMedia {
     unpin.className = "sine-unpin";
     unpin.append(frame.icon("pin"));
     node.append(jump, mute, unpin);
-    return { node, jump, icon, title, workspace, status, badges, mute, unpin };
+    // Follow the painted image. Fallbacks and color scheme changes replace it
+    // without a TabAttrModified event.
+    const paint = () => {
+      const src = displayedIcon(tab);
+      if (icon.getAttribute("src") !== src) icon.setAttribute("src", src);
+    };
+    const observer = new this.owner.win.MutationObserver(paint);
+    if (tab.iconImage) observer.observe(tab.iconImage, { attributeFilter: ["src"] });
+    return { node, jump, paint, icon, observer, title, workspace, status, badges, mute, unpin };
   }
 
   #refreshRow(tab, row) {
@@ -130,12 +139,7 @@ export class TabMedia {
     }
     const name = Store.getWorkspace(Store.getTabWorkspace(tab) || Store.defaultId)?.name || "";
     const title = tab.label || "Untitled tab";
-    // Only reuse local favicon sources. A mirror must never request a site
-    // icon on behalf of the browser UI outside the original container.
-    const image = tab.getAttribute("image") || "";
-    const src = /^(data:image\/|moz-anno:favicon:|page-icon:|chrome:|resource:)/i.test(image)
-      ? image : "chrome://global/skin/icons/defaultFavicon.svg";
-    if (row.icon.getAttribute("src") !== src) row.icon.setAttribute("src", src);
+    row.paint();
     if (row.title.textContent !== title) {
       row.title.textContent = title;
       row.mute.title = "Mute playback on " + title;
@@ -186,6 +190,7 @@ export class TabMedia {
     }
     for (const [tab, row] of this.rows) {
       if (tabs.has(tab)) continue;
+      row.observer.disconnect();
       row.node.remove();
       this.rows.delete(tab);
     }
@@ -263,6 +268,7 @@ export class TabMedia {
     for (const type of events) this.host.removeEventListener(type, this);
     this.section.remove();
     this.section.replaceChildren();
+    for (const { observer } of this.rows.values()) observer.disconnect();
     this.rows.clear();
     for (const tab of this.live.keys()) this.update(tab, true);
   }

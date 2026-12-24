@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { paintIcons, paintName } from "../mod/src/tab-display.sys.mjs";
+import { displayedIcon, paintIcons, paintName } from "../mod/src/tab-display.sys.mjs";
 
 function element() {
   const values = new Map();
@@ -58,3 +58,22 @@ const local = tab("file:///private.txt");
 paintIcons([blob, local, source], URL);
 assert.ok(!blob.iconImage.hasAttribute("src"));
 assert.match(decodeURIComponent(local.iconImage.getAttribute("src")), />D<\/text>/);
+
+// Cards accept exactly what the tab paints, minus anything that could load.
+const globe = "chrome://global/skin/icons/defaultFavicon.svg";
+const shown = src => {
+  const t = tab(url);
+  if (src) t.iconImage.setAttribute("src", src);
+  return displayedIcon(t);
+};
+const wrap = (...urls) => "moz-remote-image://?" +
+  new URLSearchParams([...urls.map(u => ["url", u]), ["width", "16"], ["contentParentId", "8"]]);
+const svg = "data:image/svg+xml;base64,PHN2Zy8+";
+for (const src of [png, wrap(svg), "chrome://browser/skin/tabs.svg", local.iconImage.getAttribute("src")]) {
+  assert.equal(shown(src), src);
+}
+for (const src of ["", "https://example.invalid/icon.svg", "blob:https://example.invalid/uuid", "file:///icon.png",
+  wrap(), wrap("https://example.invalid/icon.svg"), wrap(svg, "https://example.invalid/icon.svg"),
+  wrap("data:text/html,x"), "moz-remote-image://host/?url=" + encodeURIComponent(svg)]) {
+  assert.equal(shown(src), globe);
+}

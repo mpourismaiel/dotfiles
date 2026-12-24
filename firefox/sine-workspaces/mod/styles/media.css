@@ -237,7 +237,14 @@
     gap: 9px;
     border-radius: inherit;
   }
-  & img { width: 16px; height: 16px; flex: none; }
+  & img {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    /* Firefox's own icons take the text color, as they do on the tab. */
+    -moz-context-properties: fill, stroke;
+    fill: currentColor;
+  }
   & .sine-live-jump > span:first-of-type { flex: 1; min-width: 0; }
   & strong, & small {
     display: block;

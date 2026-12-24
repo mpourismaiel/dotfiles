@@ -67,6 +67,22 @@ export function paintIcons(tabs, URLClass) {
   }
 }
 
+// What the tab shows right now, for mirrors elsewhere in the same window. Reading
+// the painted image includes the local fallback above. Only sources that never
+// reach the network from browser UI pass. Firefox decodes SVG favicons in a
+// content process through moz-remote-image:, so accept that wrapper only around
+// the inline SVG it was given, never around another address.
+export function displayedIcon(tab) {
+  const src = tab.iconImage?.getAttribute("src") || "";
+  if (/^(data:image\/|moz-anno:favicon:|page-icon:|chrome:|resource:)/i.test(src)) return src;
+  const remote = "moz-remote-image://?";
+  if (src.startsWith(remote)) {
+    const urls = new URLSearchParams(src.slice(remote.length)).getAll("url");
+    if (urls.length === 1 && urls[0].startsWith("data:image/svg+xml;base64,")) return src;
+  }
+  return "chrome://global/skin/icons/defaultFavicon.svg";
+}
+
 export function watchTabs(win, store) {
   const { gBrowser } = win;
   const { tabContainer } = gBrowser;

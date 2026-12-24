@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the repository modules in headless Firefox with the Sine autoconfig hook."""
 
+import base64
 import configparser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
@@ -48,18 +49,43 @@ def check_profile():
         sys.exit("This check requires Firefox with the Sine autoconfig hook")
 
 
-class DuplicateFixture(BaseHTTPRequestHandler):
-    """Local page and a redirect to it for Firefox's real navigation events."""
+# Solid green PNG and orange SVG favicons, so a check can tell them apart.
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mPQ7rKjKWIYtWDUglEL"
+    "Ri0YtWDUglELRi0YtWDUglELhooFANlrzC7L3KTOAAAAAElFTkSuQmCC"
+)
+SVG = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<rect width="32" height="32" fill="#e8590c"/></svg>"""
+
+
+class Fixture(BaseHTTPRequestHandler):
+    """Local pages, a redirect and favicons for Firefox's real navigation events."""
+
+    icons = {"/icons/a.svg": ("image/svg+xml", SVG), "/icons/a.png": ("image/png", PNG)}
+    icon_requests = 0
 
     def do_GET(self):
+        kind, body = "text/html", b"<title>Duplicate test</title>"
+        if self.path == "/favicon.ico":
+            Fixture.icon_requests += 1
+            self.send_error(404)
+            return
         if self.path == "/redirect":
             self.send_response(302)
             self.send_header("Location", "/article")
         else:
             self.send_response(200)
-            self.send_header("Content-Type", "text/html")
+        if self.path in self.icons:
+            Fixture.icon_requests += 1
+            kind, body = self.icons[self.path]
+        elif self.path == "/icons/requests":
+            kind, body = "text/plain", str(Fixture.icon_requests).encode()
+        elif self.path in ("/icons/svg", "/icons/png"):
+            name = self.path.removeprefix("/icons/")
+            body = f'<title>{name}</title><link rel="icon" href="/icons/a.{name}">'.encode()
+        self.send_header("Content-Type", kind)
         self.end_headers()
-        self.wfile.write(b"<title>Duplicate test</title>")
+        self.wfile.write(body)
 
     def log_message(self, *args):
         pass
@@ -99,7 +125,7 @@ def main():
             f"content sine-workspaces {(TESTS.parent / 'mod').as_uri()}/\n"
             f"content sine {utils.as_uri()}/\n"
         )
-        with ThreadingHTTPServer(("127.0.0.1", 0), DuplicateFixture) as server:
+        with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 run_firefox(restart=False, base_url=f"http://127.0.0.1:{server.server_port}")
