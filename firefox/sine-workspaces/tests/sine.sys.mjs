@@ -134,11 +134,23 @@ if (Services.env.get("SINE_WORKSPACES_TEST") === PathUtils.profileDir &&
         for (const t of [...b.tabs]) {
           if (t !== root && t !== anchor) b.removeTab(t, { animate: false, skipSessionStore: true });
         }
-        b.addTrustedTab(base + "/session/child", {
+        const child = b.addTrustedTab(base + "/session/child", {
           relatedToCurrent: true, inBackground: true, skipAnimation: true,
         });
         controller.select(anchor);
-        await new Promise(resolve => win.setTimeout(resolve, 200));
+        // SessionStore drops a tab whose page it hasn't heard of yet, so wait
+        // for all three pages and collect their history before parking.
+        const { TabStateFlusher } = ChromeUtils.importESModule(
+          "moz-src:///browser/components/sessionstore/TabStateFlusher.sys.mjs"
+        );
+        for (const [tab, url] of [[root, base + "/session/parent"], [child, base + "/session/child"],
+          [anchor, "about:robots"]]) {
+          const browser = tab.linkedBrowser;
+          const loaded = () => browser.currentURI.spec === url && !browser.webProgress.isLoadingDocument;
+          for (let i = 0; i < 1500 && !loaded(); i++) await new Promise(resolve => win.setTimeout(resolve, 20));
+          if (!loaded()) throw new Error("Session fixture page did not load: " + url);
+          await TabStateFlusher.flush(browser);
+        }
         controller.tree.unload(root, true);
         controller.setSuperPinned([controller.tree.branch(root)[1]], true);
         Services.prefs.setStringPref("sine-workspaces.appearance", "porcelain-dark");

@@ -8,7 +8,29 @@ export async function runMedia(win, c, strip) {
   const expanded = sidebar.launcherExpanded;
   const selected = b.selectedTab;
   const add = () => b.addTrustedTab("about:blank", { inBackground: true, skipAnimation: true });
+  // Firefox clears a tab's speaker and title when its first page arrives, even
+  // for about:blank. Let that finish before simulating media on the tab.
+  const loaded = tab => new Promise((resolve, reject) => {
+    const browser = tab.linkedBrowser;
+    const { STATE_STOP, STATE_IS_NETWORK } = Ci.nsIWebProgressListener;
+    let arrived = false;
+    const finish = settle => {
+      win.clearTimeout(timer);
+      browser.removeProgressListener(listener);
+      settle();
+    };
+    const listener = {
+      QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+      onLocationChange(progress) { arrived ||= progress.isTopLevel; },
+      onStateChange(progress, request, flags) {
+        if (arrived && progress.isTopLevel && flags & STATE_STOP && flags & STATE_IS_NETWORK) finish(resolve);
+      },
+    };
+    const timer = win.setTimeout(() => finish(() => reject(new Error("Media fixture page did not load"))), 30000);
+    browser.addProgressListener(listener, Ci.nsIWebProgress.NOTIFY_LOCATION | Ci.nsIWebProgress.NOTIFY_STATE_NETWORK);
+  });
   const meeting = add(), music = add(), pin = add();
+  await Promise.all([meeting, music, pin].map(loaded));
   const enabled = Ci.nsIMediaManagerService.STATE_CAPTURE_ENABLED;
   const disabled = Ci.nsIMediaManagerService.STATE_CAPTURE_DISABLED;
   const share = (tab, webRTC) => b.updateBrowserSharing(tab.linkedBrowser, { webRTC });

@@ -16,7 +16,11 @@ export class AppearanceMenu {
       // The button toggles by itself. Page clicks also arrive here, on <browser>.
       if (!this.box.contains(event.target) && !this.anchor.contains(event.target)) this.close(false);
     };
-    this.resized = () => this.close(false);
+    // Pages that share the browser's process, like Manage and about: pages,
+    // pass their own resize events up to this window. Only its own one counts.
+    this.resized = event => {
+      if (event.target === this.win) this.close(false);
+    };
   }
 
   get open() { return !!this.box; }

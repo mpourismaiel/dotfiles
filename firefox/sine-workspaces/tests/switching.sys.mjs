@@ -115,6 +115,7 @@ export async function runSwitching(win, c, strip) {
     await mouse(button(), 15, 14);
     await mouse(b.selectedBrowser, 500, 400);
     check(!box(), "a mouse press on the page closes the popover");
+    await checkResize(button, box);
     button().click();
     c.tools.search();
     check(!box() && c.tools.panel.open, "global search replaces the popover");
@@ -161,6 +162,36 @@ export async function runSwitching(win, c, strip) {
     button().click();
     Appearance.value = "native";
     check(!box() && !host.querySelector(".sw-menu"), "Follow Firefox removes the popover with its button");
+  }
+
+  // Manage runs in the browser's process, so its resize events reach the window.
+  async function checkResize(button, box) {
+    const selected = b.selectedTab;
+    const tab = b.addTrustedTab("chrome://sine-workspaces/content/manage/manage.html", { skipAnimation: true });
+    c.select(tab);
+    const browser = tab.linkedBrowser;
+    const page = () => browser.contentWindow;
+    for (let i = 0; i < 500 && !(page()?.location.href === browser.currentURI.spec &&
+        browser.contentDocument.readyState === "complete" && browser.currentURI.schemeIs("chrome")); i++) await wait(20);
+    button().click();
+    // Added after the popover's own listener, so that one has run by now.
+    const bubbled = new Promise(resolve => {
+      const seen = event => {
+        if (event.target !== page()) return;
+        win.removeEventListener("resize", seen);
+        resolve(true);
+      };
+      win.addEventListener("resize", seen);
+    });
+    const height = page().innerHeight;
+    browser.style.marginBottom = "40px";
+    check(await Promise.race([bubbled, wait(10000)]) && page().innerHeight < height && box(),
+      "a resize inside a page leaves the popover open");
+    win.dispatchEvent(new win.Event("resize", { bubbles: true }));
+    check(!box(), "resizing the window closes the popover");
+    browser.style.marginBottom = "";
+    c.select(selected);
+    b.removeTab(tab, { animate: false, skipSessionStore: true });
   }
 
   async function checkMotion() {

@@ -8,12 +8,15 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from threading import Thread
+from threading import Thread, Timer
 
 TESTS = Path(__file__).resolve().parent
 NAME = "sine-workspaces-test"
 ROOT = Path.home() / ".mozilla/firefox"
 PROFILE = ROOT / NAME
+# Seconds without a new check. A busy machine slows the whole run down, so a
+# limit on the total time would stop runs that are still making progress.
+STALL = 60
 
 
 def check_profile():
@@ -41,12 +44,21 @@ def check_profile():
         sys.exit("Test profile already has a chrome loader or a redirected chrome directory")
     config_dir = chrome / "sine-mods/sine-workspaces/config"
     for path in (config_dir / "workspaces.json", config_dir / "workspaces.json.tmp",
-                 PROFILE / "sine-workspaces-snapshots"):
+                 PROFILE / "sine-workspaces-snapshots", PROFILE / "sessionstore-backups"):
         if path.resolve() != path:
             sys.exit("Refusing to use a redirected test workspace path")
     config = Path("/usr/lib/firefox/config.js")
     if not config.exists() or "chrome://userscripts/content/sine.sys.mjs" not in config.read_text():
         sys.exit("This check requires Firefox with the Sine autoconfig hook")
+
+
+def clear_session():
+    # A failed run leaves its pinned fixtures behind. Firefox restores pins at
+    # the next start, and their half-loaded error pages can fail that run too.
+    for path in (PROFILE / "sessionstore.jsonlz4",
+                 *(PROFILE / "sessionstore-backups").glob("*.jsonlz4*"),
+                 *(PROFILE / "sessionstore-backups").glob("*.baklz4*")):
+        path.unlink(missing_ok=True)
 
 
 # Solid green PNG and orange SVG favicons, so a check can tell them apart.
@@ -96,21 +108,49 @@ def run_firefox(restart, base_url=""):
                "-purgecaches"]
     if not restart:
         command.append("about:blank")
-    result = subprocess.run(
+    process = subprocess.Popen(
         command,
         env={**os.environ, "SINE_WORKSPACES_TEST": str(PROFILE), "SW_DUPLICATE_URL": base_url,
              "SINE_WORKSPACES_RESTART": "1" if restart else "0"},
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
     )
-    log = result.stdout
-    print("\n".join(line for line in log.splitlines() if line.startswith("SW ")))
-    if (result.returncode or "SW DONE" not in log or "SW FAIL" in log or
+    log, stalled = "", False
+
+    def stop():
+        nonlocal stalled
+        stalled = True
+        process.kill()
+
+    def watch():
+        timer = Timer(STALL, stop)
+        timer.daemon = True
+        timer.start()
+        return timer
+
+    timer = watch()
+    try:
+        for line in process.stdout:
+            log += line
+            if line.startswith("SW "):
+                print(line, end="", flush=True)
+                timer.cancel()
+                timer = watch()
+        process.wait()
+    finally:
+        timer.cancel()
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+    if stalled:
+        sys.exit(f"{log}\nFirefox reported nothing new for {STALL} seconds")
+    if (process.returncode or "SW DONE" not in log or "SW FAIL" in log or
             "JavaScript error:" in log.split("SW DONE")[0]):
         sys.exit(log)
 
 
 def main():
     check_profile()
+    clear_session()
     # Map the test entry point and the real source directly. No Sine payload,
     # user settings or personal tabs need to be copied into the test profile.
     utils = PROFILE / "chrome/utils"

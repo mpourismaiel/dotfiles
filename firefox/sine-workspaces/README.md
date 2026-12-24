@@ -63,8 +63,9 @@ snapshots, settings and Manage are below the divider and act on the current
 workspace. Right-click any workspace icon for the same commands there.
 
 Left and right arrows pick a color. Up, down and Tab move through the rows.
-Escape closes the menu and returns to the button. A click elsewhere or a
-workspace switch also closes it.
+Escape closes the menu and returns to the button. A click elsewhere, a
+workspace switch or resizing the Firefox window also closes it. A page that
+changes size on its own, such as Manage, leaves it open.
 
 ### Switching motion
 
@@ -376,7 +377,12 @@ Settings, rule editing, pin grids, palettes, font switching, container styles,
 split panes, fullscreen, tab filters, reading mode, nested tab drops, Live Tabs,
 super-pins and their favicons, the ••• menu, switching motion, viewing workspaces without a tab
 and a snapshot round trip, then restarts Firefox to check session and
-appearance restore. It refuses to overwrite an existing loader. Keep personal profiles out of testing
+appearance restore. Each run first deletes the session that the previous run
+left in this profile. The runner gives up when Firefox reports no new check for
+60 seconds, so a busy machine makes a run slower but doesn't fail it. When a
+check simulates sound or sharing on a new tab, wait for the tab's first page
+first. Firefox resets that state when the page arrives, even for `about:blank`.
+The runner refuses to overwrite an existing loader. Keep personal profiles out of testing
 and always specify a profile for `ffws` or `shoot.sh`.
 
 ### Manual deployment
