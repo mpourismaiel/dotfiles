@@ -9,8 +9,10 @@ actively developed parts:
   menus/launcher, notification daemon). The main product.
 - **`quickshell/emaqs/`** — a small sibling overlay: Emacs workspace bar +
   agent-shell surface.
-- **`firefox/sine-workspaces/`** — a Sine mod (privileged Firefox JS) that adds
-  Sidebery-style workspaces to native vertical tabs, plus the `ffws` CLI.
+- **`firefox/sine-workspaces/`** — a pointer. The mod is now **Foxfold**, in
+  [ainurdev/foxfold](https://github.com/ainurdev/foxfold). Only a migration
+  README and two launchers (`deploy.sh`, `bin/ffws`) are left. They pass their
+  arguments to a `foxfold` checkout next to this repo.
 - **`emacs/`** — vanilla Emacs config (Doom migration, elpaca).
 - **`mpv/`** — mpv config (`~/.config/mpv` is a symlink to it, so edits are
   live immediately). UI = uosc (timeline/controls/menus) + `scripts/shelf/`
@@ -49,8 +51,8 @@ exact manual steps. Only the user ticks rows.
   `pill/deploy.sh` / `emaqs/deploy.sh` themselves.
 - The same goes for the other scripts that write to live configs:
   `quickshell/pill/install.sh`, `emacs/deploy.sh`,
-  `emacs/scripts/deploy-vanilla.sh`, `firefox/sine-workspaces/deploy.sh` and
-  `firefox/sine-workspaces/bin/setup-sine`.
+  `emacs/scripts/deploy-vanilla.sh`, `firefox/sine-workspaces/deploy.sh`, and
+  `deploy.sh` and `bin/setup-sine` in the Foxfold repo.
 - Quickshell hot-reloads on file change, which is why edits happen in the repo
   and deploys stay manual.
 
@@ -105,18 +107,15 @@ exact manual steps. Only the user ticks rows.
 - `qmllint` is broken on this machine. The `qml` tool is useless offscreen.
   **Do not use either — use `qs` via `check.sh`.**
 
-### For firefox/sine-workspaces changes
-```sh
-./firefox/sine-workspaces/check.sh                      # static: JS, JSON, Python syntax
-python3 firefox/sine-workspaces/tests/test_setup.py     # offline, temp dirs only
-```
-- `tests/run-firefox.py` runs the native tests in headless Firefox. It only
-  accepts the dedicated `sine-workspaces-test` profile and replaces that
-  profile's tabs and preferences. Read the mod's README before running it.
-- Never touch the user's live Firefox: `bin/ffws` drives the running browser by
-  default, and `shoot.sh` raises and captures a real window. Use them only when
-  the user asks, and pass the profile explicitly (`ffws --profile DIR`,
-  `SW_PROFILE=DIR` for `shoot.sh`).
+### For Foxfold (Firefox workspaces) changes
+- Work in the [Foxfold repo](https://github.com/ainurdev/foxfold), usually
+  `../foxfold`, and follow its `AGENTS.md`. Its checks, tests and manual-check
+  list are there. Never add the mod's source here again.
+- Never run the launchers in `firefox/sine-workspaces/`, not even to test them:
+  `deploy.sh` writes to a Firefox profile and `bin/ffws` drives the running
+  browser. Check them with `bash -n` and Python `ast`.
+- Keep both paths and pass arguments through unchanged. The user's own shortcuts
+  call them.
 
 ### For emacs changes
 ```sh
