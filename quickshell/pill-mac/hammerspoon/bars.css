@@ -1,0 +1,218 @@
+/* The bars other than Capsules and Original. Themes give them colour and type. */
+html{--slab:calc(16px*var(--round))}
+#dock button.plain,#dock .bead,#dock .hang,#dock .both{color:var(--ink)}
+#dock .clock,#dock .hang b,#dock .both b{font:16px/1 var(--display);font-variant-numeric:tabular-nums}
+#dock :is(.plain,.bead).soon,#dock .hang.soon span{color:var(--red)}
+#dock .both.soon{color:var(--bg)}
+
+/* Bar chooser in Appearance */
+.shelf.shelfList p{margin:7px 2px 0;font:12.5px/1.45 var(--sans);color:var(--dim)}
+.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.bars button{display:block;padding:0 0 7px;overflow:hidden;font:12.5px/16px var(--sans);color:var(--ink);background:var(--tile);border-radius:calc(11px*var(--round))}
+.bars button.active{color:var(--ink);background:var(--tile);outline:2px solid var(--red);outline-offset:-1px}
+.bars .barSketch{display:block;width:100%;height:auto;fill:var(--red);stroke:none;margin-bottom:7px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.bars .camera{fill:#000}
+
+/* ISLAND: one shape around the notch that the page grows out of. */
+#dock.island{background:var(--bg);border-radius:0 0 var(--slab) var(--slab);color:var(--ink)}
+#dock.island .wing{height:38px;padding:3px 10px;gap:1px}
+#dock.island.rest .wing{height:100%;padding:0 5px}
+#dock.island.rest button{padding:0 5px;font-size:12px}
+#dock.island.open{grid-template-rows:38px 1fr;align-items:start}
+#dock.island.open .wing:first-child{justify-content:flex-start}
+#dock.island.open .wing:nth-child(2){grid-column:3;justify-content:flex-end}
+#dock.island .keys{grid-column:1/-1;display:flex;gap:3px;height:100%;padding:8px 12px 13px}
+#dock.island .keys button{flex:1 1 0;min-width:0;flex-direction:column;gap:7px;padding:0;position:relative;font-size:12px;background:var(--tile)}
+#dock.island .keys button:hover{background:var(--wash)}
+#dock.island .keys svg{width:19px;height:19px}
+#dock.island .keys em{position:absolute;top:5px;right:9px}
+#dock.island.paged{border-radius:0;box-shadow:0 1px var(--rule)}
+#dock.island.paged button{width:32px;height:30px;padding:0;position:relative}
+#dock:is(.island,.beads).paged button>span,#dock.beads button>span{display:none}
+#dock.island.paged em{position:absolute;top:-2px;right:-2px;min-width:14px;font-size:10px;line-height:14px;padding:0 3px}
+html:is([data-bar=island],[data-bar=line]).capsules main{border-top-left-radius:0!important;border-top-right-radius:0!important}
+
+/* LINE: a thread of light at rest, the whole edge when open. */
+#dock.line.rest{align-items:start}
+#dock.line.rest .wing{padding:0;height:100%}
+#dock.line button.thread{display:block;position:relative;width:100%;height:100%;padding:0;overflow:hidden;background:var(--bg);border-radius:0 0 3px 3px}
+#dock.line .thread i{display:block;height:100%;background:var(--red);border-radius:0 0 3px 3px}
+#dock.line .thread i.soon{background:var(--gold)}
+#dock.line .marks s{float:left;width:9px;height:100%;margin-right:4px;background:var(--gold);border-radius:0 0 3px 3px}
+#dock.line.open{background:var(--bg);color:var(--ink);box-shadow:0 1px var(--rule)}
+#dock.line.open .wing{gap:3px;padding:4px 14px}
+#dock.line.open .wing i{flex:none;width:1px;height:16px;margin:0 7px;border:0;background:var(--rule)}
+#dock.line .next{display:block;max-width:230px;overflow:hidden;text-overflow:ellipsis;color:var(--gold)}
+#dock.line.short .wing i,#dock.line.short [data-value=agenda]{display:none}
+
+/* ONE SIDE: everything right of the notch. */
+#dock.side{grid-template-columns:var(--camera) minmax(0,1fr)}
+#dock.side .wing:first-child{display:none}
+#dock.side .wing:last-child{grid-column:2}
+#dock.side.open button:not(.clock) span{display:none}
+#dock.side.open button:not(.clock){min-width:34px;padding:0 6px}
+#dock.side.rest .both{gap:8px}
+#dock.side.rest .both i{width:1px;height:12px;margin:0;border:0;background:var(--rule)}
+
+/* BEADS: icons that swell towards the pointer and say their name below. */
+#dock.beads{align-items:start}
+#dock.beads .wing{gap:6px;height:40px;padding-top:4px;padding-bottom:0;align-items:flex-start}
+#dock.beads.rest .wing{height:100%;align-items:center;padding-top:0}
+#dock.beads .bead{height:24px;padding:0 10px;font:500 12px var(--sans);background:var(--bg);border-radius:12px;flex:none}
+#dock.beads .bead.clock{font:15px/1 var(--display)}
+[data-theme=quest] #dock :is(.bead.clock,.hang b,.both b){font-size:10px}
+#dock.beads .marks{gap:4px;padding:0 9px;min-width:24px}
+#dock.beads .marks s{width:7px;height:7px;border-radius:50%;background:var(--red)}
+#dock.beads .marks svg{width:12px;height:12px}
+#dock.beads.open button{position:relative;width:34px;height:34px;padding:0;flex:none;color:var(--ink);background:var(--bg);border-radius:50%;transform-origin:50% 0;transition:transform .16s cubic-bezier(.3,1.5,.5,1)}
+#dock.beads.open button.on{color:var(--bg);background:var(--red)}
+#dock.beads.open button:hover{transform:scale(1.32);z-index:1;color:var(--red);background:var(--bg)}
+#dock.beads.open button:hover+button,#dock.beads.open button:has(+button:hover){transform:scale(1.1)}
+#dock.beads.open button:hover>span{display:block;position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);padding:0 6px;font:500 9.5px/14px var(--sans);color:var(--ink);background:var(--bg);border-radius:6px}
+#dock.beads em{position:absolute;top:-1px;right:-3px;min-width:14px;font-size:10px;line-height:14px;padding:0 3px}
+
+/* FAN: hangs under the notch. Both sides of the menu bar stay free. */
+#dock.fan{display:block}
+#dock.fan .hang{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;width:100%;padding:0 16px 5px;font:500 12px/16px var(--sans);background:var(--bg);border-radius:0 0 var(--slab) var(--slab)}
+#dock.fan.paged .hang{border-radius:calc(12px*var(--round)) calc(12px*var(--round)) 0 0}
+#dock.fan .hang:hover{background:var(--bg);color:var(--red)}
+#dock.fan .hang span{display:flex;align-items:center;gap:4px}
+#dock.fan .hang svg{width:13px;height:13px}
+#dock.fan .petal{position:absolute;left:50%;top:0;width:56px;height:56px;margin-left:-28px;transform:translate(var(--x),var(--y))}
+#dock.fan .petal button{position:relative;flex-direction:column;gap:3px;width:100%;height:100%;padding:0;font-size:11px;color:var(--ink);background:var(--bg);border-radius:max(6px,calc(28px*var(--round)))}
+#dock.fan .petal button:hover{color:var(--bg);background:var(--red)}
+#dock.fan .petal svg{width:17px;height:17px}
+#dock.fan em{position:absolute;top:2px;right:2px}
+#dock.fan .heart{position:absolute;left:50%;top:44px;transform:translateX(-50%);display:grid;justify-items:center;gap:3px;padding:7px 15px;color:var(--ink);background:var(--bg);border-radius:calc(15px*var(--round))}
+#dock.fan .heart b{font-size:24px!important;line-height:26px}
+#dock.fan .heart span{display:flex;align-items:center;gap:4px;font:500 12px/15px var(--sans);color:var(--gold);white-space:nowrap}
+#dock.fan .heart svg{width:13px;height:13px}
+
+/* OBJECTS: one thing through the notch. The drawing fills the button. */
+#dock.objects::before{content:"";position:absolute;left:50%;top:0;width:calc(var(--camera) + 2px);height:100%;transform:translateX(-50%);background:#000;border-radius:0 0 11px 11px;pointer-events:none}
+#dock:is(.slinger,.ink,.katana,.nichirin)::before{border-radius:0}
+#dock.objects.rest .wing{height:100%;padding:0}
+#dock:is(.rest,.open) svg.art{position:absolute;inset:0;width:100%;height:100%;fill:#000;stroke:none;overflow:hidden;pointer-events:none}
+#dock.objects button.object{position:relative;display:block;width:100%;height:100%;padding:0;background:none;border-radius:0;overflow:hidden}
+#dock .says{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+#dock .says.dark{padding:calc(2.5px*var(--unit)) calc(11px*var(--unit));background:#07070cd9;border-radius:12px}
+#dock.sword .says{text-shadow:0 -1px #000}
+canvas.forged{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:1;pointer-events:none}canvas.forged[hidden]{display:none}
+#dock.objects .wing{position:relative}
+#dock.objects{--on-ink:#fff;--on:#a3140f;--key:#f4ece0;--face:Chakra}
+#dock.sword{--face:Pirata}
+#dock.lightblade{--key:#dcebff;--on:#2467b8}#dock.lightblade.open .wing,#dock.lightblade .wing:last-child{--key:#0b2340;--on:#123d73}
+#dock.racer{--key:#fff;--on:#14161a;--face:Saira}
+#dock.koobideh{--key:#ffefd8;--on:#c4521a;--face:Rye}
+#dock.slinger{--key:#fff;--on:#c9143c;--face:Grandstander}
+#dock.ink{--key:#fff;--on:#eef2f8;--on-ink:#0a0c10;--face:Grenze}
+#dock.blackhole{--key:#fff3e2;--on:#ffb066;--on-ink:#1c0f08;--face:Inter}
+#dock.blast{--key:#eaf8ff;--on:#ff8a2a;--on-ink:#1b0d02;--face:Shrikhand}#dock.blast .wing:last-child{--key:#04305c;--on:#0b4f93;--on-ink:#fff}
+#dock.katana{--key:#efeaff;--on:#7d5cf0}
+#dock.nichirin{--key:#fff1ea;--on:#1c78c9}
+#dock.objects.open .wing{height:100%;gap:2px;padding:0 5px}
+#dock.objects.open button{position:relative;height:25px;color:var(--key);text-shadow:0 1px 2px #000c,0 0 5px #0009;border-radius:6px}
+#dock.objects.open button svg{filter:drop-shadow(0 1px 1.5px #000b)}
+#dock.lightblade.open button:not(.on),#dock.lightblade.open button:not(.on) b,#dock.blast.open .wing:last-child button:not(.on){text-shadow:none}
+#dock.lightblade.open button:not(.on) svg,#dock.blast.open .wing:last-child button:not(.on) svg{filter:none}
+#dock.objects.open button:hover{background:color-mix(in srgb,var(--on) 55%,transparent)}
+#dock.lightblade.open button:not(.on):hover{background:color-mix(in srgb,var(--on) 40%,transparent)}
+#dock.objects.open button.on{color:var(--on-ink);background:var(--on);text-shadow:none;box-shadow:inset 0 1px #ffffff40,0 2px 5px #0008}
+#dock.objects.open button.on svg{filter:none}
+/* Red on blood or red paint cannot be seen, so focus takes the colour of the words. */
+#dock.objects button:focus-visible{outline:2px solid var(--key);outline-offset:-2px}
+#dock.objects.open button em{color:#fff;background:#d2261c;text-shadow:none;box-shadow:0 1px 3px #0009}
+#dock.objects.open button.clock b{font:16px/1 var(--face)}
+#dock.sword.open button.clock b{font-size:18px}#dock.koobideh.open button.clock b{font-size:14px}#dock.ink.open button.clock b{font-size:18px;font-weight:700}
+/* Soft shade behind the keys, so words read on worn iron and shiny tar. */
+#dock:is(.sword,.racer,.slinger,.ink,.katana,.nichirin).open .wing::before{content:"";position:absolute;z-index:0;inset:7px 2px;background:#080606b8;filter:blur(5px);border-radius:12px;pointer-events:none}
+#dock.racer.open .wing::before{background:#3a0306cc}#dock:is(.katana,.nichirin).open .wing::before{background:#0a0510b0}#dock:is(.katana,.nichirin).open .wing:first-child::before{left:calc(118px*var(--unit))}#dock:is(.katana,.nichirin).open .wing:last-child::before{right:calc(150px*var(--unit))}
+#dock.sword.open .wing:first-child::before{left:calc(104px*var(--unit))}#dock.sword.open .wing:last-child::before{right:calc(44px*var(--unit))}
+#dock.racer.open .wing::before{inset:8px 2px 8px}#dock.racer.open .wing:first-child::before{left:calc(110px*var(--unit))}#dock.racer.open .wing:last-child::before{right:calc(150px*var(--unit))}
+/* Light and rough things keep a dark plate behind each key. */
+#dock:is(.koobideh,.blackhole).open button:not(.on),#dock.blast.open .wing:first-child button:not(.on){background:#0a0604b8;box-shadow:inset 0 1px #ffffff1c,0 1px 3px #0007}
+#dock:is(.koobideh,.blackhole).open button:not(.on):hover,#dock.blast.open .wing:first-child button:not(.on):hover{background:#0a0604e6}
+/* No room for words between the tip and the notch. The names stay in the hints. */
+#dock:is(.racer,.koobideh,.katana,.nichirin).open .wing:last-child button span{display:none}
+#dock:is(.racer,.koobideh,.katana,.nichirin).open .wing:last-child{gap:7px}
+#dock.objects.short [data-value=windows]{display:none}
+.bars .barSketch.real{fill:#000;background:none}
+.bars canvas.barSketch{height:auto;margin:0;padding:0}
+.bars button:has(canvas){background:linear-gradient(160deg,#6b7b8b,#3c4753);color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:5px;min-height:74px;text-shadow:0 1px 2px #0009}
+.bars button:has(canvas):hover{color:#fff}.bars button:has(canvas).active{background:linear-gradient(160deg,#6b7b8b,#3c4753);color:#fff}
+.barList .bars{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Each bar opens in its own way, in about a third of a second. */
+@media (prefers-reduced-motion:no-preference){
+  #dock.entering.capsules.open .wing:first-child,#dock.entering.capsules.rest .wing:first-child{animation:from-notch .285s cubic-bezier(.22,.7,.2,1) backwards;--from:26px}
+  #dock.entering.capsules .wing:last-child{animation:from-notch .285s cubic-bezier(.22,.7,.2,1) backwards;--from:-26px}
+  #dock.entering.island.open:not(.paged){animation:unfold .32s cubic-bezier(.2,1.25,.4,1)}
+  #dock.entering.island .keys button{animation:hop .26s calc(60ms + var(--n,0)*22ms) cubic-bezier(.3,1.5,.5,1) backwards}
+  #dock.entering.line.open{animation:widen .3s cubic-bezier(.2,.8,.2,1)}
+  #dock.entering.side.open .capsule{animation:pull .3s cubic-bezier(.2,.8,.2,1)}
+  #dock.entering.beads.open:not(.paged) button{animation:string .32s calc(var(--n,0)*24ms) cubic-bezier(.3,1.4,.5,1) backwards}
+  #dock.entering.fan .petal{animation:fan-out .34s calc(var(--i)*20ms) cubic-bezier(.3,1.35,.5,1) backwards}
+  #dock.entering.fan .heart{animation:hop .24s backwards}
+  #dock.entering.rest:not(.capsules,.objects){animation:settle .22s ease-out}
+  #dock.entering.objects .art,canvas.forged.entering{animation:thrust .3s cubic-bezier(.2,1.2,.4,1)}
+  #dock.entering.lightblade .blade{animation:ignite .3s cubic-bezier(.2,.8,.2,1)}
+  #dock.entering .glint{animation:glint .5s ease-out}
+  #dock:is(.entering,.landed) .zap{animation:zap .42s steps(1)}
+  #dock.landed.sword .glint{animation:glint .5s ease-out}
+  #dock.landed .beam{animation:surge .4s ease-out;transform-origin:50% 18.5px}
+  #dock.landed:is(.racer,.koobideh,.lightblade) .art{animation:shove .3s ease-out}
+  #dock .beacon{animation:beacon 1.2s steps(1) infinite}
+}
+#dock :is(.keys,.wing)>:nth-child(2){--n:1}#dock :is(.keys,.wing)>:nth-child(3){--n:2}#dock :is(.keys,.wing)>:nth-child(4){--n:3}
+#dock .keys>:nth-child(5){--n:4}#dock .keys>:nth-child(6){--n:5}#dock .keys>:nth-child(7){--n:6}
+#dock.beads .wing:first-child{--from:40px}#dock.beads .wing:last-child{--from:-40px}
+@keyframes from-notch{from{opacity:0;transform:translateX(var(--from))}}
+@keyframes thrust{from{translate:-34px 0}}
+@keyframes ignite{from{clip-path:inset(-20px 100% -20px 0)}to{clip-path:inset(-20px -20px -20px 0)}}
+@keyframes glint{from{opacity:.55;transform:translateX(0)}to{opacity:0;transform:translateX(300px)}}
+@keyframes zap{0%{opacity:0}20%{opacity:1}40%{opacity:.2}60%{opacity:1}}
+@keyframes surge{35%{transform:scaleY(1.35)}}
+@keyframes shove{40%{transform:translateX(5px)}}
+@keyframes beacon{50%{opacity:.25}}
+@keyframes unfold{from{clip-path:inset(0 24% 71% round 0 0 14px 14px)}to{clip-path:inset(0 0 0 round 0 0 16px 16px)}}
+@keyframes hop{from{opacity:0;transform:translateY(-9px) scale(.8)}}
+@keyframes widen{from{clip-path:inset(0 36% 86%)}to{clip-path:inset(0)}}
+@keyframes pull{from{clip-path:inset(0 62% 0 0 round 13px)}to{clip-path:inset(0 round 13px)}}
+@keyframes string{from{opacity:0;transform:translateX(var(--from)) scale(.3)}}
+@keyframes fan-out{from{opacity:0;transform:translate(0,0) scale(.3)}}
+@keyframes settle{from{opacity:.3;transform:translateX(-50%) translateY(-7px)}}
+#dock.side.rest.entering{animation:none}
+
+/* OBJECT THEMES: the page is a slab of the same stuff. Soft light from above,
+   soft shadow below, and dark glass under anything you read. */
+.forged main{background:var(--bg)!important;box-shadow:none!important}
+.forged.staged #sceneBack{-webkit-mask-image:none}
+.forged #sceneBack{opacity:1}
+.forged :is(article,.eventCard,.trayTile,.trayBar,.menuGrid button,.launchField,.lookNote,.skypanel,.notice){background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 7%,transparent),transparent 55%),color-mix(in srgb,var(--bg) 74%,transparent);box-shadow:inset 0 1px #ffffff1a,inset 0 0 0 1px #ffffff0d,0 7px 14px -7px #000c}
+.forged .trayTile.on{background:linear-gradient(180deg,#ffffff14,transparent 60%),color-mix(in srgb,var(--wash) 90%,transparent)}
+.forged :is(.menuGrid button,.trayTile):hover{background:color-mix(in srgb,var(--wash) 94%,transparent)}
+.forged :is(small,h4){text-transform:none;letter-spacing:.1px;font-size:12px}
+.forged :is(.pageTitle,h2,h4,b,strong){text-shadow:0 1px 2px #000b}
+.forged :is(button.active,.accent){text-shadow:none}
+.forged .pageTitle{text-shadow:0 1px 1px #000,0 0 12px #000a}
+.forged strong{font:600 14.5px var(--sans)}
+[data-theme=blast] :is(h2,.pageTitle,.cities b,.daylight b){font-weight:400}
+[data-theme=ink] :is(h2,.pageTitle){font-size:22px;font-weight:700}
+[data-theme=ink] :is(.cities b,.daylight b){font-weight:700}
+[data-theme=slinger] :is(h2,.pageTitle){font-weight:900;font-style:italic}
+[data-theme=koobideh] :is(h2,.pageTitle){font-size:16.5px}[data-theme=koobideh] :is(.cities b,.city h2){font-size:20px}
+
+/* A long list fades out above the close view instead of running into it. */
+.forged.staged main:not(.appearance) section{padding-bottom:22px;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),#0000)}
+/* No WebGL: a plain plate keeps the keys readable. */
+#dock.flat.open .wing{background:#15120f;border-radius:0 0 8px 8px}
+#dock.flat.lightblade.open .wing{background:linear-gradient(#8cc6ff,#fff 25% 75%,#8cc6ff)}
+/* On real materials the quiet text needs more light than on a flat page. */
+.forged[data-theme]{--dim:color-mix(in srgb,var(--ink) 84%,var(--bg))}
+.forged header button{text-shadow:0 1px 2px #000,0 0 8px #000a}
+.forged input::placeholder{color:var(--dim)}
+.forged .eventCard.past{opacity:.88}
+/* Bright tar runs behind Venom's top line, so its words get the soft shade too. */
+[data-theme=ink].forged header button:not(:hover){background:#060709a8;box-shadow:0 0 5px 2px #060709a8}
+/* The words at rest get the same soft shade, only as wide as they are. */
+#dock:is(.sword,.racer,.slinger,.ink,.katana,.nichirin,.koobideh) .says:not(.dark)::before{content:"";position:absolute;z-index:-1;inset:-1px -9px;background:#080506a8;filter:blur(5px);border-radius:10px}

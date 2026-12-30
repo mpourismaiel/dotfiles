@@ -1,0 +1,210 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@tokens
+*{box-sizing:border-box}
+html{background:none}
+body{margin:0;height:100vh;overflow:hidden;background:none;color:var(--ink);user-select:none;cursor:default;font:13px var(--sans),sans-serif}
+button{color:inherit;background:transparent;border:0;padding:0;cursor:pointer;font:inherit;text-align:left}
+button:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+img{width:18px;height:18px;flex:none}
+p{margin:6px 8px;color:var(--dim);font-size:12.5px;line-height:1.45}
+
+/* Closed: one dot for each desktop, in the shape of the closed bar. */
+main.tab{height:100vh;display:flex;align-items:flex-end;justify-content:center}
+.handle{display:flex;align-items:center;justify-content:center;gap:5px;height:15px;padding:0 11px;background:var(--bg);border-radius:9px 9px 0 0;transition:gap .16s cubic-bezier(.3,1.5,.5,1)}
+.handle i{position:relative;width:6px;height:6px;border-radius:calc(6px*max(.2,var(--round)));background:var(--dim);transition:transform .16s cubic-bezier(.3,1.5,.5,1)}
+.handle i.now{width:18px;background:var(--red)}
+.handle i.mail{background:var(--gold)}
+.handle:hover{gap:7px}.handle:hover i{transform:scale(1.25)}
+[data-bar=capsules] .handle,[data-bar=sword] .handle,[data-bar=side] .handle{margin-bottom:3px;border-radius:calc(9px*var(--round))}
+[data-bar=island] .handle{border-radius:calc(12px*var(--round)) calc(12px*var(--round)) 0 0}
+[data-bar=line] .handle{align-items:flex-end;padding:0;gap:3px;background:none}
+[data-bar=line] .handle i{width:16px;height:4px;border-radius:3px 3px 0 0;box-shadow:0 0 0 1px var(--bg)}
+[data-bar=line] .handle i.now{width:30px}
+[data-bar=beads] .handle{background:none;padding:0;margin-bottom:2px}
+[data-bar=beads] .handle i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px var(--bg)}
+[data-bar=beads] .handle i.now{width:22px;border-radius:6px}
+[data-bar=fan] .handle{border-radius:40px 40px 0 0;padding:2px 20px 0}
+
+/* Open: every desktop, and what is on the one you point at. */
+main.deck,main.list{display:flex;flex-direction:column;gap:12px;height:100vh;padding:13px;background:var(--bg);border-radius:calc(20px*var(--round)) calc(20px*var(--round)) 0 0;transform-origin:50% 100%}
+main.rise{animation:rise .24s cubic-bezier(.2,1.1,.3,1)}
+@keyframes rise{from{transform:translateY(26px);opacity:0}}
+[data-bar=capsules] :is(main.deck,main.list),[data-bar=sword] :is(main.deck,main.list),[data-bar=side] :is(main.deck,main.list),[data-bar=beads] :is(main.deck,main.list){height:calc(100vh - 6px);border-radius:calc(20px*var(--round))}
+.desks{display:flex;gap:7px;flex:none;overflow-x:auto;scrollbar-width:none}
+.desk{position:relative;flex:1 0 128px;min-width:0;height:66px;padding:9px 12px;background:var(--tile);border-radius:calc(13px*var(--round));transition:background-color .13s}
+.desk strong{display:block;font:600 14px/18px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desk.shown{background:var(--wash)}
+.desk.now{color:var(--bg);background:var(--red)}
+.desk.shown:not(.now):after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-6px;border:6px solid #0000;border-top-color:var(--wash)}
+.apps{display:flex;align-items:center;gap:3px;height:22px;margin-top:5px;font:11.5px var(--sans);color:var(--dim)}
+.now .apps{color:inherit}
+.apps img{width:20px;height:20px;transition:transform .16s cubic-bezier(.3,1.5,.5,1)}
+.desk:hover .apps img{transform:translateY(-2px)}
+.desk:hover .apps img:nth-child(2n){transform:translateY(-4px)}
+.desk em{position:absolute;top:8px;right:9px;min-width:17px;padding:0 5px;font:600 11px/17px var(--sans);text-align:center;color:var(--bg);background:var(--gold);border-radius:calc(9px*var(--round))}
+.columns{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:14px}
+.columns section{display:flex;flex-direction:column;min-width:0;min-height:0}
+h3{display:flex;align-items:center;gap:7px;margin:0 0 5px;padding:0 8px;font:600 12.5px/20px var(--sans);color:var(--dim)}
+h3 button{margin-left:auto;font:500 12px var(--sans);color:var(--red)}
+h3 button:hover{text-decoration:underline}
+.rows{flex:1;min-height:0;overflow:auto;scrollbar-width:none;padding-bottom:12px;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),#0000)}
+.columns.wide .rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-content:start}
+.item{display:flex;align-items:center;gap:9px;width:100%;height:31px;padding:0 8px;border-radius:calc(9px*var(--round));transition:background-color .13s}
+.item span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.item small{font:11px var(--sans);color:var(--dim)}
+.item:hover,.item:focus-visible{background:var(--wash)}
+.item:hover img{animation:hop .3s cubic-bezier(.3,1.5,.5,1)}
+.item:active{transform:scale(.985)}
+.item .unread{flex:none;width:7px;height:7px;border-radius:50%;background:var(--gold)}
+@keyframes hop{45%{transform:translateY(-3px)}}
+
+/* Emacs workspaces and their buffers */
+.top{display:flex;align-items:center;gap:7px;flex:none;font:600 14px var(--sans)}
+.top span{flex:1}
+.top button,.chips button{height:30px;padding:0 12px;font:500 12.5px var(--sans);background:var(--tile);border-radius:calc(10px*var(--round))}
+.top button:hover,.chips button:hover{background:var(--wash)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;overflow:auto}
+.chips .now{color:var(--bg);background:var(--red)}
+main.list .rows h3{margin-top:10px}
+
+[data-theme=system84] :is(main.deck,main.list,.handle,.desk){box-shadow:inset 0 0 0 1.5px #000}
+[data-theme=system84] .item:hover{background:#000;color:#fff}
+[data-theme=system84] .desk.shown:not(.now){box-shadow:inset 0 0 0 3px #000}
+[data-theme=cyberpunk] :is(main.deck,main.list){border-top:2px solid var(--red);clip-path:polygon(9px 0,100% 0,100% 100%,0 100%,0 9px)}
+[data-theme=cyberpunk] .desk{clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)}
+[data-theme=phosphor] :is(main.deck,main.list){background:repeating-linear-gradient(0deg,#0000 0 2px,#0005 2px 3px),var(--bg);text-shadow:0 0 6px #41ff7f66}
+[data-theme=phosphor] .now{text-shadow:none}
+[data-theme=phosphor] :is(.item,.desk strong,h3,h3 button,p){font-size:16px}
+[data-theme=robot] :is(main.deck,main.list){background:linear-gradient(#3c444c,#282d33)}
+[data-theme=watch] :is(main.deck,main.list){background:linear-gradient(170deg,#c9d3bc,#b1bda2);box-shadow:inset 0 0 0 2px #23262a}
+[data-theme=ants] :is(.item,p){font-size:15px}
+[data-theme=quest] :is(main.deck,main.list){box-shadow:inset 0 0 0 3px #fff}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main></main>
+<script>
+const root=document.querySelector("main");
+const send=(action,id)=>window.webkit.messageHandlers.desktops.postMessage({action,id});
+const list=v=>Array.isArray(v)?v:[];
+function make(tag,text,parent=root,cls=""){
+ const node=document.createElement(tag);node.textContent=text||"";node.className=cls;parent.append(node);return node;
+}
+let model={mode:"tab"},shown=null;
+function draw(next){
+ const opened=model.mode==="tab"&&next.mode!=="tab";
+ if(opened||next.selected!==model.selected)shown=next.selected;
+ model=next;
+ root.replaceChildren();
+ root.className=(model.mode==="tab"?"tab":model.mode==="deck"?"deck":"list")+(opened?" rise":"");
+ ({tab:drawHandle,deck:drawDeck,editor:drawEditor,buffers:drawBuffers})[model.mode]();
+}
+function drawHandle(){
+ const b=make("button","",root,"handle"),desks=list(model.desks);
+ b.title="Desktops";b.setAttribute("aria-label","Show desktops");
+ for(const d of desks)make("i","",b,(d.active?"now":"")+(d.unread&&!d.active?" mail":""));
+ b.onclick=()=>send("deck");
+}
+function row(parent,text,icon,action,id,extra=""){
+ const b=make("button","",parent,"item");
+ if(icon)make("img","",b).src=icon;
+ make("span",text,b);if(extra)make("small",extra,b);
+ b.title=text;b.onclick=()=>send(action,id);return b;
+}
+function drawDeck(){
+ const desks=list(model.desks),strip=make("div","",root,"desks");
+ for(const d of desks){
+   const b=make("button","",strip,"desk"+(d.active?" now":""));
+   b.dataset.id=d.id;
+   make("strong",d.name,b);
+   const apps=make("div","",b,"apps"),icons=list(d.icons);
+   for(const src of icons.slice(0,4))make("img","",apps).src=src;
+   if(icons.length>4)make("span","+"+(icons.length-4),apps);
+   if(!icons.length)make("span",model.private?"":"Empty",apps);
+   if(d.unread)make("em",d.unread>99?"99+":d.unread,b).title=d.unread+" unread";
+   b.title=d.active?"You are here":"Switch to "+d.name;
+   b.onclick=()=>send("switch",d.id);
+   // Pointing shows what is there. Clicking goes there.
+   b.onpointerenter=()=>{clearTimeout(peek);peek=setTimeout(()=>show(d.id),110)};
+   b.onpointerleave=()=>clearTimeout(peek);
+ }
+ make("div","",root,"columns");
+ show(shown);
+}
+let peek;
+function show(id){
+ const desks=list(model.desks),d=desks.find(x=>x.id===id)||desks.find(x=>x.active)||desks[0];
+ if(!d||model.mode!=="deck")return;
+ shown=d.id;
+ root.querySelectorAll(".desk").forEach(b=>b.classList.toggle("shown",+b.dataset.id===d.id));
+ const box=root.querySelector(".columns");box.replaceChildren();
+ if(model.private){box.style.setProperty("--n",1);make("p","Hidden while presentation privacy is on.",box);return}
+ const about=d.account&&model.accounts?.[d.account];
+ box.classList.toggle("wide",!about);box.style.setProperty("--n",about?3:1);
+ const column=(title,action,label,id)=>{
+   const s=make("section","",box),h=make("h3",title,s);
+   if(action)make("button",label,h).onclick=()=>send(action,id);
+   return make("div","",s,"rows");
+ };
+ const windows=list(d.windows),w=column(windows.length?windows.length+(windows.length===1?" window":" windows"):"Windows",model.editor&&"editor","Emacs");
+ windows.forEach((x,i)=>row(w,x.title||x.app,x.icon,"focus",x.id,i<9?String(i+1):"").classList.add("window"));
+ if(!windows.length)make("p","Nothing open here.",w);
+ if(!about)return;
+ const tabs=list(about.tabs),t=column(tabs.length?tabs.length+(tabs.length===1?" tab":" tabs"):"Tabs");
+ for(const x of tabs)row(t,x.title,"","tabFocus",x.id,x.selected?"open":"");
+ if(!tabs.length)make("p","No Firefox tabs for "+d.account+".",t);
+ const mail=about.mail,letters=list(mail?.messages),mailTab=tabs.find(x=>x.mail);
+ const m=column("Mail"+(mail?.unread?" · "+mail.unread+" unread":""),mailTab?"tabFocus":about.webmail?"webmail":"","Open",mailTab?mailTab.id:d.id);
+ for(const x of letters){
+   const b=row(m,x.subject,"",mailTab?"tabFocus":"webmail",mailTab?mailTab.id:d.id);
+   if(x.unread)b.prepend(make("i","",b,"unread"));
+   if(!mailTab&&!about.webmail){b.disabled=true;b.style.cursor="default"}
+ }
+ if(!letters.length)make("p",mail?"No new mail.":"Mail for "+d.account+" is not connected to Apple Mail.",m);
+}
+function topRow(title,back){
+ const t=make("div","",root,"top");make("button","‹ Back",t).onclick=()=>send(back);make("span",title,t);
+ make("button","Close",t).onclick=()=>send("tab");return t;
+}
+function drawEditor(){
+ topRow("Emacs workspaces","deck");
+ const box=make("div","",root,"chips");
+ model.data.names.forEach((ws,i)=>{
+   const label=model.data.labels?.[i]||ws,b=make("button",label===ws?ws:label+" · "+ws,box,ws===model.data.current?"now":"");
+   b.title="Switch to it. Right-click for its buffers";
+   b.onclick=()=>send("visit",{ws});
+   b.oncontextmenu=e=>{e.preventDefault();send("buffers",ws)};
+ });
+}
+function drawBuffers(){
+ topRow(model.name,"editor");
+ const actions=make("div","",root,"chips");
+ for(const [text,action] of [["Dashboard","dashboard"],["Magit","git"],["Close workspace","close"]]){
+   const b=make("button",text,actions);
+   b.onclick=()=>{
+     if(action==="close"&&b.textContent===text){b.textContent="Click again to close";return}
+     send("visit",{ws:model.name,action});
+   };
+ }
+ const rows=make("div","",root,"rows");
+ for(const group of list(model.data)){
+   make("h3",group.name,rows);
+   for(const name of group.items)row(rows,name,"","visit",{ws:model.name,name});
+ }
+}
+document.onkeydown=e=>{
+ if(e.key==="Escape")send(model.mode==="buffers"?"editor":model.mode==="editor"?"deck":"tab");
+ if(model.mode!=="deck")return;
+ const desks=list(model.desks),i=desks.findIndex(d=>d.id===shown);
+ if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const d=desks[i+(e.key==="ArrowRight"?1:-1)];if(d)show(d.id)}
+ if(e.key==="Enter"&&document.activeElement===document.body&&desks[i])send("switch",desks[i].id);
+ if(/^[1-9]$/.test(e.key))root.querySelectorAll("button.window")[+e.key-1]?.click();
+};
+function setLook(v){
+ const d=document.documentElement;d.dataset.theme=v.look;d.dataset.bar=v.bar||"capsules";const c=list(v.colors);
+ d.classList.toggle("recolored",c.length===4);d.classList.toggle("daylit",!!v.light);
+ ["--bg","--glow","--red","--gold"].forEach((k,i)=>c[i]?d.style.setProperty(k,c[i]):d.style.removeProperty(k));
+}
+setLook({look:"editorial"});
+send("ready");
+</script>

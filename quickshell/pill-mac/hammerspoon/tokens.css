@@ -1,0 +1,85 @@
+/* Fonts and theme variables shared by the Pill, its alerts and the desktop bar.
+   A theme owns type, shape and material. A palette only recolours it. */
+@font-face{font-family:DM;src:url(@dm-serif-display.woff2);}
+@font-face{font-family:Mono;src:url(@ibm-plex-mono.woff2);}
+@font-face{font-family:Sans;src:url(@ibm-plex-sans.woff2);}
+@font-face{font-family:Inter;src:url(@inter.woff2);font-weight:100 900}
+@font-face{font-family:Chakra;src:url(@chakra-petch-700.woff2);}
+@font-face{font-family:ChakraM;src:url(@chakra-petch-500.woff2);}
+@font-face{font-family:ShareTech;src:url(@share-tech-mono.woff2);}
+@font-face{font-family:Chicago;src:local("ChicagoFLF"),local("Geneva");}
+@font-face{font-family:VT;src:url(@vt323.woff2);}
+@font-face{font-family:Doto;src:url(@doto.woff2);font-weight:900}
+@font-face{font-family:B612;src:url(@b612.woff2);}
+@font-face{font-family:B612M;src:url(@b612-mono.woff2);}
+@font-face{font-family:Saira;src:url(@saira.woff2);}
+@font-face{font-family:Seg;src:url(@dseg7.woff2);}
+@font-face{font-family:Fredoka;src:url(@fredoka.woff2);font-weight:300 700}
+@font-face{font-family:Messiri;src:url(@el-messiri.woff2);font-weight:400 700}
+@font-face{font-family:Grandstander;src:url(@grandstander.woff2);font-weight:100 900}
+@font-face{font-family:Patrick;src:url(@patrick-hand.woff2);}
+@font-face{font-family:Shrikhand;src:url(@shrikhand.woff2);}
+@font-face{font-family:Creepster;src:url(@creepster.woff2);}
+@font-face{font-family:Berkshire;src:url(@berkshire-swash.woff2);}
+@font-face{font-family:PressStart;src:url(@press-start-2p.woff2);}
+@font-face{font-family:DotGothic;src:url(@dotgothic16.woff2);}
+@font-face{font-family:Pirata;src:url(@pirata-one.woff2);}
+@font-face{font-family:Rye;src:url(@rye.woff2);}
+@font-face{font-family:Grenze;src:url(@grenze-gotisch.woff2);font-weight:100 900}
+@font-face{font-family:Kaushan;src:url(@kaushan-script.woff2);}
+[data-theme] {
+  --display:DM; --mono:Mono; --sans:Sans; --round:1; --line:1px;
+  --dim:color-mix(in srgb,var(--ink) 71%,var(--bg));
+  --rule:color-mix(in srgb,var(--ink) 14%,var(--bg));
+  --tile:color-mix(in srgb,var(--ink) 7%,var(--bg));
+  --wash:color-mix(in srgb,var(--red) 17%,var(--bg));
+  color:var(--ink); font-family:var(--sans),sans-serif;
+}
+[data-theme=editorial]{--bg:#1b1712;--ink:#efe9dd;--glow:#43251e;--red:#ff856a;--gold:#edc885}
+[data-theme=orbit]{--bg:#191816;--ink:#fafafa;--glow:#191816;--red:#ffbb7c;--gold:#ffbb7c;--display:Inter;--mono:Inter;--sans:Inter;--round:1.25;
+  --tile:#2b2926;--rule:#3a3733;--dim:#aaa49b;--wash:#43352a}
+[data-theme=cyberpunk]{--bg:#0a0a12;--ink:#e9f6f8;--glow:#131a2c;--red:#f8ef00;--gold:#37e2ff;--hot:#ff2e63;--display:Chakra;--mono:ShareTech;--sans:ChakraM;--round:0;
+  --rule:#24374a;--tile:#121a27;--dim:#86a5b5;--wash:#2b2b0c}
+[data-theme=system84]{--bg:#fff;--ink:#000;--glow:#fff;--red:#000;--gold:#000;--display:Chicago;--mono:Geneva;--sans:Geneva;--round:.35;
+  --rule:#000;--tile:#fff;--dim:#3d3d3d;--wash:#000;color-scheme:light}
+[data-theme=phosphor]{--bg:#06130b;--ink:#7dffa4;--glow:#0c2a17;--red:#41ff7f;--gold:#ffc45a;--display:VT;--mono:VT;--sans:VT;--round:0;
+  --rule:#1d5a35;--tile:#0a2113;--dim:#4fc177;--wash:#0f3a20}
+[data-theme=robot]{--bg:#2b3036;--ink:#eef2f3;--glow:#3b424a;--red:#ff8a2b;--gold:#5ff0d0;--display:Doto;--mono:B612M;--sans:B612;--round:.8;
+  --rule:#454d56;--tile:#363d45;--dim:#aab5bd;--wash:#4b3d33}
+[data-theme=watch]{--bg:#bcc7ae;--ink:#17200f;--glow:#bcc7ae;--red:#17200f;--gold:#33422a;--display:Saira;--mono:Saira;--sans:Saira;--round:.35;
+  --rule:#8d9a80;--tile:#b0bca1;--dim:#435038;--wash:#9fac90;color-scheme:light}
+[data-theme=classic]{--bg:#17191f;--ink:#f4efe6;--glow:#3a3550;--red:#ff9a76;--gold:#f2cf8d;--round:1.1}
+/* Living worlds */
+[data-theme=horizon]{--bg:#050409;--ink:#f6f1ea;--glow:#1c0f26;--red:#ffb066;--gold:#ff7a5c;--display:Inter;--mono:Inter;--sans:Inter;--round:1.2;--tile:#17131f;--rule:#2f2838;--dim:#ada3b3;--wash:#3b2620}
+[data-theme=aquarium]{--bg:#0b3a50;--ink:#effcff;--glow:#0f5a6b;--red:#ffb35c;--gold:#7fe8d4;--display:Fredoka;--mono:Fredoka;--sans:Fredoka;--round:1.4;--tile:#10465c;--rule:#2a6c80;--dim:#a9d3dc;--wash:#2d5a5c}
+[data-theme=girih]{--bg:#0e2347;--ink:#f7efdc;--glow:#17386b;--red:#e9b44c;--gold:#5cc9c0;--display:Messiri;--mono:Messiri;--sans:Messiri;--round:.45;--tile:#16305c;--rule:#35507f;--dim:#b7c3da;--wash:#3b3f55}
+[data-theme=popup]{--bg:#f7eedc;--ink:#3a261a;--glow:#fff8ea;--red:#c23f2a;--gold:#1f6f66;--display:Grandstander;--mono:Grandstander;--sans:Grandstander;--round:.7;--tile:#fffaf0;--rule:#dcc9a8;--dim:#6d5542;--wash:#f6d9c6;color-scheme:light}
+[data-theme=ants]{--bg:#3a2618;--ink:#fbf0dc;--glow:#5a3d27;--red:#a6dc6c;--gold:#f4c95d;--display:Patrick;--mono:Patrick;--sans:Patrick;--round:1.1;--tile:#4a3221;--rule:#6b4a31;--dim:#d3bd9d;--wash:#4f4a2a}
+[data-theme=cat]{--bg:#2b2440;--ink:#fff3e2;--glow:#46324f;--red:#ffb067;--gold:#ff9fae;--display:Fredoka;--mono:Fredoka;--sans:Fredoka;--round:1.5;--tile:#392e50;--rule:#54456d;--dim:#c6b8d6;--wash:#59404f}
+[data-theme=lava]{--bg:#2f1049;--ink:#fff1e4;--glow:#7a1c4e;--red:#ffb23e;--gold:#ff7fb0;--display:Shrikhand;--mono:Fredoka;--sans:Fredoka;--round:1.7;--tile:#431a5c;--rule:#6d3a80;--dim:#dcbce0;--wash:#6b2f4c}
+[data-theme=haunted]{--bg:#150d25;--ink:#efeaff;--glow:#35204d;--red:#ffb84a;--gold:#9be37a;--display:Creepster;--mono:Sans;--sans:Sans;--round:.6;--tile:#241737;--rule:#443058;--dim:#b8a9d0;--wash:#43301f}
+[data-theme=globe]{--bg:#142647;--ink:#f3f9ff;--glow:#2c4f7c;--red:#ffc78a;--gold:#a9dcff;--display:Berkshire;--mono:Sans;--sans:Sans;--round:1.6;--tile:#203a63;--rule:#3f5f8e;--dim:#b5cce6;--wash:#455270}
+[data-theme=quest]{--bg:#1f1f4d;--ink:#fff;--glow:#30306f;--red:#ffcf3f;--gold:#7dff8a;--display:PressStart;--mono:DotGothic;--sans:DotGothic;--round:0;--tile:#2b2b66;--rule:#5b5bb0;--dim:#c3c3ff;--wash:#4b4680}
+/* Anime */
+[data-theme=swordsman]{--bg:#120b0c;--ink:#f1e8dd;--glow:#3b0d0f;--red:#ff5a4d;--gold:#d8c3a5;--display:Pirata;--mono:Sans;--sans:Sans;--round:.12;--tile:#211719;--rule:#4a2d2d;--dim:#b7a69b;--wash:#46191a}
+[data-theme=voyage]{--bg:#efdfb8;--ink:#3b2210;--glow:#fff3d4;--red:#b3291f;--gold:#1c6078;--display:Rye;--mono:Sans;--sans:Sans;--round:.35;--tile:#f8ecca;--rule:#cdb282;--dim:#6a4c2c;--wash:#f0cfa6;color-scheme:light}
+[data-theme=walls]{--bg:#232b2a;--ink:#f5eddc;--glow:#4a4c3e;--red:#e6b35a;--gold:#93c79b;--display:Grenze;--mono:Saira;--sans:Saira;--round:.25;--tile:#303938;--rule:#525b54;--dim:#bfbda9;--wash:#4c4630}
+[data-theme=breath]{--bg:#0b1130;--ink:#f0f6ff;--glow:#1b2350;--red:#63e2ff;--gold:#c9a4ff;--display:Kaushan;--mono:Sans;--sans:Sans;--round:.5;--tile:#161f48;--rule:#34427a;--dim:#aebbe3;--wash:#17406a}
+/* Object themes. Their pages are drawn by forge.js; these are the inks on them. */
+[data-theme=lightblade]{--bg:#0a0d13;--ink:#eef5ff;--glow:#0f2b52;--red:#6fb8ff;--gold:#ffd27a;--display:Chakra;--mono:ShareTech;--sans:ChakraM;--round:.45;--tile:#141a24;--rule:#2c3a4e;--dim:#a3b4c9;--wash:#17365c}
+[data-theme=racer]{--bg:#0d0e10;--ink:#f7f7f5;--glow:#2a0d10;--red:#ff4238;--gold:#ffc83a;--display:Saira;--mono:Saira;--sans:Saira;--round:.35;--tile:#1a1c20;--rule:#3a3d43;--dim:#b3b6bb;--wash:#4a1718}
+[data-theme=koobideh]{--bg:#150b07;--ink:#ffeed6;--glow:#4a1c0a;--red:#ff9447;--gold:#f2c86a;--display:Rye;--mono:Sans;--sans:Sans;--round:.6;--tile:#26160e;--rule:#523423;--dim:#ccb196;--wash:#54290f}
+[data-theme=slinger]{--bg:#0a0a0e;--ink:#fbf7fa;--glow:#3a0716;--red:#ff4a6b;--gold:#4fe0f2;--display:Grandstander;--mono:Inter;--sans:Inter;--round:.7;--tile:#17171f;--rule:#3a3342;--dim:#b3adba;--wash:#4d1424}
+[data-theme=ink]{--bg:#060709;--ink:#f2f5fa;--glow:#14181f;--red:#ff6b80;--gold:#b9c8e6;--display:Grenze;--mono:Inter;--sans:Inter;--round:1.3;--tile:#12151b;--rule:#2f3642;--dim:#a5aebc;--wash:#3d1620}
+[data-theme=blast]{--bg:#050b1a;--ink:#f1f9ff;--glow:#0b2f66;--red:#ff9a3d;--gold:#6fe0ff;--display:Shrikhand;--mono:Inter;--sans:Inter;--round:.9;--tile:#0e1a33;--rule:#29446f;--dim:#a6bedb;--wash:#4a2d14}
+[data-theme=katana]{--bg:#0a0716;--ink:#f3efff;--glow:#261450;--red:#b69aff;--gold:#e0bb6c;--display:Chakra;--mono:ChakraM;--sans:ChakraM;--round:.2;--tile:#161029;--rule:#3c3060;--dim:#b2a7d0;--wash:#33235e}
+/* A palette on top of a dark theme derives its own neutrals again. */
+html.recolored[data-theme]{
+  --ink:#efe9dd;
+  --dim:color-mix(in srgb,var(--ink) 71%,var(--bg));
+  --rule:color-mix(in srgb,var(--ink) 14%,var(--bg));
+  --tile:color-mix(in srgb,var(--ink) 7%,var(--bg));
+  --wash:color-mix(in srgb,var(--red) 17%,var(--bg));
+}
+/* Living sky by day. */
+html.recolored.daylit[data-theme]{--ink:#0d2b45;color-scheme:light}

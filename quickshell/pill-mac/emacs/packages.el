@@ -1,0 +1,12 @@
+;;; packages.el --- Install editor packages in the Pill profile -*- lexical-binding: t; -*-
+(require 'package)
+(setq user-emacs-directory (expand-file-name "~/.config/pill-emacs/")
+      package-user-dir (expand-file-name "elpa" user-emacs-directory)
+      package-archives '(("gnu" . "https://elpa.gnu.org/packages/")
+                         ("nongnu" . "https://elpa.nongnu.org/nongnu/")))
+(package-initialize)
+(package-refresh-contents)
+(dolist (pkg '(evil projectile consult vertico magit))
+  (unless (package-installed-p pkg)
+    (condition-case err (package-install pkg)
+      (error (message "NOT INSTALLED %s: %s" pkg err)))))

@@ -1,0 +1,221 @@
+/* The scenery canvases, the grouped theme list, Classic, and what each living
+   world and anime theme changes on the page. Colours live in tokens.css. */
+main{isolation:isolate}
+#sceneBack,#sceneFront,#sceneNotch{pointer-events:none}
+#sceneNotch{position:fixed;top:0;z-index:3}
+#sceneBack{position:absolute;left:0;top:0;z-index:-1;border-radius:inherit}
+#sceneFront{position:absolute;left:0;top:0;z-index:3;border-radius:inherit}
+/* The picture stands at the foot of the page and fades out below the text. */
+.staged #sceneBack{-webkit-mask-image:linear-gradient(#0000 calc(100% - 112px),#000 calc(100% - 58px))}
+main.home #sceneBack{opacity:.4}
+.staged section{height:calc(100% - 41px - 72px + 6px)}
+.staged main:not(.idle,.home){padding-bottom:0}
+[data-theme=cyberpunk] #sceneBack{opacity:.8}
+
+/* Theme list */
+.appearance section{display:grid;grid-template-columns:152px minmax(0,1fr);gap:18px;overflow:hidden;padding:12px 0 6px}
+.appearance section>nav{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:1px;margin:0;padding-right:12px;border-right:1px solid var(--rule);overflow:auto}
+.appearance nav button{display:flex;align-items:center;justify-content:space-between;gap:6px;height:28px;flex:none;padding:0 9px;font:13px var(--sans);background:transparent;text-align:left}
+.appearance nav button:hover{background:var(--wash);color:var(--red)}
+.appearance nav button.active{background:var(--red);color:var(--bg)}
+.appearance nav em{font:11.5px var(--sans);color:var(--dim)}
+.appearance nav .active em{color:inherit}
+.appearance nav small{margin:9px 9px 3px;font-size:11px;letter-spacing:.3px;text-transform:none}
+.shelf{display:flex;flex-direction:column;min-width:0;min-height:0}
+.shelf h4{margin:12px 0 8px}
+.shelf h4:first-child{margin-top:2px}
+.shelfList{flex:1;min-height:0;overflow:auto;padding:2px 4px 8px 2px}
+.shelfList .looks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shelfList .looks button{height:108px;padding:0;border-radius:max(3px,calc(12px*var(--round)))}
+.looks canvas{position:absolute;inset:0 0 40px;width:100%;height:calc(100% - 40px)}
+.shelfList .looks b{position:absolute;left:11px;top:8px;font-size:19px!important;line-height:24px!important}
+.shelfList .looks span{position:absolute;left:11px;right:8px;bottom:19px;overflow:hidden;text-overflow:ellipsis}
+.shelfList .looks small{position:absolute;left:11px;right:8px;bottom:5px;overflow:hidden;text-overflow:ellipsis}
+.shelfList .looks button[data-theme]:is(*,:hover){background:var(--bg)!important}
+.shelfList .looks :is(b){text-shadow:0 0 6px var(--bg),0 0 3px var(--bg)!important}
+.lookNote{display:flex;align-items:center;gap:14px;flex:none;margin:6px 4px 0 2px;padding:9px 12px;background:var(--tile);border-radius:calc(12px*var(--round));font:13px/1.4 var(--sans)}
+.lookNote strong{font:600 13px var(--sans)!important;margin:0}
+.lookNote small{font:12px/1.4 var(--sans)!important;letter-spacing:0!important;text-transform:none!important;margin-top:2px}
+.lookNote div{flex:1}
+.lookNote button{flex:none;padding:7px 14px;font:600 12.5px var(--sans);color:var(--bg);background:var(--red)}
+.shelf .segments{margin-bottom:8px}
+.shelf .segments button{background:var(--tile)}
+.shelf .segments .active{background:var(--red)}
+main .looks [data-theme=horizon] b{font-weight:200!important;letter-spacing:1px}
+main .looks [data-theme=quest] b{font-size:12px!important}
+main .looks [data-theme=voyage] b,main .looks [data-theme=haunted] b,main .looks [data-theme=watch] b{font-size:17px!important}
+
+/* Object themes come first and are wider, because they are the bar as well. */
+.shelfList .looks .object:after{content:"";position:absolute;inset:auto 0 0;height:56px;background:linear-gradient(#0000,#000b);border-radius:0 0 inherit inherit;pointer-events:none}
+.shelfList .looks .object :is(span,small){z-index:1}
+.shelfList .looks button{box-shadow:inset 0 0 0 1px #ffffff1f,0 1px 0 #0006}
+.shelfList .looks button[aria-pressed=true]{outline:2px solid var(--red);outline-offset:2px;box-shadow:none}
+.shelfList .looks .object{height:112px}
+.shelfList .looks .object canvas{inset:0;height:100%;border-radius:inherit}
+.shelfList .looks .object :is(span,small){text-shadow:0 1px 3px #000,0 0 6px #000}
+.shelfList .looks span{font-weight:600}
+.appearance nav hr{width:100%;border:0;border-top:1px solid var(--rule);margin:7px 0}
+.stageList .shelfList .looks{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stageList .shelfList .looks button{height:74px}.stageList .shelfList .looks canvas{inset:0 0 24px;height:calc(100% - 24px)}.stageList .shelfList .looks .object canvas{inset:0;height:100%}
+.stageList .shelfList .looks small{display:none}.stageList .shelfList .looks b{top:5px}.lookStage b{position:absolute;left:14px;top:12px;font:44px/50px var(--display)!important;text-shadow:0 0 10px var(--bg)}.stageList .shelfList .looks span{bottom:5px}
+.lookStage{position:relative;flex:none;height:172px;margin:2px 4px 6px 2px;overflow:hidden;color:var(--ink);background:var(--bg);border-radius:12px;box-shadow:inset 0 0 0 1px #ffffff22,0 10px 20px -12px #000}
+.lookStage canvas{position:absolute;inset:0;width:100%;height:100%}
+.lookStage>div{position:absolute;left:14px;right:100px;bottom:11px;text-shadow:0 1px 3px #000,0 0 8px #000}
+.lookStage strong{display:block;font:22px/26px var(--display)!important}.lookStage span{font:13px/18px var(--sans)}
+.lookStage small{display:block;font:12px/16px var(--sans)!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink);opacity:.85}
+.lookStage button{position:absolute;right:12px;bottom:12px;padding:7px 14px;font:600 12.5px var(--sans);color:var(--bg);background:var(--red)}
+
+/* CLASSIC: the dashboard, redrawn. */
+[data-theme=classic] main.home{padding:9px 26px 12px;display:flex;flex-direction:column;gap:11px}
+[data-theme=classic] .home b{font-size:42px;line-height:44px;letter-spacing:-.5px}
+[data-theme=classic] :is(small,h4){text-transform:none;letter-spacing:0;font:12px var(--sans)}
+[data-theme=classic] .home .row{height:60px;flex:none}
+[data-theme=classic] .today{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,.8fr) minmax(0,1.25fr);gap:9px;height:54px;flex:none}
+[data-theme=classic] .home .card{display:flex;align-items:center;gap:10px;padding:0 14px;text-align:left;border-radius:15px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+[data-theme=classic] .home button.card{display:block}
+[data-theme=classic] .home .card>button:first-child{flex:1;min-width:0;height:100%;padding:0;text-align:left;background:transparent}
+[data-theme=classic] .home .card strong{display:block;margin:1px 0 0;font:600 14.5px/19px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-theme=classic] .home button.skyCard{display:flex}
+[data-theme=classic] .home .joinNow{padding:7px 15px;font:600 13px var(--sans);color:var(--bg);background:var(--red);border-radius:11px}
+[data-theme=classic] .home nav.keys{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;height:48px;margin:0;flex:none}
+[data-theme=classic] .home .keys button{display:grid;justify-items:center;align-content:center;gap:4px;height:48px;padding:0;color:var(--ink);font:12px var(--sans);border-radius:12px}
+[data-theme=classic] .home .keys svg{width:19px;height:19px}
+[data-theme=classic] .home .keys sup{right:14px;top:2px;color:var(--bg);font:600 11px var(--sans);padding:1px 5px}
+[data-theme=classic] .home footer{height:32px;gap:3px;flex:none}
+[data-theme=classic] .home footer button:not(.space,#quick *){width:32px;height:32px;padding:0}
+[data-theme=classic] .home footer .space{flex:none;width:9px;height:9px;padding:0;margin-right:4px;border:1px solid var(--dim);border-radius:50%}
+[data-theme=classic] .home footer .space.current{width:20px;border-radius:5px;background:var(--red);border-color:var(--red)}
+[data-theme=classic] .home footer svg{width:18px;height:18px}
+[data-theme=classic] .home footer button.active{color:var(--bg)}
+[data-theme=classic] #quick{height:32px}
+[data-theme=classic] .home footer.focusBar{height:32px}
+[data-theme=classic] .home footer.focusBar button:not(.space,#quick *){width:auto;height:28px;padding:0 10px}
+
+/* Pages of the living worlds sit on slightly clear cards so the scenery shows. */
+.staged :is(article,.eventCard,.trayTile,.trayBar,.menuGrid button,.launchField,.lookNote,.skypanel){background-color:color-mix(in srgb,var(--tile) 88%,transparent)}
+.staged .trayTile.on{background-color:color-mix(in srgb,var(--wash) 92%,transparent)}
+.staged .skypanel{background:color-mix(in srgb,var(--tile) 82%,transparent)}
+
+[data-theme=horizon]{--cap:#0b0811;--deep:#0b0811;--cap-line:#4a2c2a}
+[data-theme=horizon] :is(b,.cities b,.daylight b){font-weight:200;letter-spacing:.5px}
+[data-theme=horizon] #dock b{font-weight:350}
+[data-theme=horizon] :is(small,h4){text-transform:none;letter-spacing:0;font-size:11.5px}
+[data-theme=horizon] :is(h2,strong){font-weight:600}
+[data-theme=horizon] #dock .on,[data-theme=horizon] button.active{background:linear-gradient(100deg,#ffd9a0,#ff8a4c)}
+
+[data-theme=aquarium]{--cap:linear-gradient(#17708a,#0c4a63);--deep:linear-gradient(#0f5068,#08344b);--cap-line:#7fd6e055}
+[data-theme=aquarium] #dock .capsule{box-shadow:inset 0 1px #c9fbff88,inset 0 0 0 1px #7fd6e033}
+[data-theme=aquarium] :is(small,h4){text-transform:none;letter-spacing:0;font-size:12px}
+[data-theme=aquarium] :is(b,h2,strong){font-weight:500}
+[data-theme=aquarium].capsules main{box-shadow:inset 0 0 0 1.5px #c9fbff40}
+
+[data-theme=girih]{--cap:#0e2347;--deep:#0e2347;--cap-line:#e9b44c88}
+[data-theme=girih] #dock .capsule{clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%);border-radius:0;box-shadow:none;padding:3px 11px;background:linear-gradient(#e9b44c,#e9b44c) top/100% 1.5px no-repeat,linear-gradient(#e9b44c,#e9b44c) bottom/100% 1.5px no-repeat,#0e2347}
+[data-theme=girih] #dock button{padding:0 6px}[data-theme=girih] #dock .pin{width:20px;padding:0}
+[data-theme=girih] :is(small,h4){text-transform:none;letter-spacing:0;font-size:12px}
+[data-theme=girih] :is(b,h2,strong){font-weight:600}
+
+[data-theme=popup]{--cap:#fffaf0;--deep:#fffaf0}
+[data-theme=popup] #dock .capsule{box-shadow:0 2px 0 #c9b48e,0 3px 5px #2d1a1044;clip-path:none}
+[data-theme=popup] :is(b,h2,strong){font-weight:800;letter-spacing:-.2px}
+[data-theme=popup] :is(small,h4){text-transform:none;letter-spacing:0;font-size:12px}
+[data-theme=popup].staged :is(article,.eventCard,.trayTile,.trayBar,.menuGrid button,.launchField){background:#fffaf0;box-shadow:0 2px 0 #dcc9a8,0 3px 6px #2d1a1022}
+[data-theme=popup] .trayTile.on{background:#f6d9c6!important}
+[data-theme=popup] button.active{background:var(--red);color:#fffaf0}
+
+[data-theme=ants]{--cap:#4a3221;--deep:#2f1e13;--cap-line:#6b4a31}
+[data-theme=ants] :is(small,h4){text-transform:none;letter-spacing:0;font-size:13.5px}
+[data-theme=ants] #dock button{font-size:15px}
+[data-theme=ants] #dock b{font-size:19px}
+[data-theme=ants] section :is(button,.eventTimes,.eventCard small,.message,.tools p){font-size:14.5px}
+
+[data-theme=cat]{--cap:#fff1df;--cap-ink:#3a2a3d;--deep:#46324f;--deep-ink:#fff1df}
+[data-theme=cat] #dock .capsule:not(.deep) .on{color:#3a2a3d}
+[data-theme=cat] :is(small,h4){text-transform:none;letter-spacing:0;font-size:12px}
+[data-theme=cat] :is(b,h2,strong){font-weight:600}
+[data-theme=cat] #dock .capsule:first-child:before{content:"";position:absolute}
+
+[data-theme=lava]{--cap:linear-gradient(95deg,#ff8a3c,#ff4f7d);--cap-ink:#2f0b36;--deep:linear-gradient(95deg,#6b1f7a,#3d1160)}
+[data-theme=lava] #dock .capsule:not(.deep) .on{background:#2f0b36;color:#ffd9b0}
+[data-theme=lava] :is(small,h4){text-transform:none;letter-spacing:0;font-size:12px}
+[data-theme=lava] #dock b{font-size:15px}
+[data-theme=lava] :is(.cities b,.daylight b,.pageTitle){font-weight:400}
+[data-theme=lava] strong{font:600 15px var(--sans)}
+[data-theme=lava] .skypanel .horizon{color:#ffd9b0}
+
+[data-theme=haunted]{--cap:#241737;--deep:#0f0919;--cap-line:#443058}
+[data-theme=haunted] #dock .capsule{border-radius:9px 9px 4px 4px}
+[data-theme=haunted] :is(h2,.pageTitle){letter-spacing:.8px;color:#ffcf80}
+[data-theme=haunted] strong{font:600 14.5px var(--sans)}
+[data-theme=haunted] #dock b{font-size:18px;letter-spacing:.6px}
+[data-theme=haunted] :is(small,h4){letter-spacing:.2px;text-transform:none;font-size:11.5px}
+
+[data-theme=globe]{--cap:#eef6ff;--cap-ink:#1b2f52;--deep:#1c3560;--deep-ink:#eef6ff}
+[data-theme=globe] #dock .capsule:not(.deep){box-shadow:inset 0 5px #fff,inset 0 -1px #a9c6e6}
+[data-theme=globe] #dock .capsule:not(.deep) .on{background:#1b2f52;color:#fff}
+[data-theme=globe] strong{font:600 14.5px var(--sans)}
+[data-theme=globe] :is(small,h4){letter-spacing:.2px;text-transform:none;font-size:11.5px}
+[data-theme=globe].capsules main{box-shadow:inset 0 0 0 2px #ffffff30,inset 0 14px 30px #ffffff14}
+
+[data-theme=quest]{--cap:#2b2b66;--deep:#14143a;--cap-line:transparent}
+[data-theme=quest] #dock .capsule{border-radius:0;box-shadow:inset 0 0 0 2px #fff;padding:4px}
+[data-theme=quest] #dock b{font-size:10px}[data-theme=quest] #dock button{font-size:13px;padding:0 7px}[data-theme=quest] #dock .pin{padding:0}
+[data-theme=quest] #dock.rest .clock{font-size:11px}
+[data-theme=quest] :is(.pageTitle,h2){font-size:12px;line-height:20px}
+[data-theme=quest] :is(strong){font:600 15px var(--sans)}
+[data-theme=quest] :is(.cities b,.city h2,.cashflow div){font-size:14px}
+[data-theme=quest] .daylight b{font-size:21px;line-height:40px}
+[data-theme=quest] .grid button{font-size:12px}
+[data-theme=quest] :is(.metrics article){font-size:14px!important}
+[data-theme=quest] :is(small,h4){letter-spacing:.3px;text-transform:none;font-size:12px}
+[data-theme=quest].staged :is(article,.eventCard,.trayTile,.trayBar,.menuGrid button,.launchField,.skypanel){background:#2b2b66f0;box-shadow:inset 0 0 0 2px #5b5bb0}
+[data-theme=quest] .trayTile.on{box-shadow:inset 0 0 0 2px var(--red)}
+[data-theme=quest].capsules main{box-shadow:inset 0 0 0 3px #fff}
+[data-theme=quest] .space{border-radius:0!important}
+[data-theme=quest] .outlook :is(strong,em),[data-theme=quest] .skypanel:not(.daylight) b{font-size:13px}
+
+[data-theme=swordsman]{--cap:#1b1415;--deep:#0b0809;--cap-line:#4a2d2d}
+[data-theme=swordsman] #dock .capsule{border-radius:1px;clip-path:polygon(0 0,100% 0,calc(100% - 3px) 45%,100% 100%,3px 96%,0 60%);box-shadow:inset 0 -2px #a01216}
+[data-theme=swordsman] #dock b{font-size:20px}
+[data-theme=swordsman] :is(h2,.pageTitle){font-size:23px}
+[data-theme=swordsman] strong{font:600 14.5px var(--sans)}
+[data-theme=swordsman] .cities b{font-size:27px}
+[data-theme=swordsman] :is(small,h4){letter-spacing:.2px;text-transform:none;font-size:11.5px}
+[data-theme=swordsman] :is(article,.eventCard,.trayTile){border-left:2px solid #a01216}
+[data-theme=swordsman] #dock .on,[data-theme=swordsman] button.active{background:#a01216;color:#fff}
+[data-theme=swordsman] #dock .on em{background:#fff;color:#a01216}
+
+[data-theme=voyage]{--cap:#f8ecca;--deep:#7a4524;--deep-ink:#fff3d4;--cap-line:#8a5a2e}
+[data-theme=voyage] #dock .deep{box-shadow:inset 0 0 0 1px #4a2814,inset 0 11px #ffffff10}
+[data-theme=voyage] #dock b{font-size:14.5px}
+[data-theme=voyage] :is(h2,.pageTitle){font-size:17px}
+[data-theme=voyage] strong{font:600 14.5px var(--sans)}
+[data-theme=voyage] .grid button{font-size:16px}
+[data-theme=voyage] :is(.cities b,.city h2){font-size:20px}
+[data-theme=voyage] :is(small,h4){letter-spacing:.2px;text-transform:none;font-size:11.5px}
+[data-theme=voyage] .notice{border:1px solid #b08a52;box-shadow:inset 0 0 18px #b9894440,1px 2px 0 #cdb282}
+[data-theme=voyage] button.active{background:var(--red)}
+[data-theme=voyage] #dock .on,[data-theme=voyage] button.active,[data-theme=voyage] #dock em{color:#fff8e6}
+[data-theme=voyage] #dock .deep em{background:#f0c25a;color:#3b2210}
+[data-theme=voyage].capsules main{box-shadow:inset 0 0 0 1px #8a5a2e,inset 0 0 26px #b9894455}
+
+[data-theme=walls]{--cap:linear-gradient(#a59a86,#81796a);--cap-ink:#1f2322;--deep:#33473a;--deep-ink:#f5eddc}
+[data-theme=walls] #dock .capsule:not(.deep){box-shadow:inset 0 2px #c9bea6,inset 0 -2px #5a5244}
+[data-theme=walls] #dock .capsule:not(.deep) .on{background:#33473a;color:#f5eddc}
+[data-theme=walls] #dock b{font-size:20px;font-weight:700}
+[data-theme=walls] :is(h2,.pageTitle){font-size:22px;font-weight:700}
+[data-theme=walls] strong{font:600 15.5px var(--sans)}
+[data-theme=walls] :is(.cities b,.daylight b,.city h2){font-weight:700}
+[data-theme=walls] :is(small,h4){letter-spacing:.3px;text-transform:none;font-size:12px}
+
+[data-theme=breath]{--cap:#0f1740;--deep:#0b1130;--cap-line:#34427a}
+[data-theme=breath] #dock .capsule{border-radius:4px 14px 4px 14px;box-shadow:inset 0 0 0 1px #63e2ff66,inset 0 0 12px #1b86ff44}
+[data-theme=breath] #dock .on{border-radius:2px 11px 2px 11px}
+[data-theme=breath] #dock b{font-size:15.5px}
+[data-theme=breath] :is(h2,.pageTitle){font-size:18px}
+[data-theme=breath] strong{font:600 14.5px var(--sans)}
+[data-theme=breath] .grid button{font-size:17px}
+[data-theme=breath] :is(small,h4){letter-spacing:.2px;text-transform:none;font-size:11.5px}
+[data-theme=breath] :is(article,.eventCard,.trayTile){border-radius:3px 14px 3px 14px!important}
+[data-theme=breath].capsules main{box-shadow:inset 0 0 0 1px #63e2ff44,inset 0 0 40px #1b86ff22}
+/* Living sky's sun would sit behind the Join card. The weather card has its own. */

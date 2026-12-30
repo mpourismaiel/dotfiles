@@ -66,6 +66,10 @@ I have added my own KDE shortcuts, you can import them to make using the pill fa
 
 There's also [`quickshell/emaqs`](quickshell/emaqs/README.md), a small bottom-edge Emacs workspace pill — only useful if you live in Emacs. It integrates with agent-shell to report and ask permissions, allows changing workspaces and buffers. For a bit of mouse support.
 
+## The pill on a Mac 👉 [`quickshell/pill-mac`](quickshell/pill-mac)
+
+A pill for the MacBook notch, inspired by the one above. It is its own thing in Lua and WebKit, runs in [Hammerspoon](https://www.hammerspoon.org/) and needs macOS, not Quickshell. It has 17 bars, 29 themes and many of the same panels. See [its README](quickshell/pill-mac/README.md) for pictures and how to install it.
+
 ## Foxfold 👉 [`ainurdev/foxfold`](https://github.com/ainurdev/foxfold)
 
 A [Sine](https://github.com/CosmoCreeper/Sine) mod that adds Sidebery-style workspaces to Firefox's own vertical tabs. Each workspace has its own pins, tabs and folders, so work, side projects and that trip you keep planning stop sharing one long list. It started here as Sine Workspaces and now has its own repository.

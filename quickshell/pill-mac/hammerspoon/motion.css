@@ -1,0 +1,67 @@
+/* Quick movement on the things you touch. Nothing lasts longer than half a
+   second, nothing repeats and nothing leaves its control. */
+@media (prefers-reduced-motion:no-preference){
+  button{transition:transform .13s cubic-bezier(.3,1.5,.5,1),background-color .13s,color .13s}
+  :is(main,#dock) button:active{transform:scale(.95)}
+  main button:active svg{transform:scale(.86)}
+  button svg{transition:transform .13s cubic-bezier(.3,1.5,.5,1);transform-origin:50% 50%}
+  button:hover>svg[data-i]{animation:nudge .32s cubic-bezier(.3,1.5,.5,1)}
+  button:hover>svg:is([data-i=Search],[data-i=Capture]){animation-name:look;animation-duration:.45s}
+  button:hover>svg:is([data-i=Mail],[data-i=Clipboard],[data-i=Later],[data-i=Pin]){animation-name:dip}
+  button:hover>svg:is([data-i=Windows],[data-i=Launcher],[data-i=Shield],[data-i=WiFi]){animation-name:swell}
+  button:hover>svg:is([data-i=Tray],[data-i=Finance],[data-i=Games],[data-i=Bluetooth]){animation-name:shake;animation-duration:.4s}
+  button:hover>svg:is([data-i=Emoji],[data-i=Focus],[data-i=Sound],[data-i=Voice],[data-i=Memos]){animation-name:tilt;animation-duration:.42s}
+  button:hover>svg:is([data-i=Appearance],[data-i=Weather],[data-i=Brightness],[data-i=Clocks]){animation-name:turn;animation-duration:.46s}
+  button:hover>svg:is([data-i=Calendar],[data-i=Agenda],[data-i=Studio]){animation-name:flip;animation-duration:.4s}
+  button:hover>svg:is([data-i=Done],[data-i=Activity],[data-i=Habits]){animation-name:rise;transform-origin:50% 100%}
+  button em{transition:transform .16s cubic-bezier(.3,1.8,.5,1)}
+  button:hover em{transform:scale(1.16)}
+  input[type=range]::-webkit-slider-thumb{transition:transform .14s cubic-bezier(.3,1.5,.5,1)}
+  input[type=range]:active::-webkit-slider-thumb{transform:scale(1.18)}
+}
+@keyframes nudge{40%{transform:translateY(-2.5px)}}
+@keyframes look{30%{transform:translate(2px,-2px)}65%{transform:translate(-2px,1px)}}
+@keyframes dip{40%{transform:translateY(3px)}}
+@keyframes swell{45%{transform:scale(1.18)}}
+@keyframes shake{25%{transform:translateX(-2px)}50%{transform:translateX(2px)}75%{transform:translateX(-1px)}}
+@keyframes tilt{35%{transform:rotate(-14deg)}70%{transform:rotate(9deg)}}
+@keyframes turn{to{transform:rotate(60deg)}}
+@keyframes flip{45%{transform:scaleY(.35)}}
+@keyframes rise{30%{transform:scaleY(.5)}70%{transform:scaleY(1.12)}}
+
+/* Each theme has a mark that peeks out of the corner of a tile. */
+:is(.menuGrid button,.trayTile,.cities article,.launchGrid button){position:relative;overflow:hidden}
+:is(.menuGrid button,.trayTile,.cities article,.launchGrid button):after{
+  content:"";position:absolute;right:7px;bottom:-3px;width:19px;height:19px;background:var(--red);opacity:0;
+  -webkit-mask:var(--mark) center/contain no-repeat;transform:translateY(20px) rotate(14deg);transition:transform .2s cubic-bezier(.3,1.5,.5,1),opacity .1s;pointer-events:none;
+}
+:is(.menuGrid button,.trayTile,.cities article,.launchGrid button):hover:after{opacity:.85;transform:none}
+[data-theme=editorial]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.7 8.3L23 12l-8.3 2.7L12 23l-2.7-8.3L1 12l8.3-2.7z'/%3E%3C/svg%3E")}
+[data-theme=classic]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Cpath d='M12 1v4M12 19v4M1 12h4M19 12h4M4 4l3 3M17 17l3 3M20 4l-3 3M7 17l-3 3' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+[data-theme=orbit]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Cellipse cx='12' cy='12' rx='11' ry='3.4' transform='rotate(-20 12 12)' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E")}
+[data-theme=cyberpunk]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14 1L4 14h6l-1 9 11-14h-7z'/%3E%3C/svg%3E")}
+[data-theme=system84]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M3 2h18v16H3zM6 5v10h12V5zM5 20h14v3H5z'/%3E%3Cpath d='M9 7h1.6v3H9zM13.4 7H15v3h-1.600zM9 12h6v1.600H9z'/%3E%3C/svg%3E")}
+[data-theme=phosphor]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 4l9 8-9 8v-4l5-4-5-4zM12 17h10v3H12z'/%3E%3C/svg%3E")}
+[data-theme=robot]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M11 1h2v4h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7zM8 10a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM16 10a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z'/%3E%3C/svg%3E")}
+[data-theme=watch]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 1 7 7v6l2 3H3l2-3V9a7 7 0 0 1 7-7zM9 20h6a3 3 0 0 1-6 0z'/%3E%3C/svg%3E")}
+[data-theme=horizon]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10z'/%3E%3Cpath d='M0 13q12 4 24-2' fill='none' stroke='%23000' stroke-width='1.800'/%3E%3C/svg%3E")}
+[data-theme=aquarium]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M1 6l6 4c3-5 11-6 16 2-5 8-13 7-16 2l-6 4 2-6zM17 9.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z'/%3E%3C/svg%3E")}
+[data-theme=girih]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0l3.500 3.500h5v5L24 12l-3.500 3.500v5h-5L12 24l-3.500-3.500h-5v-5L0 12l3.500-3.500v-5h5z'/%3E%3C/svg%3E")}
+[data-theme=popup]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 11L23 2l-6 20-5-8zM11 15v7l3-4z'/%3E%3C/svg%3E")}
+[data-theme=ants]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5' cy='13' r='3.500'/%3E%3Ccircle cx='12' cy='12' r='2.600'/%3E%3Ccircle cx='18.500' cy='11' r='3'/%3E%3Cpath d='M11 13l-3 7M12 13l1 7M14 13l4 6M20 9l2-5M18 8l0-5' stroke='%23000' stroke-width='1.500'/%3E%3C/svg%3E")}
+[data-theme=cat]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M3 2l6 5h6l6-5v13c0 5-4 8-9 8s-9-3-9-8zM8 12a1.700 2.200 0 1 0 0 4.400 1.700 2.200 0 0 0 0-4.400zM16 12a1.700 2.200 0 1 0 0 4.400 1.700 2.200 0 0 0 0-4.400z'/%3E%3C/svg%3E")}
+[data-theme=lava]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='9' cy='15' r='7'/%3E%3Ccircle cx='17' cy='7' r='4'/%3E%3Ccircle cx='8' cy='4' r='2'/%3E%3C/svg%3E")}
+[data-theme=haunted]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1a8 8 0 0 1 8 8v14l-4-3-4 3-4-3-4 3V9a8 8 0 0 1 8-8zM9 7a1.800 2.500 0 1 0 0 5 1.800 2.500 0 0 0 0-5zM15 7a1.800 2.500 0 1 0 0 5 1.800 2.500 0 0 0 0-5z'/%3E%3C/svg%3E")}
+[data-theme=globe]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22M2.500 6.500l19 11M21.500 6.500l-19 11M9 3l3 3 3-3M9 21l3-3 3 3' fill='none' stroke='%23000' stroke-width='2.200' stroke-linecap='round'/%3E%3C/svg%3E")}
+[data-theme=quest]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 4h6v3h6V4h6v3h3v6h-3v3h-3v3h-3v3h-6v-3H6v-3H3v-3H0V7h3z'/%3E%3C/svg%3E")}
+[data-theme=swordsman]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M22 1l-2 7L10 18l-4-4L16 4zM3 12l9 9-2 2-3-3-4 3-2-2 3-4-3-3z'/%3E%3C/svg%3E")}
+[data-theme=voyage]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 14c0-7 2-10 6-10s6 3 6 10zM1 15h22c0 4-5 5-11 5S1 19 1 15z'/%3E%3C/svg%3E")}
+[data-theme=walls]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 3h4v3h4V3h4v3h4V3h4v20h-7v-6a3 3 0 0 0-6 0v6H2z'/%3E%3C/svg%3E")}
+[data-theme=breath]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 1c1 5 7 8 7 14a8 8 0 0 1-16 0c0-4 3-5 4-9 2 1 3 3 3 5 2-3 2-6 2-10z'/%3E%3C/svg%3E")}
+[data-theme=lightblade]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 19l3-3 3 3-3 3zM7 14L20 1l3 3L10 17z'/%3E%3C/svg%3E")}
+[data-theme=racer]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10z'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E")}
+[data-theme=koobideh]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 23L23 1' stroke='%23000' stroke-width='1.8'/%3E%3Cpath d='M7 17L17 7' stroke='%23000' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E")}
+[data-theme=slinger]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='14' rx='3.5' ry='5'/%3E%3Ccircle cx='12' cy='7' r='2.5'/%3E%3Cpath d='M9 10L4 7V2M15 10l5-3V2M9 13l-7-1M15 13l7-1M9 16l-5 3v4M15 16l5 3v4' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E")}
+[data-theme=ink]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M1 5h22c-1 10-5 15-11 15S2 15 1 5zM4 7l2 6 2-6 2 8 2-8 2 8 2-8 2 6 2-6z'/%3E%3C/svg%3E")}
+[data-theme=blast]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='7' cy='12' r='6.5'/%3E%3Cpath d='M9 8h14v8H9z'/%3E%3C/svg%3E")}
+[data-theme=katana]{--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 16C14 13 20 8 22 1c1 9-5 15-14 18zM3 13l8 8-2 2-8-8z'/%3E%3C/svg%3E")}
