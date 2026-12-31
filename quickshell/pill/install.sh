@@ -70,6 +70,7 @@ OPTIONAL_PKGS=(
     gpu-screen-recorder   # screen recording
     hledger git           # finance menu + its git-backed journals
     emacs                 # org-agenda / deadlines (needs a running emacs daemon)
+    webkit2gtk-4.1 gtk-layer-shell   # the shared web pill (run-pill.sh --web)
 )
 
 say "Installing core packages from the official repos"
@@ -123,18 +124,10 @@ command -v fc-cache >/dev/null && fc-cache -f "$FONTDIR" >/dev/null 2>&1 || true
 # --- 4. copy the pill into the live config -----------------------------------
 if [ "$DO_COPY" -eq 1 ]; then
     say "Copying the pill into $DEST"
-    mkdir -p "$DEST"
-    for f in "$SRC"/*; do
-        b=$(basename "$f")
-        # skip dev-only tooling and docs — they never belong in the live config.
-        # kde-shortcuts.kksrc is handled separately below (paths get rewritten to
-        # this user before it lands in the config dir), so skip the raw copy here.
-        case "$b" in install.sh|deploy.sh|check.sh|README.md|CLAUDE.md|INSTALL.md|kde-shortcuts.kksrc) continue ;; esac
-        [ -f "$f" ] || continue
-        cp -p "$f" "$DEST/$b"
-    done
+    # kde-shortcuts.kksrc is handled separately below (paths get rewritten to this
+    # user before it lands in the config dir), so its raw copy is left out here.
+    "$SRC/copy-pill.sh" "$DEST" --no-shortcuts
     chmod +x "$DEST"/*.sh 2>/dev/null || true
-    echo "  copied $(ls "$DEST" | wc -l) files"
 fi
 
 # --- 4b. optional: KDE global shortcuts --------------------------------------

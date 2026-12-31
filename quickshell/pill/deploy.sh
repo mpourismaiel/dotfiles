@@ -25,27 +25,10 @@ done
 ./check.sh
 
 # --- Copy changed files to the live config ------------------------------------
-mkdir -p "$DEST"
-copied=0
-for f in *; do
-    case "$f" in deploy.sh|check.sh|install.sh|README.md|CLAUDE.md) continue ;; esac
-    [ -f "$f" ] || continue
-    if ! cmp -s "$f" "$DEST/$f"; then
-        cp -p "$f" "$DEST/$f"
-        echo "copied: $f"
-        copied=$((copied + 1))
-    fi
-done
+# The shared web pages (../pill-ui) go to ~/.config/quickshell/pill-ui, beside it.
 # Files that exist live but not here are left alone — just surfaced.
-for f in "$DEST"/*; do
-    b=$(basename "$f")
-    [ -e "$b" ] || echo "note: $b exists in live config but not in the repo"
-done
-if [ "$copied" -eq 0 ]; then
-    echo "done: live config already up to date"
-else
-    echo "done: $copied file(s) copied — the running pill reloads on its own"
-fi
+./copy-pill.sh "$DEST"
+echo "done — the running pill reloads on its own when something changed"
 
 # Close the terminal only when asked (the SPC p S wrapper passes --close); a
 # failed deploy exits non-zero above, so we never reach this on failure.
