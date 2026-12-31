@@ -51,7 +51,7 @@ def ask(q=None):
 js = lambda code: ask({"js": code})
 def state():
     try: return ask()
-    except OSError: return {}
+    except (OSError, ValueError): return {}  # Not up yet, or it went away in the middle of the answer.
 def rows(f):
     try: return [json.loads(l) for l in open(f)]
     except FileNotFoundError: return []
@@ -98,11 +98,12 @@ def check(name, ok, note=""):
 def finish():
     bad = [r for r in results if not r[0]]; print(f"DONE {len(results)} checks, {len(bad)} failed", flush=True); raise SystemExit(bool(bad))
 def wait(fn, t=3):
+    """What fn says once it is true, or its last answer. A page that is just loading again is not an answer."""
     end = time.time() + t
-    while time.time() < end:
-        v = fn()
-        if v: return v
+    while True:
+        try: v = fn()
+        except (OSError, ValueError): v = None
+        if v or time.time() > end: return v
         time.sleep(.05)
-    return fn()
 def rect(sel):
     return js(f"(()=>{{const e=document.querySelector({json.dumps(sel)});if(!e)return null;const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,r.width,r.height]}})()")
