@@ -1,0 +1,19 @@
+# Web pill tests
+
+`rig.sh` runs one test in a private KWin inside bubblewrap: an empty home, its own D-Bus, no network and no real screen or input. It cannot reach the running desktop. Only the GPU's render node is shared, and `NOGPU=1` leaves that out too.
+
+```sh
+OUT=/tmp/pill sh rig.sh test_shell.py              # the real pill: run-pill.sh --web, qs, KWin, PipeWire, Emacs
+OUT=/tmp/pill sh rig.sh test_host.py               # the window alone: pointer, keyboard, limits, crashes
+OUT=/tmp/pill OUTPUTS=2 sh rig.sh test_screens.py  # two monitors, and one that goes away
+OUT=/tmp/pill sh rig.sh test_bars.py [notch]       # every bar, open and closed, without or with a camera
+OUT=/tmp/pill sh rig.sh test_looks.py              # every look, and how long Appearance takes
+OUT=/tmp/pill sh rig.sh test_memory.py 200         # memory, idle CPU and frames over many rounds
+OUT=/tmp/pill sh rig.sh test_screenshots.py        # ../../screenshots/check.sh, away from the running desktop
+```
+
+Pictures and logs land in `OUT`. Use a new folder for each run. `SCALE=1.5` and `SIZE=2880x1800` change the screen.
+
+`test_shell.py` installs a copy with `copy-pill.sh`, as `deploy.sh` does, and replaces only what needs an account or hardware: the calendar cache, and NetworkManager, BlueZ, UPower and brightness (`fakes.py`). `probe.py` is `webhost.py` with a socket to look into the page. It is only for these tests and is never copied to a config.
+
+The offline tests are in `../test_web.py`.

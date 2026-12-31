@@ -5,12 +5,17 @@ Needs only Python. The window itself is tested in tests/web/."""
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../pill"))
+import weatherbridge  # noqa: E402
 import webui  # noqa: E402
 
 ui = webui.Ui()
@@ -101,6 +106,100 @@ class Themes(unittest.TestCase):
         self.assertFalse(p.act("look", "../x"))
         self.assertFalse(p.act("layout", "nope"))
         self.assertEqual(webui.Picked(ui, p.saved()).saved(), p.saved())
+
+
+class Weather(unittest.TestCase):
+    """The bridge with a made-up service in place of the network."""
+
+    def setUp(self):
+        self.asked, self.now = [], 1000
+        self.w = weatherbridge.Weather(self.get, lambda: self.now)
+
+    def get(self, url, **query):
+        self.asked.append((url, query))
+        if url == weatherbridge.SEARCH:
+            return {"results": [{"name": "Lisbon", "latitude": 1, "longitude": 2, "timezone": "America/Other"},
+                                {"name": "Lisbon", "latitude": 38.72, "longitude": -9.14, "timezone": "Europe/Lisbon", "country": "Portugal", "country_code": "PT"},
+                                {"name": "Broken"}]}
+        return self.reply
+
+    reply = {"current": {"time": "2026-01-01T10:00", "temperature_2m": 12}, "daily": {"time": ["2026-01-01"]}, "timezone": "Europe/Lisbon"}
+
+    def send(self, **line):
+        out = StringIO()
+        with redirect_stdout(out):
+            self.w.line(line)
+        return [json.loads(text) for text in out.getvalue().splitlines()]
+
+    def test_time_zone(self):
+        said = self.send(action="weather", value="Europe/Lisbon")
+        self.assertEqual(said[0]["data"]["city"], "Lisbon")
+        self.assertEqual(self.asked[1][1]["latitude"], "38.720")
+        self.assertEqual(self.send(action="weather", value="Europe/Lisbon"), [], "a fresh forecast is not asked again")
+        self.now += 901
+        type(self).reply, good = None, self.reply
+        self.addCleanup(setattr, type(self), "reply", good)
+        data = self.send(action="weather", value="Europe/Lisbon")[0]["data"]
+        self.assertTrue(data["offline"] and data["report"], "offline keeps the last forecast")
+
+    def test_city(self):
+        self.assertEqual(self.send(action="city", value=1), [], "nothing was found yet")
+        names = self.send(action="findCity", value="Lisbon")[0]["data"]["names"]
+        self.assertEqual(names[1], "Lisbon, Portugal PT")
+        self.assertEqual(len(names), 2)
+        saved, shown = self.send(action="city", value=2)
+        self.assertEqual(saved["city"]["name"], "Lisbon")
+        self.assertTrue(shown["data"]["manual"])
+        self.assertEqual(self.send(action="city", value="auto")[0], {"city": None})
+        self.assertEqual(self.send(city={"name": "x", "latitude": 400, "longitude": 0}), [])
+        self.assertIsNone(self.w.picked)
+
+
+class Launching(unittest.TestCase):
+    """run-pill.sh with a pretend qs, and copy-pill.sh into a temporary folder."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = temp.name
+        self.pill = os.path.join(HERE, "../pill")
+
+    def run_pill(self, *args, **env):
+        os.makedirs(self.dir + "/bin", exist_ok=True)
+        with open(self.dir + "/bin/qs", "w") as f:
+            f.write('#!/bin/sh\nprintf "%s|" "${PILL_UI-unset}" "$@"\n')
+        os.chmod(self.dir + "/bin/qs", 0o755)
+        env = {"PATH": self.dir + "/bin:/usr/bin", "HOME": self.dir, "XDG_RUNTIME_DIR": self.dir, "WAYLAND_DISPLAY": "wayland-none", **env}
+        out = subprocess.run(["sh", self.pill + "/run-pill.sh", *args], env=env, capture_output=True, text=True, check=True).stdout.split("|")[:-1]
+        self.assertEqual(out[1], "-p")
+        self.assertTrue(out[2].endswith("/init.qml"))
+        return out[0], out[3:]
+
+    def test_run_pill(self):
+        self.assertEqual(self.run_pill(), ("unset", []))
+        self.assertEqual(self.run_pill("--verbose", "a b", "--web"), ("unset", ["--verbose", "a b", "--web"]), "other arguments still go to qs")
+        self.assertEqual(self.run_pill("--web", "--verbose"), ("web", ["--verbose"]))
+        self.assertEqual(self.run_pill(PILL_UI="web"), ("web", []))
+        self.assertEqual(self.run_pill("--native", PILL_UI="web"), ("native", []))
+
+    def copy(self, *more):
+        return subprocess.run(["sh", self.pill + "/copy-pill.sh", self.dir + "/q/pill", *more], capture_output=True, text=True, check=True).stdout
+
+    def test_copy(self):
+        self.copy("--no-shortcuts")
+        have = set(os.listdir(self.dir + "/q/pill"))
+        self.assertLess({"init.qml", "WebPill.qml", "webhost.py", "webui.py", "weatherbridge.py", "run-pill.sh"}, have)
+        self.assertFalse(have & {"deploy.sh", "install.sh", "check.sh", "copy-pill.sh", "kde-shortcuts.kksrc", "README.md"})
+        self.assertEqual(self.copy(), "copied: kde-shortcuts.kksrc\n1 file(s) copied\n")
+        self.assertEqual(self.copy(), "0 file(s) copied\n", "nothing changed, so the running pill does not reload")
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import webui; print(len(webui.Ui().page('editorial', 'n')))"
+        size = subprocess.run([sys.executable, "-B", "-c", code, self.dir + "/q/pill"], capture_output=True, text=True, check=True).stdout
+        self.assertGreater(int(size), 500_000, "the copy finds its own pages")
+        self.assertTrue(os.path.exists(self.dir + "/q/pill-ui/LICENSE"))
+        self.assertTrue(any(n.endswith("-license") for n in os.listdir(self.dir + "/q/pill-ui/fonts")))
+        with open(self.dir + "/q/pill/old.qml", "w"):
+            pass
+        self.assertIn("old.qml", self.copy())
 
 
 if __name__ == "__main__":

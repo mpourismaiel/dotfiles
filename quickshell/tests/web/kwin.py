@@ -94,7 +94,7 @@ def shot(name=None, crop=None, output=None):
     return im
 results = []
 def check(name, ok, note=""):
-    results.append((bool(ok), name, note)); print(("PASS " if ok else "FAIL ") + name + (" · " + str(note) if note != "" else ""), flush=True)
+    results.append((bool(ok), name, note)); print(("PASS " if ok else "FAIL ") + name + (" · " + str(note).replace("\n", " / ")[:300 if ok else 1500] if note != "" else ""), flush=True)
 def finish():
     bad = [r for r in results if not r[0]]; print(f"DONE {len(results)} checks, {len(bad)} failed", flush=True); raise SystemExit(bool(bad))
 def wait(fn, t=3):
