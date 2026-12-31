@@ -17,6 +17,7 @@ import Quickshell.Widgets
 import Quickshell.Services.SystemTray
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import "ids.js" as Ids
 
 ShellRoot {
     id: root
@@ -1003,7 +1004,7 @@ ShellRoot {
         // ---- 1. group open windows by app class, in open order ----
         // `windows` already arrives in open order (winbridge sorts by seq), so the
         // first-seen group order is open order — keep it.
-        const g = {}, order = [];
+        const g = Object.create(null), order = [];
         for (const w of windows) {
             const key = (w.cls && w.cls.length) ? w.cls.toLowerCase()
                       : (w.icon && w.icon.length) ? w.icon.toLowerCase() : w.uuid;
@@ -1025,7 +1026,7 @@ ShellRoot {
         // marker): `desks` = the unique desktop ids the group's windows sit on,
         // `onAll` = any window is on all desktops. `desk` per window comes from
         // winbridge (the KWin script).
-        const byEntryId = {};
+        const byEntryId = Object.create(null);
         for (const k of order) {
             const grp = g[k];
             const desks = [];
@@ -1039,7 +1040,7 @@ ShellRoot {
             if (grp.entry && grp.entry.id) byEntryId[grp.entry.id] = grp;   // for pin merging
         }
         // ---- 2. pinned tiles first (settings.pinned order) ----
-        const appById = {};
+        const appById = Object.create(null);           // an id can be any word, also "constructor"
         for (const a of appList) appById[a.id] = a;
         const tiles = [], usedClass = {};
         for (const id of (settings.pinned || [])) {
@@ -1115,17 +1116,14 @@ ShellRoot {
             if (gr.pinned && gr.entry) pins.push(gr.entry.id);
             else if (!gr.pinned) unpins.push(k);
         }
-        settings.pinned = pins;
+        settings.pinned = Ids.reorder(settings.pinned, pins);
         root.unpinnedOrder = unpins;
     }
     // taskbar pin state + toggle (pinning is only offered from the app menus).
     function isPinned(a) { return a ? (settings.pinned || []).indexOf(a.id) >= 0 : false; }
     function togglePin(a) {
         if (!a) return;
-        const f = (settings.pinned || []).slice();
-        const i = f.indexOf(a.id);
-        if (i >= 0) f.splice(i, 1); else f.push(a.id);
-        settings.pinned = f;
+        settings.pinned = Ids.toggle(settings.pinned, a.id);
     }
     
     // ---- launcher app list ----
@@ -1147,6 +1145,9 @@ ShellRoot {
     FileView {
         id: settingsFile
         path: Quickshell.stateDir + "/launcher.json"
+        // At once, and one after the other. With writes in the background, some of a few edits
+        // in one go were lost: the web pill sends them like that (tests/web/test_native.py).
+        blockWrites: true
         watchChanges: true
         onFileChanged: reload()
         onAdapterUpdated: writeAdapter()

@@ -22,6 +22,7 @@ import QtQml.Models
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Io
+import "ids.js" as Ids
 // NOTE: the KRunner search backend (org.kde.milou) + its Kirigami icon renderer
 // are NOT imported here. They live in LauncherSearch.qml, loaded through a Loader
 // (`searchLoader` below), so that on a machine without KDE's QML modules the
@@ -63,7 +64,7 @@ Item {
     readonly property var favApps: {
         const ids = settings.favorites || [];
         if (ids.length === 0) return [];
-        const byId = {};
+        const byId = Object.create(null);
         for (const a of apps) byId[a.id] = a;
         return ids.map(id => byId[id]).filter(Boolean);
     }
@@ -144,20 +145,14 @@ Item {
     
     function isFav(a) { return (settings.favorites || []).indexOf(a.id) >= 0; }
     function toggleFav(a) {
-        const f = (settings.favorites || []).slice();
-        const i = f.indexOf(a.id);
-        if (i >= 0) f.splice(i, 1); else f.push(a.id);
-        settings.favorites = f;
+        settings.favorites = Ids.toggle(settings.favorites, a.id);
     }
     
     // taskbar pin state + toggle (shared settings.pinned; offered from the app menu).
     function isPinned(a) { return a ? (settings.pinned || []).indexOf(a.id) >= 0 : false; }
     function togglePin(a) {
         if (!a) return;
-        const f = (settings.pinned || []).slice();
-        const i = f.indexOf(a.id);
-        if (i >= 0) f.splice(i, 1); else f.push(a.id);
-        settings.pinned = f;
+        settings.pinned = Ids.toggle(settings.pinned, a.id);
     }
     
     // resolve a KRunner search result row to one of our DesktopEntries so its
@@ -882,7 +877,7 @@ Item {
                         }
                         onReleased: {
                             if (grid.canReorder && grid.reordered)
-                                root.settings.favorites = grid.dragOrder;
+                                root.settings.favorites = Ids.reorder(root.settings.favorites, grid.dragOrder);
     
                         }
                         onClicked: (mouse) => {
