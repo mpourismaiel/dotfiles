@@ -5,6 +5,7 @@ Needs only Python. The window itself is tested in tests/web/."""
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -200,6 +201,104 @@ class Launching(unittest.TestCase):
         with open(self.dir + "/q/pill/old.qml", "w"):
             pass
         self.assertIn("old.qml", self.copy())
+
+    def fixture(self):
+        """A repo of its own, so that a test may break it."""
+        for name in ("pill", "pill-ui"):
+            shutil.copytree(os.path.join(HERE, "..", name), self.dir + "/repo/" + name, ignore=shutil.ignore_patterns("__pycache__"))
+        self.pill = self.dir + "/repo/pill"
+        os.mkdir(self.dir + "/bin")
+
+    def fake(self, tool, when, then):
+        """A cp or mv that does `then` for the file `when` and works for the others."""
+        with open(self.dir + "/bin/" + tool, "w") as f:
+            f.write('#!/bin/sh\ncase "$*" in *%s*) %s ;; esac\nexec /usr/bin/%s "$@"\n' % (when, then, tool))
+        os.chmod(self.dir + "/bin/" + tool, 0o755)
+
+    def run_copy(self, dest=None):
+        return subprocess.run(["sh", self.pill + "/copy-pill.sh", dest or self.dir + "/q/pill"], capture_output=True, text=True,
+                              env={"PATH": self.dir + "/bin:/usr/bin", "HOME": self.dir}, cwd=self.dir)
+
+    def broken_copy(self, dest=None):
+        run = self.run_copy(dest)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("copy-pill.sh: ", run.stderr)
+        self.assertNotIn("file(s) copied", run.stdout)
+        return run
+
+    def tree(self):
+        out = {}
+        for root, _, names in os.walk(self.dir + "/q"):
+            for name in names:
+                with open(os.path.join(root, name), "rb") as f:
+                    out[os.path.relpath(os.path.join(root, name), self.dir + "/q")] = f.read()
+        return out
+
+    def edit(self, name):
+        with open(self.dir + "/repo/" + name, "a") as f:
+            f.write("\n")
+
+    def test_copy_fails(self):
+        self.fixture()
+        self.copy()
+        before = self.tree()
+        half = 'for to; do :; done; printf half > "$to"; echo "disk full" >&2; exit 1'
+        for tool, name, then in (("cp", "pill/Theme.qml", half), ("cp", "pill-ui/ui.json", half), ("mv", "pill/Theme.qml", "exit 1"), ("mv", "pill-ui/ui.json", "exit 1")):
+            with self.subTest(tool=tool, name=name):
+                self.edit(name)
+                self.fake(tool, os.path.basename(name), then)
+                run = self.broken_copy()
+                self.assertNotIn(os.path.basename(name), run.stdout)
+                self.assertEqual(self.tree(), before, "the old files are whole and no temporary file is left")
+                os.remove(self.dir + "/bin/" + tool)
+                self.assertIn("1 file(s) copied", self.copy(), "the next run repairs it")
+                before = self.tree()
+
+    def test_copy_stops_at_first_failure(self):
+        self.fixture()
+        self.fake("cp", "ui.json", "exit 1")
+        self.broken_copy()
+        self.assertEqual(os.listdir(self.dir + "/q/pill"), [], "the pages go first, so the pill itself is not touched")
+
+    def test_copy_interrupted(self):
+        self.fixture()
+        self.copy()
+        before = self.tree()
+        self.edit("pill/Theme.qml")
+        self.fake("cp", "Theme.qml", "kill -TERM $PPID; exit 0")
+        self.assertEqual(self.run_copy().returncode, 143)
+        self.assertEqual(self.tree(), before)
+
+    def test_copy_keeps_other_files(self):
+        self.fixture()
+        self.copy()
+        with open(self.dir + "/q/pill/Theme.qml.new", "w") as f:
+            f.write("mine")
+        self.edit("pill/Theme.qml")
+        self.copy()
+        self.assertEqual(self.tree()["pill/Theme.qml.new"], b"mine")
+
+    def test_copy_to_a_relative_folder(self):
+        self.fixture()
+        self.assertEqual(self.run_copy("q/pill").returncode, 0)
+        self.assertLess({"pill/init.qml", "pill-ui/ui.json"}, set(self.tree()))
+
+    def test_copy_needs_the_pages(self):
+        self.fixture()
+        self.copy()
+        before = self.tree()
+        self.edit("pill/Theme.qml")
+        with open(self.dir + "/repo/pill-ui/ui.json") as f:
+            script = json.load(f)["scripts"][0] + ".js"
+        for name in ("ui.json", script, "LICENSE", ""):
+            with self.subTest(missing=name or "the whole folder"):
+                there = os.path.normpath(self.dir + "/repo/pill-ui/" + name)
+                os.rename(there, self.dir + "/away")
+                self.assertIn("nothing was copied", self.broken_copy().stderr)
+                self.assertEqual(self.tree(), before)
+                self.broken_copy(self.dir + "/new/pill")
+                self.assertFalse(os.path.exists(self.dir + "/new"))
+                os.rename(self.dir + "/away", there)
 
 
 if __name__ == "__main__":

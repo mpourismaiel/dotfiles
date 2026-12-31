@@ -138,8 +138,16 @@ pages write them as text, the page has a policy that loads nothing, WebKit runs
 in its sandbox with nothing kept on disk, and navigation, new windows and
 permission requests are refused.
 
-*Memory.* WebKit gets a limit of 250 MB from which it frees memory. This limits
-growth. It does not explain it. =tests/web/test_memory.py= measures it.
+*Memory.* From 250 MB on, WebKit starts to free memory. That is a target for the
+page's process, not a ceiling, and it does not explain the growth. All processes
+of the web pill together are more: 280-312 MB in =tests/web/test_memory.py=,
+which opens 1,200 pages.
+
+*Copying.* =copy-pill.sh= does the copying for =deploy.sh= and =install.sh=. It
+first loads the shared pages like the web pill does, and copies nothing when one
+is missing. Each file is written beside the old one and then renamed over it. The
+first copy or rename that fails stops the script with an error, and the old file
+stays.
 
 ** Keyboard and IPC
 
