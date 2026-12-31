@@ -6,6 +6,8 @@
 OUT=/tmp/pill sh rig.sh test_shell.py              # the real pill: run-pill.sh --web, qs, KWin, PipeWire, Emacs
 OUT=/tmp/pill sh rig.sh test_host.py               # the window alone: pointer, keyboard, limits, crashes
 OUT=/tmp/pill sh rig.sh test_saves.py              # tasks, meetings and memos stay, however fast they are made
+OUT=/tmp/pill sh rig.sh test_launcher.py           # favorites, pins and the app menu, with made-up apps
+OUT=/tmp/pill sh rig.sh test_native.py             # the native launcher alone: quick changes to favorites and pins stay
 OUT=/tmp/pill OUTPUTS=2 sh rig.sh test_screens.py  # two monitors, and one that goes away
 OUT=/tmp/pill sh rig.sh test_bars.py [notch]       # every bar, open and closed, without or with a camera
 OUT=/tmp/pill sh rig.sh test_looks.py              # every look, and how long Appearance takes
@@ -17,4 +19,4 @@ Pictures and logs land in `OUT`. Use a new folder for each run. `SCALE=1.5` and 
 
 `test_shell.py` installs a copy with `copy-pill.sh`, as `deploy.sh` does, and replaces only what needs an account or hardware: the calendar cache, and NetworkManager, BlueZ, UPower and brightness (`fakes.py`). `probe.py` is `webhost.py` with a socket to look into the page. It is only for these tests and is never copied to a config.
 
-The offline tests are in `../test_web.py`.
+The offline tests are in `../test_web.py` and `../test_ids.js`.

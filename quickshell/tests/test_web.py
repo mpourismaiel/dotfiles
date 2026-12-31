@@ -32,7 +32,8 @@ class Messages(unittest.TestCase):
                               ("join", {"link": "https://meet.example.com/a?b=c"}), ("space", 2), ("window", 41), ("brightness", .5), ("volume", -5),
                               ("dismiss", {"ids": ["1", 2]}), ("dismiss", {"scope": "All"}), ("save", [{"title": "x"}]), ("journal", {"memos": []}),
                               ("windowAction", {"id": 4, "verb": "move", "destination": 2}), ("focusMode", {"kind": "quiet", "minutes": 25}),
-                              ("clip", {"do": "copy", "id": "7"}), ("native", "games"), ("city", "3"), ("calendarView", {"day": "2026-01-02", "from": "2026-01-01", "to": "2026-02-01"})]:
+                              ("clip", {"do": "copy", "id": "7"}), ("favorite", {"id": "odd name (é) & co", "on": False}), ("pinApp", {"id": "a.b", "on": True}),
+                              ("favoriteMove", {"id": "a", "by": -4}), ("appAction", {"id": "a", "action": "new-window"}), ("native", "games"), ("city", "3"), ("calendarView", {"day": "2026-01-02", "from": "2026-01-01", "to": "2026-02-01"})]:
             self.assertIsNotNone(ask(action, value), action)
         self.assertEqual(ask("quick", "sound", control=40), ("quick", "sound", 40))
         self.assertEqual(ask("quick", "sound", control="mute"), ("quick", "sound", "mute"))
@@ -43,7 +44,9 @@ class Messages(unittest.TestCase):
                               ("join", {"link": "https://a.example/\nb"}), ("join", {"link": "https://user@a.example/"}), ("join", {"link": "https://a.example/' ; ls"}), ("space", 0), ("space", True), ("space", "1"), ("window", -1),
                               ("windowAction", {"id": 1, "verb": "close"}), ("brightness", 2), ("volume", 1000), ("region", [[1, 2, 3]]), ("region", "x"),
                               ("save", {"a": 1}), ("journal", []), ("journal", "x"), ("journal", {"a": "x" * 4_000_001}), ("dismiss", {"ids": [None]}),
-                              ("launchPath", ""), ("launchPath", "a\0b"), ("textCopy", 5), ("org", {"action": "delete", "ws": "a", "pos": 1}), ("calendarView", {"day": "today", "from": "x", "to": "y"}), ("open", None)]:
+                              ("launchPath", ""), ("launchPath", "a\0b"), ("favorite", "a"), ("favorite", {"id": "a"}), ("favorite", {"id": "a", "on": 1}), ("favorite", {"id": "", "on": True}),
+                              ("pinApp", {"id": ["a"], "on": True}), ("pinApp", {"id": "x" * 301, "on": True}), ("favoriteMove", {"id": "a", "by": "1"}), ("favoriteMove", {"id": "a", "by": .5}),
+                              ("appAction", {"id": "a"}), ("appAction", {"id": "a", "action": ""}), ("appAction", "a"), ("textCopy", 5), ("org", {"action": "delete", "ws": "a", "pos": 1}), ("calendarView", {"day": "today", "from": "x", "to": "y"}), ("open", None)]:
             self.assertIsNone(ask(action, value), (action, value))
         for whole in (None, 7, "open", [], {}, {"action": None}, {"action": ["open"]}):
             self.assertIsNone(webui.allowed(whole))

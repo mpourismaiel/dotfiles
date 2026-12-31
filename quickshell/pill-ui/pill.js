@@ -72,7 +72,8 @@ function update(next) {
   entries = list(data.entries);
   alerts = list(data.alerts);
   if (changed) clipOpened();
-  if (changed || !root.querySelector("input:focus")) render();
+  // The launcher draws its own rows. Drawing its page again would end a search or a menu.
+  if (changed || next.page!=="launcher" && !root.querySelector("input:focus")) render();
   if(changed && previous.page==="meeting" && !data.private){
     if(next.page==="calendar")root.querySelector("aside").scrollTop=calendarScroll;
     viewedMeeting=null;
@@ -191,6 +192,8 @@ const symbols = {
   Finance: "M3 6h18v14H3zM3 6l14-3v3M21 11h-6v4h6",
   Done: "M4 20V11M11 20V4M18 20v-6",
   Emoji: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 9h.1M16 9h.1M8 15q4 5 8 0",
+  Star: "M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3-5.6-3.1-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z",
+  Start: "M13 4h7v7M20 4l-9 9M17 14v6H4V7h6",
   Launcher: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   Capture: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M7 7h10v10H7Z",
   WiFi: "M2 9q10-9 20 0M5 13q7-7 14 0M9 17q3-3 6 0M12 20h.1",

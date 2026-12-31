@@ -80,7 +80,7 @@ function draw(word){
       Activity:{items:[{ws:x("Work"),name:x("Run"),status:x("busy")}]}};
     netState.wifi={power:true,rows:[{name:x("Network"),bars:3,lock:true},{name:x("Cafe"),bars:1,on:true}],failed:x("Cafe"),error:x("Refused")};
     netState.bluetooth={power:true,can:true,error:x("Failed"),rows:[{id:x("aa"),name:x("Headphones"),type:x("audio"),battery:x("80%")}],near:[{id:x("bb"),name:x("Keyboard")}]};
-    launchApps=[{name:x("Editor"),path:x("/apps/editor")}];launchIcons={[x("/apps/editor")]:x("data:image/png;base64,AA")};
+    launchApps=[{name:x("Editor"),path:x("/apps/editor"),actions:[{id:x("new"),name:x("New window")}]}];launchSaved=HOST.platform==="linux"?{favorites:[x("/apps/editor")],pinned:[]}:null;launchIcons={[x("/apps/editor")]:x("data:image/png;base64,AA")};
     weather={city:x("Town"),report:{timezone:x("zone"),current:{temperature_2m:9,weather_code:1,apparent_temperature:7,relative_humidity_2m:x("4"),wind_speed_10m:x("6"),time:x("2026-12-26T09:30")},
       daily:{time:[today],temperature_2m_max:[9],temperature_2m_min:[1],weather_code:[1],sunrise:[x("2026-12-26T07:30")],sunset:[x("2026-12-26T17:30")]}}};
     var state={theme:"own",look:"editorial",bar:"capsules",openBar:"capsules",closedBar:"capsules",width:700,height:500,panel:{w:700,h:460},dock:{w:900,h:39,camera:185,labels:true,gap:8,x:0},

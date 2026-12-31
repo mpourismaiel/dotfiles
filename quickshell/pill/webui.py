@@ -252,6 +252,8 @@ ACTIONS = {
     "space": number(1, 100), "window": either(ID, lambda v: int(v) if isinstance(v, str) and v.isdecimal() and len(v) < 16 else None),
     "windowAction": fields({"id": ID, "verb": one_of("minimize", "maximize", "move")}, {"destination": number(0, 100)}),
     "launch": number(1, 200), "launchPath": text(300),
+    "favorite": fields({"id": text(300), "on": yes_no}), "pinApp": fields({"id": text(300), "on": yes_no}),
+    "favoriteMove": fields({"id": text(300), "by": number(-10000, 10000)}), "appAction": fields({"id": text(300), "action": text(300)}),
     "quick": one_of("sound", "wifi", "bluetooth", "battery"), "volume": number(-100, 100),
     "settings": one_of("wifi", "bluetooth", "battery", "sound"),
     "connect": fields({"do": one_of("wifi", "bluetooth", "wifiPower", "bluetoothPower", "leave", "join", "nearby", "connect", "disconnect", "pair")},
@@ -285,5 +287,5 @@ def allowed(message):
 
 
 # The functions of the page that Quickshell may call, each with one JSON value.
-CALLS = {"accountUpdate", "orgUpdate", "quickStatus", "utilityUpdate", "netUpdate", "report", "pullReport", "historyRows", "launcherApps", "launcherArt",
+CALLS = {"accountUpdate", "orgUpdate", "quickStatus", "utilityUpdate", "netUpdate", "report", "pullReport", "historyRows", "launcherApps", "launcherArt", "launcherSaved",
          "weatherUpdate", "weatherChoices", "paintBattery", "updateAlerts", "focusTick", "openTool"}

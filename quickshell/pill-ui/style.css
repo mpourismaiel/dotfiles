@@ -911,6 +911,7 @@ header .pageTitle{font:17px var(--display);color:var(--ink);padding-left:4px}
 .menuGrid svg{width:20px;height:20px}
 
 /* Launcher */
+.launcher section{overflow-x:hidden}
 .launchField{display:flex;align-items:center;gap:10px;height:42px;padding:0 13px;background:var(--tile);border-radius:calc(13px*var(--round));margin-bottom:11px}
 .launchField:focus-within{box-shadow:inset 0 0 0 1px var(--red)}
 .launchField input{flex:1;height:100%;padding:0;font:15px var(--sans);background:transparent!important;border:0!important;outline:0}
@@ -925,6 +926,26 @@ header .pageTitle{font:17px var(--display);color:var(--ink);padding-left:4px}
 .launchList svg{padding:3px}
 .launchList small{font:11.5px var(--sans)!important;letter-spacing:0!important;text-transform:none!important}
 .launcher .picked{background:var(--wash);color:var(--red)}
+.launchTabs{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 9px}
+.launchTabs>div{display:flex;gap:6px}
+.launchTabs button{height:29px;padding:0 12px;font:12.5px var(--sans)}
+.launchTabs small{font:11.5px var(--sans)!important;letter-spacing:0!important;text-transform:none!important;color:var(--dim);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.launchStar{display:block;flex:none;width:13px;height:13px;border:0;border-radius:0;background:none;color:var(--gold)}
+.launchStar svg{display:block;width:13px;height:13px;padding:0;fill:currentColor}
+.launchGrid .launchStar{position:absolute;top:7px;right:9px}
+.picked .launchStar{color:inherit}
+.launchGrid .dragged{z-index:2;transition:none!important;cursor:grabbing;background:var(--wash);box-shadow:0 8px 20px #0006}
+.launchNone{display:grid;justify-items:center;gap:12px;padding:44px 20px;text-align:center;color:var(--dim)}
+.launchNone p{margin:0}.launchNone button{padding:7px 14px;color:var(--ink)}
+#launchMenu{position:absolute;z-index:6;width:238px;max-height:calc(100% - 16px);overflow:auto;padding:5px;background:var(--bg);border-radius:calc(13px*var(--round));box-shadow:0 0 0 1px var(--rule),0 12px 30px #0007}
+#launchMenu>small{display:block;padding:5px 10px 6px;font:11.5px var(--sans)!important;letter-spacing:0!important;text-transform:none!important;color:var(--dim);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#launchMenu button{display:flex;align-items:center;gap:11px;width:100%;height:34px;padding:0 10px;background:transparent;text-align:left;font:13px var(--sans);transition:none}
+#launchMenu button:hover:not(.picked){background:transparent;color:inherit}
+#launchMenu button.picked{background:var(--wash);color:var(--red)}
+#launchMenu span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#launchMenu svg{width:17px;height:17px;flex:none}
+#launchMenu .on svg{fill:currentColor}
+#launchMenu hr{height:1px;margin:5px 8px;border:0;background:var(--rule)}
 .noIcon{display:grid;place-items:center;background:var(--tile);border-radius:calc(9px*var(--round));font:16px var(--display)}
 
 /* Games and the habit forest */

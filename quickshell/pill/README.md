@@ -70,6 +70,14 @@ times within five minutes, the native bar comes back by itself and a card says w
   Notification cards and Ribbon are native too.
 - **Other monitors** keep the native bar. The same `qs ipc call pill …` commands open the
   web page where there is one, and the native pane where there is not.
+- **Launcher:** Favorites and All apps, with the favorites and pins of the native launcher.
+  Right-click an app, or press the Menu key or Shift+F10, for its own actions, Favorites and
+  the taskbar pin. Drag a favorite, or press Alt and an arrow, to move it. Tab changes
+  between Favorites and All apps. How often you start an app only orders search results.
+- Favorites and pins are in `launcher.json` in the shell's state folder, for both bars.
+  Quickshell gives each start path a state folder of its own. A pill that you start from
+  the repo has other favorites than the one in `~/.config/quickshell/pill`, and neither
+  reads the other's.
 - Themes, tasks and memos made on the pages are in `web.json` in the shell's state folder.
   Weather asks Open-Meteo only after you opened it once, and sends only a city.
 
@@ -139,6 +147,7 @@ Notifications:
 
 Launcher & menus that float above the pill:
 - `Launcher.qml` — search (KRunner via org.kde.milou) + favourites grid/list + calculator. Regions documented per-section in the org file.
+- `ids.js` — edits to the saved favorites and pins, for both launchers and the taskbar. An app that is not installed keeps its place. Test: `node ../tests/test_ids.js`.
 - `AppMenu.qml` — floating right-click menu for a DesktopEntry (hosted at `win` level to escape the pill's clip).
 - `AppContextMenu.qml` — taskbar app right-click menu (in-pill).
 - `TrayMenu.qml` + `TrayMenuLevel.qml` — systray item DBus menus rendered in-pill.

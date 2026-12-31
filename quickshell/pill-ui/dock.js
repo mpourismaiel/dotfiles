@@ -107,6 +107,8 @@ function dockAction(a,v){
   }
   if(a==="toolOpen"){pendingTool=v;send("open","tools");return true}
   if(a==="launchRow"){launchRow(+v);return true}
+  if(a==="launchTab"){launcherShow(v);return true}
+  if(a==="launchMenuRow"){launcherMenuRun(+v);return true}
   if(a==="gamePick"||a==="gameStart"){gameAction(a,v);return true}
   if(netAction(a,v))return true;
   if(a==="pin"||a==="spotlight"){send(a);return true}

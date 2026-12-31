@@ -18,6 +18,7 @@ import Quickshell.Networking
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import "ids.js" as Ids
 
 Scope {
     id: root
@@ -122,6 +123,7 @@ Scope {
             sendCalendar();
             sendOrg();
             sendApps();
+            sendSaved();
             if (weather.last) call("weatherUpdate", weather.last);
             break;
         case "page": pageIs(said.page, said.bottom); break;
@@ -330,8 +332,14 @@ Scope {
         const icons = {};
         for (const a of shell.appList) icons[a.id] = a.icon || "application-x-executable";
         say({ apps: icons });
-        call("launcherApps", shell.appList.map(a => ({ name: a.name, path: a.id })));
+        call("launcherApps", shell.appList.map(a => ({ name: a.name, path: a.id, actions: Array.from(a.actions || []).map(x => ({ id: x.id, name: x.name })) })));
     }
+    // Favorites and pins are the native launcher's own, in launcher.json. The page asks for
+    // one change at a time and never sends a list, so an old page can't undo a newer edit.
+    readonly property var saved: ({ favorites: Ids.list(settings.favorites), pinned: Ids.list(settings.pinned) })
+    onSavedChanged: sendSaved()
+    function sendSaved() { call("launcherSaved", saved); }
+    function appOf(id) { return shell.appList.find(a => a.id === id) || null; }
     Connections { target: root.shell; function onAppListChanged() { root.sendApps(); } }
 
     // ---- clipboard ----------------------------------------------------------------
@@ -506,8 +514,17 @@ Scope {
             break;
         }
         case "launchPath": {
-            const app = shell.appList.find(a => a.id === v);
+            const app = appOf(v);
             if (app) { close(true); shell.launchEntry(app); }
+            break;
+        }
+        // Only an installed app can be added; what is on a list can always go.
+        case "favorite": if (!v.on || appOf(v.id)) settings.favorites = Ids.put(settings.favorites, v.id, v.on); break;
+        case "pinApp": if (!v.on || appOf(v.id)) settings.pinned = Ids.put(settings.pinned, v.id, v.on); break;
+        case "favoriteMove": settings.favorites = Ids.move(settings.favorites, v.id, v.by, id => appOf(id) !== null); break;
+        case "appAction": {
+            const app = appOf(v.id), one = app ? Array.from(app.actions || []).find(x => x.id === v.action) : null;
+            if (one) { close(true); shell.launchEntry(one); }
             break;
         }
 

@@ -81,7 +81,8 @@ exact manual steps. Only the user ticks rows.
   in a temp dir — the only place its `apply` may ever be exercised by an agent).
 - Updater: `python3 quickshell/tests/test_updates.py` (scripted fake pacman).
   Screenshot/whiteboard images: `python3 quickshell/tests/test_studio.py`.
-  Web pill: `python3 quickshell/tests/test_web.py`. All are offline.
+  Web pill: `python3 quickshell/tests/test_web.py`. Favorites and pins:
+  `node quickshell/tests/test_ids.js`. All are offline.
 - Web pill in a private KWin (bubblewrap, empty home, no network, nothing live):
   `quickshell/tests/web/rig.sh test_shell.py`, see `quickshell/tests/web/README.md`.
   Mac pages: `sh quickshell/pill-mac/tests/static.sh`.

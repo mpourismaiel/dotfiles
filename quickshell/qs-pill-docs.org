@@ -132,6 +132,20 @@ with =blockWrites=, because two writes in the background can end in the wrong or
 With =DEMO=true= the lists start empty and nothing is written. =test_saves.py= checks
 all of this without a pause between edits.
 
+*Launcher.* Favorites and pins stay in =launcher.json=, which the native launcher uses
+too. =sendSaved= gives both lists to the page. The page asks for one change at a time
+(=favorite=, =favoriteMove=, =pinApp=) and never sends a list, so an old page can't undo a
+newer edit. =ids.js= makes the edits for both launchers. It keeps the id and the place of
+an app that is not installed now. =appAction= takes the id of an app and of one of its
+actions, and runs only what the desktop entry itself holds. The search field keeps the
+keyboard all the time: a press on a tile doesn't move the focus, and the menu gets its
+keys through the field. So typing after a right-click always searches. A host that never
+calls =launcherSaved=, like the Mac, shows no tabs and has no menu.
+
+=Quickshell.stateDir= depends on the path of =init.qml=. A pill that starts from another
+folder has its own favorites. Nothing is copied between them. =test_launcher.py= checks
+all of this with made-up apps.
+
 *Layout.* =win.webHere= is true on the web pill's monitor. There =OrbitDock= is
 not shown and =win.barBottom= is the lower edge that the host reports, so native
 panes, cards and Ribbon keep their place below whatever is open. A page that
@@ -1515,7 +1529,7 @@ the selection; in grid mode left/right move a column, while in a list left/right
 only navigate when the query is empty (else they move the text cursor); Enter
 launches. In grid mode the favourites grid is *drag-to-reorder* (tiles wrap a
 =DelegateModel= moved live as a tile is dragged, committed to =settings.favorites=
-on release). A bottom-right power row — lock/logout/reboot/shutdown — is wired to
+on release; =Ids.reorder= keeps the favourites that are not installed now). A bottom-right power row — lock/logout/reboot/shutdown — is wired to
 =loginctl= and =org.kde.Shutdown= over =gdbus= (logout/reboot/shutdown first raise
 a full-screen confirmation in =init.qml=; lock fires at once), and a bottom-left toggle row holds
 a *Do-Not-Disturb* bell (drives =notifs.dnd=), with room for more toggles later.
@@ -2590,7 +2604,7 @@ left-clicking it *launches* the app (=taskbarActivate=: launch if not running, e
 name → class → KRunner icon name). Tiles *drag-to-reorder within their own section*
 (pinned among pinned, open among open — a drag never crosses the boundary, so it
 can't pin/unpin); on release =taskbarReorder= persists the pinned order to
-=settings.pinned= and keeps the unpinned order for the session (=root.unpinnedOrder=).
+=settings.pinned=, where a pin that is not installed now keeps its place, and keeps the unpinned order for the session (=root.unpinnedOrder=).
 *Pinning is only offered from the app menus* — the launcher's [[*AppMenu.qml][=AppMenu=]]
 (Pin/Unpin to taskbar, alongside the favourite toggle) and, for open apps, the
 taskbar's own menu. Right-click opens the [[*AppContextMenu.qml][=AppContextMenu=]]
@@ -2771,7 +2785,10 @@ Code: part of [[file:pill/init.qml][=pill/init.qml=]] (was noweb chunk =init-win
 The shared launcher app list (=DesktopEntries=, =noDisplay=-filtered, name-sorted),
 built once here, plus the persisted launcher settings (grid mode + favourite ids) in
 =launcher.json= via =FileView= + =JsonAdapter=. Both are handed to every monitor's
-[[*Launcher.qml][=Launcher=]].
+[[*Launcher.qml][=Launcher=]]. =launcher.json= is written with =blockWrites=. With
+writes in the background, some of several edits in one go were lost. No native control
+makes edits like that, and clicks on the native launcher never lost one, but the web pill
+can send several at once. =test_native.py= checks both.
 
 A *second* =FileView= + =JsonAdapter= (=themeAdapter=) persists the user's theme
 colour overrides and is bound into =Theme.overrides=. Unlike =launcher.json= (in
