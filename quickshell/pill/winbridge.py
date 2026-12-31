@@ -77,8 +77,12 @@ def on_bus_acquired(conn, name):
 #     KRunner (used for icon names) is not. We re-push the list on add/remove and
 #     on skipTaskbar changes, and re-push the active window when *its* fullScreen
 #     toggles (e.g. a video going fullscreen without re-activating the window). ---
+OWN_JS = (
+    'function own(w){ var c=String(w.resourceClass);\n'
+    '  return c==="quickshell" || (/^python/.test(c) && w.skipTaskbar && !w.caption); }\n'
+)
 KWIN_JS = (
-    # each taskbar window is reported as { id, seq, cls, dfile, desk }: seq is a
+    # each taskbar window is reported as { id, seq, cls, dfile, desk, min, max }: seq is a
     # stable open-order index (assigned the first time a window is seen, so newly
     # opened windows sort after older ones), cls is the app's resourceClass and
     # dfile its desktopFileName — both used by the pill to group by app and resolve
@@ -92,7 +96,9 @@ KWIN_JS = (
     "    dfile:(w.desktopFileName?String(w.desktopFileName):''),\n"
     # desk = which virtual desktop the window is on ('all', a desktop id, or '');
     # the pill marks it in the right-click Move-to-Desktop list.
-    "    desk:(w.onAllDesktops ? 'all' : (w.desktops && w.desktops.length ? String(w.desktops[0].id) : '')) }; }\n"
+    "    desk:(w.onAllDesktops ? 'all' : (w.desktops && w.desktops.length ? String(w.desktops[0].id) : '')),\n"
+    # min / max: the shared Pill's window page names its buttons after these.
+    "    min:!!w.minimized, max:w.maximizeMode===3 }; }\n"
     "function ids(){ var ws=workspace.windowList(), o=[];\n"
     "  for (var i=0;i<ws.length;i++){ var w=ws[i];\n"
     "    if (w.normalWindow && !w.skipTaskbar) o.push(meta(w)); }\n"
@@ -107,13 +113,18 @@ KWIN_JS = (
     # Skipping it keeps `active` pointing at the real app the user came from, which is
     # the correct restore target. (A plain `!normalWindow` test does NOT catch the
     # pill — it *is* normalWindow here — which is exactly what bit us.)
-    'function setActive(w){ if (w && String(w.resourceClass)==="quickshell") return;\n'
+    # The shared web pill (webhost.py) is a python window without a title or a place in
+    # the taskbar, so OWN_JS knows it by that.
+    + OWN_JS +
+    'function setActive(w){ if (w && own(w)) return;\n'
     ' callDBus("org.kde.pill","/Active","org.kde.pill","Set",'
     ' w ? String(w.internalId) : "", (w && w.fullScreen) ? "1" : "0",'
     ' (w && w.output) ? String(w.output.name) : ""); }\n'
     "function watch(w){ if (!w) return;\n"
     "  if (w.skipTaskbarChanged) w.skipTaskbarChanged.connect(pushList);\n"
     "  if (w.desktopsChanged) w.desktopsChanged.connect(pushList);\n"
+    "  if (w.minimizedChanged) w.minimizedChanged.connect(pushList);\n"
+    "  if (w.maximizedChanged) w.maximizedChanged.connect(pushList);\n"
     "  if (w.fullScreenChanged) w.fullScreenChanged.connect(function(){\n"
     "    if (w === workspace.activeWindow) setActive(w); }); }\n"
     "workspace.windowActivated.connect(setActive);\n"
@@ -165,7 +176,7 @@ def load_kwin_script():
 # The `activate` verb (single window) focuses+raises it — used to restore focus to
 # the app that was active before a keyboard-grabbing pill pane opened.
 ACTION_JS = (
-    "(function(){\n"
+    "(function(){\n" + OWN_JS +
     "  var wl = workspace.windowList ? workspace.windowList() : workspace.clientList();\n"
     "  var wins = [];\n"
     "  for (var i=0;i<wl.length;i++){ var id=String(wl[i].internalId);\n"
@@ -182,7 +193,7 @@ ACTION_JS = (
     # switching to an empty workspace. Restoration must never change desktops.
     "    if (!a.onAllDesktops && !a.desktops.some(function(d){return d.id===workspace.currentDesktop.id;})) return;\n"
     "    var current=workspace.activeWindow;\n"
-    '    if (current && current!==a && current.normalWindow && String(current.resourceClass)!=="quickshell") return;\n'
+    '    if (current && current!==a && current.normalWindow && !own(current)) return;\n'
     "    a.minimized=false; workspace.raiseWindow(a); workspace.activeWindow=a; }\n"
     '  else if (VERB === "close"){ for (var i=0;i<wins.length;i++) wins[i].closeWindow(); }\n'
     '  else if (VERB === "minimize"){ var on = !every(function(w){return w.minimized;});\n'
@@ -276,6 +287,8 @@ def windows():
             "seq": (meta or {}).get("seq", 0),
             # which virtual desktop the window is on ('all' / a desktop id / '')
             "desk": (meta or {}).get("desk", ""),
+            "min": (meta or {}).get("min", False),
+            "max": (meta or {}).get("max", False),
         }
     # order by open time (seq); before the first List report seq is 0 for all, so
     # fall back to id for a stable order.

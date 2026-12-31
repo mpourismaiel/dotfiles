@@ -694,7 +694,7 @@ function report(r) {
       "</div></div></div>")
     : r.error ? "Git scan failed" : r.pending
       ? "Reading Git history…"
-      : words.noRepos;
+      : r.configured ? "No commits in this period." : words.noRepos;
   placePR();
 }
 root.onsubmit = (e) => {

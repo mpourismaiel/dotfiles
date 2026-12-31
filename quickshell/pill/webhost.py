@@ -10,7 +10,7 @@ stdin   {"start": {prefs}, "screen": {name,x,y,width,height}}   always first
         {"call": name, "data": x}  one of webui.CALLS
         {"show": page} {"toggle": page}, with "keys": false to leave the keyboard alone
         {"screen": {...}} {"hide": true|false} {"apps": {path: icon}} {"quit": true}
-stdout  {"event": "up", "bar": h} {"event": "page", "page": p} {"event": "prefs", ...}
+stdout  {"event": "up", "bar": h} {"event": "page", "page": p, "bottom": y} {"event": "prefs", ...}
         {"event": "action", "action": a, "value": v, "control": c}
         {"event": "released"}      the keyboard is free again, nobody has it
         {"event": "gone", "why": w}  the page's process stopped; it is loaded again
@@ -100,7 +100,7 @@ class Host:
         self.page, self.ready, self.hidden, self.inside = "idle", False, False, False
         self.hovering = self.hover_open = False
         self.hang, self.surface, self.crashed = 0, 0, []
-        self.timers = {}
+        self.timers, self.told = {}, None
         self.window()
         self.screen(start.get("screen"))
         self.size(BAR)
@@ -259,7 +259,7 @@ class Host:
     def crash(self, _, reason):
         now = time.monotonic()
         self.crashed = [t for t in self.crashed if now - t < WITHIN_S] + [now]
-        self.ready, self.page, self.hang = False, "idle", 0
+        self.ready, self.page, self.hang, self.told = False, "idle", 0, None
         self.keys(False)
         self.region([])
         say("gone", why=reason.value_nick)
@@ -301,11 +301,17 @@ class Host:
         # KWin gives an ON_DEMAND surface the keyboard at once, so a hover must not ask for it.
         had = self.win.is_active()
         self.keys(name != "idle" and keys and not self.hovering and not (name == "home" and self.pinned and old == "idle"))
-        if old != name:
-            say("page", page=name)
-            if name == "idle" and had:
-                self.after("released", 60, lambda: self.page == "idle" and say("released"))
+        self.tell(int(g["height"]))
+        if old != name and name == "idle" and had:
+            self.after("released", 60, lambda: self.page == "idle" and say("released"))
         self.refresh()
+
+    def tell(self, height):
+        """Say which page is up and where it ends, when that changed."""
+        now = (self.page, height + (self.hang if self.page == "idle" else 0))
+        if now != self.told:
+            self.told = now
+            say("page", page=now[0], bottom=now[1])
 
     def grow(self, need):
         """Room for the page now, and give it back when the closing animation is over."""
@@ -350,6 +356,7 @@ class Host:
                 self.hang = value["h"]
                 if self.page == "idle":
                     self.grow(BAR + self.hang)
+                    self.tell(BAR)
         elif action == "open":
             if value in webui.NATIVE_PAGES:
                 self.show("idle")

@@ -28,6 +28,9 @@ HOST = {
               ["Capture", "native", "capture"], ["Whiteboard", "native", "whiteboard", "Studio"], ["Voice", "native", "voice"], ["Disk", "native", "disk", "Storage"],
               ["Updates", "native", "updates"], ["Status icons", "native", "trayIcons", "Tray"], ["Settings", "native", "settings"], ["Appearance", "open", "appearance"]],
 }
+# GTK draws its scrollbar over the text. This one has a place of its own.
+SCROLLBAR = ("::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:color-mix(in srgb,currentColor 35%,transparent);"
+             "border-radius:5px;border:2px solid transparent;background-clip:padding-box}")
 # No page may load, send or run anything that did not come with it.
 POLICY = ("default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
           "connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'")
@@ -57,7 +60,7 @@ class Ui:
             return "data:font/woff2;base64," + base64.b64encode(f.read()).decode()
 
     def styles(self):
-        css = "\n".join(self.read(n + ".css") for n in self.style_names)
+        css = "\n".join([*(self.read(n + ".css") for n in self.style_names), SCROLLBAR])
         return re.sub(r"@([\w-]+\.woff2)", self.font, css)
 
     def page(self, look, nonce, host=HOST):

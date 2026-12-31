@@ -9,10 +9,19 @@
 #
 # Usage:  ./run-pill.sh            (runs quickshell/init.qml next to this script)
 #         ./run-pill.sh <args>     (extra args are forwarded to qs)
+#         ./run-pill.sh --web      (the shared web pill as the bar, see README.md;
+#                                   PILL_UI=web does the same. Without either one the
+#                                   bar is the native one, as always.)
 
 set -eu
 
 dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+# Only a first argument picks the bar; everything else belongs to qs.
+case "${1:-}" in
+    --web) shift; export PILL_UI=web ;;
+    --native) shift; export PILL_UI=native ;;
+esac
 
 # XDG_RUNTIME_DIR is where the wayland socket lives; derive it if absent.
 : "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"

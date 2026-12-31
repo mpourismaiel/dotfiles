@@ -152,6 +152,33 @@ ShellRoot {
             else if (root.voiceState === "idle") root.voiceMemoRequested();
         }
     }
+
+    // ---- the shared web pill (run-pill.sh --web), see WebPill.qml ----
+    // Off unless asked for, and then only the first monitor's bar is replaced. When it
+    // cannot run, `web` stays there with `failed` set and every binding below falls
+    // back to the native bar.
+    readonly property bool webWanted: Quickshell.env("PILL_UI") === "web"
+    readonly property var web: webLoader.item
+    LazyLoader {
+        id: webLoader
+        active: root.webWanted
+        WebPill {
+            shell: root
+            theme: theme
+            settings: settings
+            notifs: notifs
+            finance: finance
+            calEvents: calEvents
+            orgAgenda: orgAgenda
+            doneState: doneState
+            clipboard: clipboard
+            brightness: brightness
+            net: netState
+            sharing: root.screenRecording
+            camera: root.cameraInUse
+        }
+    }
+
     function volumeStep(sign) {
         const audio = Pipewire.defaultAudioSink?.audio;
         if (audio) audio.volume = Math.max(0, Math.min(1, audio.volume + sign * 0.05));
@@ -942,6 +969,8 @@ ShellRoot {
             else if (targetId === root.lastActiveWindow) root.windowAction([targetId], "activate");
         }
     }
+    function switchTo(destination, id) { focusTimer.request(destination, id); }
+    function keepFocus() { focusTimer.stop(); }     // a page of the web pill wants the keyboard now
     function restoreFocus() {
         if (root.lastActiveWindow && !(focusTimer.running && focusTimer.destination !== "restore"))
             focusTimer.request("restore", root.lastActiveWindow);
@@ -1060,7 +1089,9 @@ ShellRoot {
     // menu's launcher actions) works. Field codes (%U/%F/%i/…) are stripped first.
     function taskbarActivate(grp) {
         if (grp.wins && grp.wins.length > 0) { root.cycleGroup(grp); return; }
-        const e = grp.appId ? root.appList.find(a => a.id === grp.appId) : null;
+        root.launchEntry(grp.appId ? root.appList.find(a => a.id === grp.appId) : null);
+    }
+    function launchEntry(e) {
         if (!e) return;
         // prefer the parsed argv (`command`, field codes already handled by Quickshell),
         // run detached without a shell; strip any stray "%x" field-code args just in case.
@@ -1254,11 +1285,45 @@ ShellRoot {
             property int orbitFocus: 1
             property int orbitParent: -1
             readonly property bool orbitSurface: open || launcher || ctxMode
-            readonly property bool orbitDockShown: !capture.editing && !capShow && !picking && !fsHide
+            readonly property bool orbitDockShown: !capture.editing && !capShow && !picking && !fsHide && !webHere
+            // The shared web pill is this monitor's bar. The native panes, cards and
+            // controls stay here and open below it.
+            readonly property bool webHere: !!root.web && !root.web.failed && root.web.screenName === (win.screen?.name || "")
+            readonly property bool webHidden: capture.editing || capShow || picking || voiceMorph || confirmActive || fsHide && !webAsked
+            property bool webAsked: false   // a shortcut asked for a page over a fullscreen window
+            Binding { target: root.web; property: "hidden"; value: win.webHidden; when: win.webHere }
+            Connections {
+                target: win.webHere ? root.web : null
+                function onOpened() { win.dismiss(); }
+                function onPageChanged() { if (root.web.page === "idle") win.webAsked = false; }
+                function onCaptureRequested() { captureDelay.start(); }
+                function onNativeRequested(key) {
+                    if (key === "accounts") win.openSettings();
+                    else win.orbitPick(key === "trayIcons" ? "tray" : key);
+                }
+            }
+            // the page folds away first, so it is not in the picture
+            Timer { id: captureDelay; interval: 600; onTriggered: capture.beginScreenshot() }
+            // A shortcut for this monitor: true when the web pill has a page for it.
+            function webTakes(page) {
+                if (!webHere || !root.web.ready) return false;
+                webAsked = page !== "idle" && page !== root.web.page;
+                if (webHidden) { webAsked = false; return false; }
+                win.dismiss();
+                root.web.toggle(page);
+                return true;
+            }
+            // With the web pill a shortcut without a monitor goes to one bar, not to all.
+            function notMine(screen) {
+                if (Quickshell.screens.length < 2 || !win.screen) return false;
+                if (screen === "" && root.web && !root.web.failed) screen = root.activeScreen || root.web.screenName;
+                return screen !== "" && screen !== win.screen.name;
+            }
             readonly property string orbitSelected: launcher ? "tools" : ctxGroup ? "windows"
                 : trayItem ? "tray" : !open ? "" : orbitGroup(menu)
             readonly property bool orbitLayoutPanel: open && (menu >= 21 || menu === 6)
-            readonly property real orbitTop: orbitDock.barBottom + theme.orbitGapWide
+            readonly property real barBottom: webHere ? root.web.bottom : orbitDock.barBottom
+            readonly property real orbitTop: barBottom + theme.orbitGapWide
             readonly property bool primarySurface: orbitSurface || capShow || voiceMorph
             readonly property real orbitSheetHeight: Math.max(0, height - orbitTop
                 - theme.orbitFeedbackHeight - theme.orbitGap * 2)
@@ -2023,7 +2088,10 @@ ShellRoot {
                 }
             }
 
-            onOrbitSurfaceChanged: if (orbitSurface) settings.orbitMini = false
+            onOrbitSurfaceChanged: if (orbitSurface) {
+                settings.orbitMini = false;
+                if (webHere) root.web.close(true);
+            }
             onDashChanged: {
                 if (!win.dash) {
                     win.hoverItem = null;
@@ -2065,28 +2133,30 @@ ShellRoot {
             Connections {
                 function onOrbitShortcut(key) {
                     if (root.activeScreen && Quickshell.screens.length > 1 && win.screen?.name !== root.activeScreen) return;
+                    const page = { windows: "windows", clock: "clock", later: "inbox", tray: "tray", tools: "menu", mini: "idle" }[key];
+                    if (page && win.webTakes(page)) return;
                     win.orbitPick(key);
                 }
                 function onLauncherShortcut(screen) {
                     // with one monitor, ignore the screen hint (names may not match);
                     // with several, only the pill on the active screen responds
-                    if (screen !== "" && Quickshell.screens.length > 1 && win.screen && screen !== win.screen.name)
+                    if (win.notMine(screen))
                         return ;
     
-                    win.toggleLauncher();
+                    if (!win.webTakes("launcher")) win.toggleLauncher();
                 }
     
                 // same active-screen rule as the launcher shortcut
                 function onClipboardShortcut(screen) {
-                    if (screen !== "" && Quickshell.screens.length > 1 && win.screen && screen !== win.screen.name)
+                    if (win.notMine(screen))
                         return ;
     
-                    win.openClipboard();
+                    if (!win.webTakes("clipboard")) win.openClipboard();
                 }
     
                 // same active-screen rule; opens the emoji picker (menu 16)
                 function onEmojiShortcut(screen) {
-                    if (screen !== "" && Quickshell.screens.length > 1 && win.screen && screen !== win.screen.name)
+                    if (win.notMine(screen))
                         return ;
 
                     win.openEmoji();
@@ -2094,21 +2164,21 @@ ShellRoot {
 
                 // same active-screen rule; opens the notification history pane (menu 4)
                 function onNotifShortcut(screen) {
-                    if (screen !== "" && Quickshell.screens.length > 1 && win.screen && screen !== win.screen.name)
+                    if (win.notMine(screen))
                         return ;
     
-                    win.openNotifications();
+                    if (!win.webTakes("inbox")) win.openNotifications();
                 }
     
                 // same active-screen rule; opens the Updates page (menu 20) on an entry
                 function onUpdatesShortcut(screen, entry) {
-                    if (screen !== "" && Quickshell.screens.length > 1 && win.screen && screen !== win.screen.name)
+                    if (win.notMine(screen))
                         return ;
 
                     win.openUpdates(entry);
                 }
                 function onUpdateRestartShortcut(screen, level) {
-                    if (screen !== "" && Quickshell.screens.length > 1 && win.screen && screen !== win.screen.name)
+                    if (win.notMine(screen))
                         return ;
 
                     win.requestUpdateRestart(level);
@@ -2116,10 +2186,10 @@ ShellRoot {
 
                 // same active-screen rule; opens the expanded dashboard in kb-nav mode
                 function onExpandShortcut(screen) {
-                    if (screen !== "" && Quickshell.screens.length > 1 && win.screen && screen !== win.screen.name)
+                    if (win.notMine(screen))
                         return ;
     
-                    win.openExpanded();
+                    if (!win.webTakes("home")) win.openExpanded();
                 }
     
                 // voicePolishToggle (idle) opens the config panel on every pill (like
@@ -3788,7 +3858,7 @@ ShellRoot {
             // and its input region on the same animation frame as Ribbon.
             Item {
                 id: transients
-                readonly property real surfaceBottom: Math.max(orbitDock.barBottom, deadlinesMenu.panelBottom,
+                readonly property real surfaceBottom: Math.max(win.barBottom, deadlinesMenu.panelBottom,
                     pill.visible ? pill.y + pill.height * pill.scale : 0)
                 readonly property real center: win.primarySurface ? pill.x + pill.width / 2 : orbitDock.feedbackCenter
                 readonly property real margin: theme.orbitGap
@@ -3814,7 +3884,7 @@ ShellRoot {
                     notifs: notifs
                     width: Math.min(implicitWidth, win.width - theme.orbitGap * 2)
                     maximumHeight: Math.max(0, Math.min(theme.orbitClockBody, win.height - transients.y - y - transients.margin))
-                    visible: !!newest && (!orbitDock.minimal || win.primarySurface)
+                    visible: !!newest && (!orbitDock.minimal || win.primarySurface || win.webHere)
                         && maximumHeight >= topCardHeight
                 }
             }

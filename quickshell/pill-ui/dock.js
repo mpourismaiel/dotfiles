@@ -15,7 +15,7 @@ function nextMeeting(){
 // What the closed bar says on its right: the most urgent thing, or the date.
 function dockNote(){
   const soon=data.private?null:nextMeeting(), later=data.private?0:list(data.later).length;
-  return {soon,later,text:recordTime()?'<i class="rec"></i>'+recordTime():data.private?icon("Shield")+"Private":data.focus?.kind?icon("Focus")+"Focus":soon!=null?icon("Agenda")+(soon?soon+" min":"Now"):
+  return {soon,later,text:data.live?'<i class="rec"></i>'+esc(data.live):recordTime()?'<i class="rec"></i>'+recordTime():data.private?icon("Shield")+"Private":data.focus?.kind?icon("Focus")+"Focus":soon!=null?icon("Agenda")+(soon?soon+" min":"Now"):
     alerts.length?icon("Mail")+alerts.length+(later?" "+icon("Later")+later:""):fmt(new Date(),false,{weekday:"short",day:"numeric"})};
 }
 const wings=(left,right,rest="")=>'<div class="wing">'+left+'</div><div class="wing">'+right+'</div>'+rest;
@@ -150,7 +150,7 @@ function trayPage(){
     '<div class="trayGrid">'+
     tile("WiFi","Wi-Fi",data.private?"Private":s.wifi?.text,"net","wifi",s.wifi&&!["Off","Not connected"].includes(s.wifi.text))+
     tile("Bluetooth","Bluetooth",data.private?"Private":s.bluetooth?.text,"net","bluetooth",s.bluetooth?.on)+
-    tile("Battery","Battery",battery?.level!=null?Math.round(battery.level)+"%":"Unavailable","settings","battery")+
+    (battery?.level!=null?tile("Battery","Battery",Math.round(battery.level)+"%","settings","battery"):"")+
     (mic?.mutable?tile(mic.muted?"Silent":"Voice","Microphone",mic.muted?"Muted":"On","micMute","",!mic.muted):"")+
     tile("Shield","Privacy",data.private?"On":"Off","presentation","",data.private)+
     tile("Capture","Capture","Select an area","capture")+'</div>'+
