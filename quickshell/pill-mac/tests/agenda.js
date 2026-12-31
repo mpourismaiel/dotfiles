@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({list:x=>x,pad:String,key:d=>d.toISOString().slice(0,10)});
-vm.runInContext(fs.readFileSync('hammerspoon/panels.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/../../pill-ui/panels.js','utf8'),ctx);
 const event={start:1000,end:2000,uid:"ABC",account:"A"};
 ctx.events=[event,{...event,uid:"abc"},{...event,start:3000},{...event,account:"B"}];
 assert.equal(vm.runInContext("remote.calendar.events=events;synced().length",ctx),3);

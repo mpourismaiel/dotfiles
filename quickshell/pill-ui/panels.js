@@ -39,10 +39,10 @@ function connectorNote(){
   return '<p class="connector">'+esc(remote.connectorLabel)+text+(kept?" Showing events from "+(remote.connectorAt?new Date(remote.connectorAt*1000).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}):"the last sync")+".":"")+'</p>';
 }
 function accountsPanel(kind){
-  if(!remote.labels.length)return "";
+  if(!remote.labels.length||!can(kind))return "";
   const mail=kind==="mail", src=remote[kind];
   const ready=src.status==="ready";
-  const status={loading:mail?"Reading Mail…":"Reading calendars…",closed:"Open Mail to sync",permission:"Calendar permission required",error:mail?"Mail did not answer. Trying again soon.":"Check access in System Settings"};
+  const status={loading:mail?"Reading Mail…":"Reading calendars…",closed:"Open Mail to sync",permission:"Calendar permission required",error:mail?"Mail did not answer. Trying again soon.":words.accountHelp};
   const controls=btn(ready||src.status==="loading"||mail&&src.status==="error"?"Refresh":mail?"Open Mail":"Allow access","sync",ready||src.status==="loading"?"refresh":kind)+btn("Accounts","accounts");
   return '<div class="row"><h4>'+(mail?"Mail":"Calendars")+'</h4><div>'+controls+'</div></div>'+
     (ready?src.late?"<p>"+(mail?"Mail":"Calendar")+" did not answer just now. This is the last list.</p>":"":'<p>'+esc(status[src.status]||"Waiting for access")+'</p>')+

@@ -9,15 +9,9 @@ local function read(file)
     return body
 end
 
--- Inline the bundled fonts so no page needs the network or a file URL.
-local function styles(...)
-    local css={}
-    for _,file in ipairs({...}) do css[#css+1]=read(file) end
-    return (table.concat(css,"\n"):gsub("@([%w%-]+%.woff2)",function(font)
-        return "data:font/woff2;base64,"..hs.base64.encode(read("fonts/"..font))
-    end))
-end
-
+-- Pages, styles and sizes come from the folder both Pills share.
+local assets=root.."../../pill-ui/"
+local ui=dofile(root.."ui.lua")(assets,hs.json.decode,hs.base64.encode)
 local config = hs.fs.attributes(root .. "local.lua") and dofile(root .. "local.lua") or {}
 local apps = config.apps or {"Firefox", "Visual Studio Code", "iTerm", "Hammerspoon"}
 local icons, ids, launchIDs = {}, {}, {}
@@ -41,11 +35,6 @@ local private=hs.settings.get("pill.presentation")==true and not config.headless
 local activeContext=nil
 local workspace
 local selectedApp=1
--- Themes with scenery get a clear strip under each page.
-local worlds,stage={},tonumber(read("themes.js"):match("const stageHeight=(%d+)"))
-for id in read("themes.js"):match("const worldLooks=%[(.-)%]"):gmatch('"(%w+)"') do worlds[id]=true end
-local sizes = {clock={540,560},tray={460,454},menu={470,372},launcher={560,440},tools={890,620},windows={890,630}, meeting={560,460}, weather={650,460}, appearance={790,560}, idle={361,32}, home={640,150}, calendar={960,560}, finance={960,560},
-    agenda={610,440}, clipboard={570,490}, inbox={560,510}, emoji={514,400}, done={840,560}}
 local port = hs.webview.usercontent.new("pill")
 local view = hs.webview.new({x=0,y=0,w=1,h=1}, {}, port)
 view:windowStyle({"borderless"}):transparent(true):shadow(false):allowTextEntry(true)
@@ -104,9 +93,9 @@ local function visibleAlerts(filter)
 end
 local page, ready = "idle", false
 -- The bar has an open and a closed form. Both are ids from bars in themes.js.
-local bars=hs.json.decode(read("themes.js"):match("\nconst bars=(%b{})"))
+local bars=ui.bars
 -- The look and bars the user picked. Tests ask for theirs through config.
-local picked=dofile(root.."bars.lua")(bars,hs.json.decode(read("themes.js"):match("\nconst objectLooks=(%b{})")),config.headless
+local picked=dofile(root.."bars.lua")(bars,ui.objectLooks,config.headless
     and {look=config.look or "editorial",open=config.layout or "original"}
     or {look=hs.settings.get("pill.look") or "editorial",open=hs.settings.get("pill.layout"),
         closed=hs.settings.get("pill.closed"),before=hs.settings.get("pill.layoutBefore")})
@@ -136,7 +125,7 @@ local function emit(fn, data)
     if ready then view:evaluateJavaScript(fn .. "(" .. hs.json.encode({data}) .. "[0])") end
 end
 local activity=config.projectRoots and config.authors and dofile(root.."activity.lua")(root,config,jobs,emit)
-local sync=dofile(root.."accounts.lua")(root,config.accounts,emit,not config.headless and {
+local sync=dofile(root.."accounts.lua")(root,assets,config.accounts,emit,not config.headless and {
     get=function() return hs.settings.get("pill.workEvents") end,
     set=function(v) hs.settings.set("pill.workEvents",v) end})
 local weather=dofile(root.."weather.lua")(emit)
@@ -200,8 +189,8 @@ local pointer=hs.timer.new(.05,function()
         if (page=="idle" and over) or (page=="home" and hoverOpened and not over and not pinned) then
             hoverSince=hoverSince or hs.timer.secondsSinceEpoch()
             local waited=hs.timer.secondsSinceEpoch()-hoverSince
-            if page=="idle" and waited>.16 then hoverSince=nil;hovering=true;show("home");hovering=false;hoverOpened=true
-            elseif page=="home" and waited>.45 then show("idle") end
+            if page=="idle" and waited>ui.hover.open then hoverSince=nil;hovering=true;show("home");hovering=false;hoverOpened=true
+            elseif page=="home" and waited>ui.hover.close then show("idle") end
         else hoverSince=nil end
         if page=="idle" then return end
     end
@@ -219,7 +208,7 @@ local function takeKeyboard()
     if window then window:focus() end
 end
 function show(name)
-    if not sizes[name] then return end
+    if not ui.sizes[name] then return end
     if name=="idle" and pinned and picked.open~="original" and picked.open~="fan" then name="home" end
     hoverOpened,hoverSince=false,nil
     local wasHover=name=="home" and hovering
@@ -237,9 +226,6 @@ function show(name)
     end
     if usage then usage.page(name,wasHover and "hover" or nil) end
     page = name
-    local size={sizes[name][1],sizes[name][2]}
-    if name~="idle" and name~="home" and worlds[picked.look] then size[2]=size[2]+stage end
-    if name=="home" and picked.look=="classic" then size={760,248} end
     if page=="home" or (picked.open~="original" and not config.headless) then
         lastX,lastY=nil,nil
         pointer:start()
@@ -250,33 +236,14 @@ function show(name)
     -- Only the built-in display has a camera to keep clear.
     local id=name=="idle" and picked.closed or picked.open
     local shape=bars[id]
-    local mode=id=="original" and "dashboard" or "capsules"
-    local camera = config.cameraWidth or ((screen:name() or ""):find("Built%-in") or id~="capsules") and 185 or 12
-    width = math.min(f.w, (name=="idle" and camera+176 or size[1]) + (name=="idle" and 24 or 68))
-    height = name=="idle" and bar or math.min(f.h, size[2])
-    geometry={mode=mode,bar=id,center=f.x+f.w/2}
-    if greet and name~="idle" and name~="launcher" and not (name=="home" and mode=="capsules") then
+    local camera = config.cameraWidth or ((screen:name() or ""):find("Built%-in") or id~="capsules") and ui.camera or 12
+    geometry=ui.geometry({page=name,bar=id,look=picked.look,screen=f,height=bar,camera=camera})
+    geometry.bar,geometry.center=id,f.x+f.w/2
+    width,height=geometry.width,geometry.height
+    local shift=geometry.shift
+    if greet and name~="idle" and name~="launcher" and not (name=="home" and geometry.mode=="capsules") then
         geometry.greet,greet=true,false
         hs.settings.set("pill.greeted",boot)
-    end
-    local shift=0
-    if mode=="capsules" then
-        local labels=f.w>=1180
-        local panel={w=math.min(f.w,size[1])}
-        local form=shape[name=="idle" and "closed" or name=="home" and "open" or "page"]
-        local reach=not labels and name~="idle" and shape.short or form[1]
-        if shape.scale and name=="idle" then reach=reach*bar/37 end
-        local w=reach=="screen" and f.w or reach=="panel" and panel.w or math.min(f.w,camera+reach*(shape.right and 1 or 2))
-        local h=form[2]==0 and bar or form[2]<0 and bar-form[2] or form[2]<bar and form[2]>30 and bar+2 or form[2]
-        local dock={h=h,camera=camera,labels=labels,w=w,left=shape.right and -camera/2 or -w/2}
-        panel.h=math.min(f.h-h-12,size[2])
-        geometry.dock,geometry.panel=dock,panel
-        dock.gap=shape.gap or 0
-        if name=="idle" or name=="home" then
-            width,height=w,h
-            shift=dock.left+w/2
-        else width,height=math.min(f.w,math.max(shape.right and 2*(w-camera/2) or w,panel.w)),h+dock.gap+panel.h end
-        dock.x=width/2-shift+dock.left
     end
     if hang then hang.place(name=="idle" and shape.hang and id or nil,f.x+f.w/2,f.y+height) end
     if focus then focus.place(height) end
@@ -309,7 +276,7 @@ end
 local openAlert
 if not config.headless then
     local function surfacePage(file)
-        return (read(file):gsub("@tokens",function() return styles("tokens.css") end))
+        return (read(file):gsub("@tokens",function() return ui.styles("tokens") end))
     end
     overlay=dofile(root.."overlay.lua")(hs,surfacePage("overlay.html"),function(...) openAlert(...) end)
     -- Short messages from every part use the Pill's own strip, not Hammerspoon's box.
@@ -728,17 +695,10 @@ local function message(m)
     end
 end
 port:setCallback(function(m) message(m.body or m) end)
-local scripts={}
-for _,file in ipairs({"sky","themes","windows","accounts","panels","tools","studio","pill","clipboard","quick","forest","games","launcher","forge","objects","dock","connect","scenes","worlds","anime","relics"}) do
-    local body=read(file..".js")
-    -- accounts.js also runs under osascript. The page needs only its link reader.
-    scripts[#scripts+1]=file=="accounts" and body:match("(function conferenceLink.-)function eventLink") or body
-end
-view:html('<!doctype html><html lang="en" data-theme="'..picked.look..'"><meta charset="utf-8"><title>Pill</title><style>'..styles("tokens.css","style.css","looks.css","worlds.css","bars.css","motion.css")..'</style><main></main><script>'
-    ..table.concat(scripts,"\n")..'\nsend("ready");send("weather",zoneName());</script>')
+view:html(ui.page(picked.look,'{"platform":"mac"}'))
 pill = {findHabits=function() if habitHints then habitHints.find(true) end end,hang=hang,focus=focus,overlay=overlay,launcher=launcher,view=view, show=show, notify=notify, port=port, jobs=jobs, usage=usage and usage.summary, reminders=reminders, join=function(m) openAlert(m,true) end}
 if not config.headless and hs.accessibilityState() and config.desktopBar~=false then
-    local html=read("desktopbar.html"):gsub("@tokens",function() return styles("tokens.css") end)
+    local html=read("desktopbar.html"):gsub("@tokens",function() return ui.styles("tokens") end)
     bottom=dofile(root.."desktopbar.lua")(html,apps,scanWindows,focusWindow,switchDesktop,function()return private end,editor,workspace,icons,openAccount)
     pill.bottom=bottom
     if surface then bottom.look(surface) end

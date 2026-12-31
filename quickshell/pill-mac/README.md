@@ -51,4 +51,4 @@ Mail, calendars, clipboard history, the usage record and Emacs are off until you
 
 ## Licences
 
-The code and drawings in this folder are under the [MIT licence](LICENSE). The fonts keep their own, the SIL Open Font License: see [fonts](hammerspoon/fonts/README.md). The names of films, series, games and brands belong to their owners. This is fan work, and none of them has any part in it.
+The code and drawings in this folder are under the [MIT licence](LICENSE). The fonts keep their own, the SIL Open Font License: see [fonts](../pill-ui/fonts/README.md). The names of films, series, games and brands belong to their owners. This is fan work, and none of them has any part in it.

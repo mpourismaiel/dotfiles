@@ -4,6 +4,7 @@
 // and each name must come back unchanged. It runs in Node with a pretend page.
 const fs=require("fs"),vm=require("vm"),assert=require("assert/strict");
 const {order,script}=require("./bundle.js");
+let on={platform:"mac"};
 
 // A pretend element: it keeps what is written to it and swallows the rest.
 function element(){
@@ -38,7 +39,7 @@ function page(){
     MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},IntersectionObserver:class{observe(){}},FormData:class{}};
   box.window=box.self=box;
   box.webkit={messageHandlers:{pill:{postMessage:m=>box.sent.push(m)}}};
-  vm.createContext(box);vm.runInContext(script,box,{filename:"joined Pill scripts"});
+  vm.createContext(box);vm.runInContext(script(on),box,{filename:"joined Pill scripts"});
   return {box,run:code=>vm.runInContext(code,box)};
 }
 // What a browser would build: each tag with its attributes, and the text between.
@@ -108,15 +109,21 @@ function draw(word){
   return out;
 }
 const kind="plain",odd=` "a='b' <i c=d>&amp; \`e\` </button>`;
-const calm=draw(kind),rough=draw(odd);let names=0;
-for(const [name,html] of Object.entries(calm)){
-  const a=read(html),b=read(rough[name]);
-  assert.equal(b.shape,a.shape,name+": a name changed the page");
-  names+=b.words.filter(w=>w.includes(odd)).length;
+let names=0,count=0;
+for(on of [{platform:"mac"},{platform:"linux",regions:true,off:["mail","clipPause","clipPin","clipPaste","players","focusModes","routes"],tools:["Clocks","Memos","Devices"]}]){
+  const calm=draw(kind),rough=draw(odd);
+  for(const [name,html] of Object.entries(calm)){
+    const a=read(html),b=read(rough[name]);
+    assert.equal(b.shape,a.shape,on.platform+" "+name+": a name changed the page");
+    names+=b.words.filter(w=>w.includes(odd)).length;count++;
+    // Nothing on a Linux page may speak of a Mac.
+    if(on.platform==="linux"&&!/tools:(Shelf|Capture|Voice|Activity)/.test(name))
+      assert.doesNotMatch(a.words.join("|"),/\bMac\b|macOS|Hammerspoon|Spotlight|Finder|Mission Control|Apple|local\.lua|System Settings|[⌘⌥]/,name);
+  }
 }
-assert(names>300,"the odd names are missing from the pages: "+names);
+assert(names>600,"the odd names are missing from the pages: "+names);
 const {box,run}=page();
 assert.equal(run(`pic("https://example.com/a.png")+pic("javascript:1")+pic("data:text/html,a")+pic(null)`),"","only pictures sent as data are drawn");
 assert.equal(run(`pic("data:image/png;base64,AA")`),"data:image/png;base64,AA");
 assert.deepEqual(read(run(`btn("Join","netJoin",'a"b',"c","d'e<f")`)).words,["c","netJoin",'a"b',"d'e<f","Join"]);
-console.log("PASS · "+Object.keys(calm).length+" pages keep "+names+" odd names as text ("+order.length+" scripts)");
+console.log("PASS · "+count+" pages keep "+names+" odd names as text ("+order.length+" scripts)");

@@ -1,6 +1,6 @@
 -- Switching themes and bars, with the real rules and the real lists from themes.js. Plain Lua.
 local dir=arg[0]:match("(.*/)") or "./"
-local file=assert(io.open(dir.."../hammerspoon/themes.js"));local source=file:read("a");file:close()
+local file=assert(io.open(dir.."../../pill-ui/themes.js"));local source=file:read("a");file:close()
 local bars,objectLooks={},{}
 for id,bar in source:match("\nconst bars=(%b{})"):gmatch('"(%w+)":(%b{})') do bars[id]={open=bar:find('"open":',1,true) and true} end
 for look,bar in source:match("\nconst objectLooks=(%b{})"):gmatch('"(%w+)":"(%w+)"') do objectLooks[look]=bar end

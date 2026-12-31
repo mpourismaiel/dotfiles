@@ -1,22 +1,16 @@
 // Writes one page with the shipped scripts and styles plus sample data.
 // usage: node tests/layout/build.js <folder>
 const fs=require("fs"),path=require("path");
-const H=path.join(__dirname,"../../hammerspoon/"),out=process.argv[2],r=f=>fs.readFileSync(H+f,"utf8");
-const css=["tokens.css","style.css","looks.css","worlds.css","bars.css","motion.css"].map(r).join("\n")
-  .replace(/@([\w-]+\.woff2)/g,(_,f)=>"data:font/woff2;base64,"+fs.readFileSync(H+"fonts/"+f).toString("base64"));
-const init=r("init.lua");
-const order=[...init.match(/ipairs\(\{("sky"[^}]*)\}/)[1].matchAll(/"(\w+)"/g)].map(m=>m[1]);
-const sizes={};
-for(const [,name,w,h] of init.match(/local sizes = (\{[\s\S]*?\}\})/)[1].matchAll(/(\w+)=\{(\d+),(\d+)\}/g))sizes[name]=[+w,+h];
-const themes=r("themes.js");sizes.worlds=JSON.parse(themes.match(/worldLooks=(\[.*?\])/)[1]);sizes.stage=+themes.match(/stageHeight=(\d+)/)[1];
-const scripts=order.map(n=>n==="accounts"?r("accounts.js").match(/(function conferenceLink[\s\S]*?)function eventLink/)[1]:r(n+".js")).join("\n");
+const {ui,script,styles,read}=require("../bundle.js"),H=path.join(__dirname,"../../hammerspoon/"),out=process.argv[2],r=f=>fs.readFileSync(H+f,"utf8");
+const css=styles(),themes=read("themes.js"),scripts=script();
+const sizes={...ui.sizes,worlds:JSON.parse(themes.match(/worldLooks=(\[.*?\])/)[1]),stage:+themes.match(/stageHeight=(\d+)/)[1]};
 const fake=`const RD=Date,T0=+new RD("2026-12-26T"+(new URLSearchParams(location.search).get("hour")||"09")+":41:00")-RD.now();
 Date=class extends RD{constructor(...a){a.length?super(...a):super(RD.now()+T0)}static now(){return RD.now()+T0}};
 window.sent=[];window.webkit={messageHandlers:{pill:{postMessage(m){sent.push(m)}}}};const SIZES=${JSON.stringify(sizes)};`;
 fs.writeFileSync(path.join(out,"pill.html"),'<!doctype html><meta charset=utf-8><style>'+css+
   '\nhtml{background:#7d8894 linear-gradient(160deg,#93a5b5,#5f6b78)}</style><body><main></main><script>'+
   fake+scripts+"\n"+fs.readFileSync(__dirname+"/sample.js","utf8")+"</script>");
-const fonts=r("tokens.css").replace(/@([\w-]+\.woff2)/g,(_,f)=>"data:font/woff2;base64,"+fs.readFileSync(H+"fonts/"+f).toString("base64"));
+const fonts=styles(["tokens"]);
 fs.writeFileSync(path.join(out,"deck.html"),r("desktopbar.html").replace("@tokens",()=>fonts).replace("<script>","<script>window.sent=[];window.webkit={messageHandlers:{desktops:{postMessage(m){sent.push(m)}}}};")
   .replace("</"+"script>",()=>fs.readFileSync(__dirname+"/deck.js","utf8")+"</"+"script>"));
 fs.writeFileSync(path.join(out,"alerts.html"),r("overlay.html").replace("@tokens",()=>fonts).replace("<script>","<script>window.webkit={messageHandlers:{overlay:{postMessage(){}}}};")

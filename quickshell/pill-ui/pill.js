@@ -257,8 +257,8 @@ function focusPanel(){
    (f.kind?btn("End","focusSet","off"):"")+
    '<i></i>'+["All",...list(data.contexts).map(c=>c.account)].map(c=>btn(esc(c),"inboxScope",c,c===inboxScope?"active":"")).join("")+'</div>'+
    (focusOpen?'<div class="focusPanel"><small>Focus duration</small><div class="noticeNav">'+[25,50,90,0].map(n=>btn(n?n+" min":"Until ended","duration",n,n===focusMinutes?"active":"")).join("")+
-   '</div><small>Start a session</small><div class="noticeNav">'+btn("Quiet","focusSet","quiet")+btn("Meetings only","focusSet","meetings")+
-   (data.context?btn("Follow desktop","focusSet","workspace"):"")+'</div><p>Filters Pill banners only. Messages stay in Inbox. Follow desktop allows alerts assigned to the current workspace.</p></div>':"");
+   '</div><small>Start a session</small><div class="noticeNav">'+btn("Quiet","focusSet","quiet")+(can("focusModes")?btn("Meetings only","focusSet","meetings"):"")+
+   (data.context?btn("Follow desktop","focusSet","workspace"):"")+'</div><p>Filters Pill banners only. Messages stay in Inbox.'+(data.context?' Follow desktop allows alerts assigned to the current workspace.':'')+'</p></div>':"");
 }
 function updateAlerts(value){alerts=list(value)}
 // Apps put invisible direction marks in names. They would split one chat in two.
@@ -314,8 +314,8 @@ function notificationPanel(){
    (laterView?"":btn("Dismiss all","dismiss",0))+'</div>'+
    (alertGroups(rows).map(groupCard).join("")||
    "<p>"+(laterView?"No saved notifications.":"No new alerts in this filter.")+"</p>")+
-   '<details><summary>Assign apps to workspaces</summary>'+apps.map(app=>'<div class="row">'+esc(app)+
-   ["All",...list(data.contexts).map(c=>c.account)].map(label=>btn(esc(label),"routeAlert",encodeURIComponent(JSON.stringify({app,label})),(routes[app]||"All")===label?"active":"")).join("")+"</div>").join("")+"</details>";
+   (!can("routes")?btn("Replies and actions","native","inbox","quiet","Open the full list"):'<details><summary>Assign apps to workspaces</summary>'+apps.map(app=>'<div class="row">'+esc(app)+
+   ["All",...list(data.contexts).map(c=>c.account)].map(label=>btn(esc(label),"routeAlert",encodeURIComponent(JSON.stringify({app,label})),(routes[app]||"All")===label?"active":"")).join("")+"</div>").join("")+"</details>");
 }
 function drawFocusBar(){
  const footer=root.querySelector("footer");
@@ -324,7 +324,7 @@ function drawFocusBar(){
  footer.className="focusBar";
  footer.innerHTML=(active?'<span>'+focusLabel()+'</span>'+btn("End","focusSet","off","active"):
    [25,50,90,0].map(n=>btn(n?n+"m":"Until ended","duration",n,n===focusMinutes?"active":"")).join("")+
-   '<em></em>'+btn("Quiet","focusSet","quiet")+btn("Meetings only","focusSet","meetings")+
+   '<em></em>'+btn("Quiet","focusSet","quiet")+(can("focusModes")?btn("Meetings only","focusSet","meetings"):"")+
    (data.context?btn("Follow desktop","focusSet","workspace"):""))+
    btn("×","barFocus","","","Close Focus controls");
 }
@@ -336,7 +336,7 @@ function classicHome(){
   meetingRows=next?[next]:[];
   const mins=next&&Math.round((next.start-Date.now())/60000), when=next&&(mins>60?new Date(next.start).toTimeString().slice(0,5):mins>0?"In "+mins+" min":"Now");
   const saved=data.private?0:list(data.later).length, left=entries.filter(e=>e.kind==="task").concat(orgTasks).filter(e=>!e.done&&e.date<=key(new Date())).length;
-  const tool=(glyph,label,page,count="")=>btn(icon(glyph)+"<span>"+label+"</span>"+(count?"<sup>"+count+"</sup>":""),"open",page,"",label);
+  const tool=(glyph,label,page,count="")=>!shown(page)?"":btn(icon(glyph)+"<span>"+label+"</span>"+(count?"<sup>"+count+"</sup>":""),"open",page,"",label);
   const mini=(glyph,action,value,title,on)=>btn(icon(glyph),action,value,on?"active":"",title);
   root.innerHTML='<div class="row">'+go('<b>'+clock()+'</b><small>'+fmt(new Date(),false,{weekday:"long",day:"numeric",month:"short"})+'</small>',"clock","Clock and agenda")+
       '<div>'+data.apps.slice(0,4).map((a,i)=>btn(pic(data.icons[i])?'<img alt="" src="'+pic(data.icons[i])+'">':esc(a[0]),"launch",i+1,"app s"+data.running[i],a)).join("")+'</div></div>'+
@@ -356,6 +356,7 @@ function classicHome(){
 function dashboard() {
   quickKey=lastQuick="";
   const shortcuts = ["Windows", "Clock", "Agenda", "Calendar", "Finance", "Done", "Emoji", "Appearance", "Tools"]
+    .filter(shown)
     .map((n) => go(icon(n), n.toLowerCase(), n))
     .join("");
   const controls = ["WiFi", "Bluetooth", "Battery", "Sound"]
@@ -686,7 +687,7 @@ function report(r) {
       "</div></div></div>"
     : r.error ? "Git scan failed" : r.pending
       ? "Reading Git history…"
-      : "Add repositories in local.lua to see Git activity.";
+      : words.noRepos;
   placePR();
 }
 root.onsubmit = (e) => {
@@ -731,7 +732,7 @@ root.onclick = (e) => {
   if(dockAction(a,v))return;
   // While recording, a click on the resting bar leads to Stop.
   if(a==="open"&&v==="home"&&data.page==="idle"&&recordTime()){pendingTool="Capture";v="tools"}
-  else if(a==="open"&&v==="tools")tool=data.page==="clipboard"?"Memos":"Habits";
+  else if(a==="open"&&v==="tools")tool=data.page==="clipboard"?"Memos":tools[0];
   if(dateAction(a,v))return;
   if(a.startsWith("plan"))return planAction(a,v);
   if(toolAction(a,v))return;
@@ -779,6 +780,7 @@ root.onclick = (e) => {
     if(a==="customize")journal.colors=colors;else delete journal.colors;
     paint();saveJournal();return;
   }
+  if(a==="native")return send(a,v);
   if(a==="look"){
     look=v;theme="own";
     if(journal.colors){delete journal.colors;send("journal",journal)}
@@ -839,7 +841,7 @@ document.onkeydown = (e) => {
   if(barFocus&&e.key==="Escape"){barFocus=false;render();return}
   if(data.page==="home"&&!e.metaKey&&!e.altKey&&!e.ctrlKey){
     const target=({w:"windows",l:"launcher",k:"clock",s:"tray",a:"agenda",c:"calendar",f:"finance",d:"done",i:"inbox",t:"tools",p:"appearance",b:"clipboard"})[e.key.toLowerCase()];
-    if(target){e.preventDefault();send("open",target);return}
+    if(target&&shown(target)){e.preventDefault();send("open",target);return}
     if(["ArrowRight","ArrowLeft","Tab"].includes(e.key)){
       const buttons=[...(data.layout==="capsules"?dock:root).querySelectorAll("button:not([disabled])")];
       const dir=e.shiftKey||e.key==="ArrowLeft"?-1:1;

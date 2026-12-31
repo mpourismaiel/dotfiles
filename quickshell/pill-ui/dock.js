@@ -157,7 +157,7 @@ function trayPage(){
     '<h4>Focus'+(data.focus?.kind?" · "+focusLabel().slice(2):"")+'</h4><div class="noticeNav">'+
     (data.focus?.kind?btn("End focus","focusSet","off","active"):
       [25,50,90,0].map(n=>btn(n?n+" min":"No limit","duration",n,n===focusMinutes?"active":"")).join("")+"<i></i>"+
-      btn("Quiet","focusSet","quiet")+btn("Meetings only","focusSet","meetings"))+'</div>'+
+      btn("Quiet","focusSet","quiet")+(can("focusModes")?btn("Meetings only","focusSet","meetings"):""))+'</div>'+
     '<div class="row trayMore">'+btn("Devices and playback","toolOpen","Devices","quiet")+btn("Sound settings","settings","sound","quiet")+'</div>';
 }
 function trayRefresh(){
@@ -176,11 +176,11 @@ function trayPaint(){
   if(data.battery)paintBattery(data.battery);
 }
 function menuPage(){
-  const tiles=[["Calendar","open","calendar"],["Agenda","open","agenda"],["Finance","open","finance"],["Done","open","done"],
+  const tiles=HOST.tiles||[["Calendar","open","calendar"],["Agenda","open","agenda"],["Finance","open","finance"],["Done","open","done"],
     ["Clipboard","open","clipboard"],["Emoji","open","emoji"],["Weather","open","weather"],["Capture","capture",""],
     ["Habits","toolOpen","Habits"],["Games","toolOpen","Games"],["Studio","toolOpen","Studio"],["Memos","toolOpen","Memos"],
     ["Clocks","toolOpen","Clocks"],["Devices","toolOpen","Devices"],["Activity","toolOpen","Activity"],["Appearance","open","appearance"]];
-  return '<div class="menuGrid">'+tiles.map(([name,a,v])=>btn(icon(name)+"<span>"+name+"</span>",a,v)).join("")+'</div>';
+  return '<div class="menuGrid">'+tiles.filter(([name])=>shown(name)).map(([name,a,v,glyph=name])=>btn(icon(glyph)+"<span>"+name+"</span>",a,v)).join("")+'</div>';
 }
 toolIcon("Habits"); // registers the shared tool icons once
 dock.onclick=e=>root.onclick(e);

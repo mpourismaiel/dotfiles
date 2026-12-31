@@ -12,7 +12,7 @@ For review. What a script can check belongs in `tests/static.sh` instead.
 
 ## Drawings
 
-- **A new drawing keeps the old one's behaviour.** When a drawing is replaced, each thing the theme's line in `looks` in `hammerspoon/themes.js` says it does still happens in the new one: alerts, private mode, blink or swing, and the still state.
+- **A new drawing keeps the old one's behaviour.** When a drawing is replaced, each thing the theme's line in `looks` in `themes.js` says it does still happens in the new one: alerts, private mode, blink or swing, and the still state.
 - **The reviewer names the code that does each**, by file and function. What has no code is a finding: draw it, or change the line.
 
 New drawings once lost Venom's red eyes and blink and the Spider-Verse swing while the theme text still promised them.

@@ -1,0 +1,12 @@
+{
+  "scripts": ["host", "sky", "themes", "windows", "accounts", "panels", "tools", "studio", "pill", "clipboard", "quick", "forest", "games", "launcher", "forge", "objects", "dock", "connect", "scenes", "worlds", "anime", "relics"],
+  "part": {"accounts": ["function conferenceLink", "function eventLink"]},
+  "styles": ["tokens", "style", "looks", "worlds", "bars", "motion"],
+  "camera": 185,
+  "hover": {"open": 0.16, "close": 0.45},
+  "sizes": {
+    "idle": [361, 32], "home": [640, 150], "clock": [540, 560], "tray": [460, 454], "menu": [470, 372], "launcher": [560, 440],
+    "tools": [890, 620], "windows": [890, 630], "meeting": [560, 460], "weather": [650, 460], "appearance": [790, 560],
+"calendar": [960, 560], "finance": [960, 560], "agenda": [610, 440], "clipboard": [570, 490], "inbox": [560, 510], "emoji": [514, 400], "done": [840, 560]
+  }
+}

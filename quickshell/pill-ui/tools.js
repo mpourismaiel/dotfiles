@@ -1,7 +1,7 @@
 // Utilities share the Pill's calendar and local settings, independent of Git.
 let selectedPlayer="System";
-let tool="Habits",weekOffset=0,clockOffset=0,utilityResult={},journal={};
-const tools=["Habits","Games","Clocks","Memos","Devices","Shelf","Capture","Studio","Voice","Storage","Updates","Activity"];
+let tool=HOST.tools?.[0]||"Habits",weekOffset=0,clockOffset=0,utilityResult={},journal={};
+const tools=HOST.tools||["Habits","Games","Clocks","Memos","Devices","Shelf","Capture","Studio","Voice","Storage","Updates","Activity"];
 function saveJournal(){
   send("journal",journal);
   render();
@@ -133,7 +133,7 @@ function toolsPanel(){
       (d.mutable?btn(icon(d.muted?"Silent":kind==="Output"?"Sound":"Voice"),"muteDevice",i,d.muted?"chosen":"",d.muted?"Unmute":"Mute"):"")+'</div>').join("")||"<p>No devices</p>")+'</div>').join("")+'</div>'+
     btn("Refresh","utility","Devices")+
     (Number.isFinite(r.brightness)?'<label>Display <input type="range" min="0" max="100" id="brightness" aria-label="Display brightness" value="'+Math.round(r.brightness*100)+'"></label>':"")+
-    '<h4>Playback</h4>' +["System","Music","Spotify"].map(x=>btn(x,"player",x,selectedPlayer===x?"active":"")).join("")+
+    '<h4>Playback</h4>' +(can("players")?["System","Music","Spotify"]:[]).map(x=>btn(x,"player",x,selectedPlayer===x?"active":"")).join("")+
     '<p>'+esc(utilityResult.Player?.text||"")+'</p>'+["Previous","Play / pause","Next"].map((x,i)=>btn(x,"media",i)).join("");
   if(tool==="Shelf")body=btn("Keep current clipboard","shelf","add")+btn("Clear","shelf","clear")+
     '<p>Copy files in Finder, a link, text or an image, then keep it here for 15 minutes.</p>'+

@@ -41,11 +41,11 @@ function launcherMatches(){
   };
   const apps=launchApps.map((a,i)=>({kind:"app",name:a.name,index:i,path:a.path,score:score(a.name)}))
     .filter(a=>a.score).sort((a,b)=>b.score-a.score||(uses[b.path]||0)-(uses[a.path]||0)||a.name.localeCompare(b.name));
-  const pages=q?Object.entries(names).filter(([id])=>!["meeting","launcher","menu","home"].includes(id))
+  const pages=q?Object.entries(names).filter(([id])=>!["meeting","launcher","menu","home"].includes(id)&&shown(id))
     .map(([id,name])=>({kind:"page",id,name,score:score(name)})).filter(p=>p.score>1):[];
   const secret=q&&Scenes.all[look]?.egg?.word===q?[{kind:"egg",name:"You found it. Press Return"}]:[];
   return [...secret,...(sum!==null?[{kind:"sum",name:sum.toLocaleString("en-US",{maximumFractionDigits:10}),value:String(sum)}]:[]),
-    ...apps.slice(0,q?6:12),...pages.slice(0,3),...(q?[{kind:"spotlight",name:"Search the Mac with Spotlight"}]:[])];
+    ...apps.slice(0,q?6:12),...pages.slice(0,3),...(q?[{kind:"spotlight",name:words.search}]:[])];
 }
 function launcherPage(){
   return '<div class="launchField">'+icon("Search")+'<input id="launchQuery" autocomplete="off" spellcheck="false" placeholder="Search apps or type a sum" aria-label="Search apps or type a sum" value="'+esc(launchQuery)+'"></div><div id="launchRows"></div>';

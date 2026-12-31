@@ -24,6 +24,8 @@ function colorsAt(hour, points=stops, palette=palettes) {
 // closed, open and page (with a page below) are [width of one side, height].
 // Bars without open are only closed forms, drawn in objects.js. scale: widths are
 // for a 37 point menu bar and follow its height. hang: part of it is under the notch.
+// bare: the closed width of one side on a screen without a camera, where a bar
+// that hides under the notch would be too small.
 // Width: "screen" or "panel" fills that. Height: 0 is the menu bar, below 0 is that much taller.
 const bars={
   "original":{"name":"Original","closed":[88,0],"about":"One wide bar that grows into the dashboard."},
@@ -32,7 +34,7 @@ const bars={
   "line":{"name":"Line","closed":[118,5],"open":["screen",-2],"page":["screen",-2],"gap":0,"about":"Almost no space: a thin line of your day. Opens edge to edge."},
   "side":{"name":"One side","closed":[172,0],"open":[422,-2],"page":[422,-2],"gap":8,"right":true,"about":"Only right of the notch. The menus on the left stay free."},
   "beads":{"name":"Beads","closed":[94,0],"open":[212,64],"page":[212,64],"gap":0,"about":"Round beads that swell under the pointer. One bead for each alert."},
-  "fan":{"name":"Fan","closed":[10,-24],"open":[152,176],"page":[10,-24],"gap":0,"about":"Sits under the notch and leaves both sides free. Opens as a fan."},
+  "fan":{"name":"Fan","closed":[10,-24],"bare":75,"open":[152,176],"page":[10,-24],"gap":0,"about":"Sits under the notch and leaves both sides free. Opens as a fan."},
   "sword":{"name":"Dragonslayer","closed":[206,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"hang":true,"about":"A slab of raw iron through the notch. Blood runs further along it as a meeting gets close."},
   "lightblade":{"name":"Lightsaber","closed":[200,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"about":"The blade is your battery. It turns red under 20%."},
   "racer":{"name":"Formula 1","closed":[200,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"about":"The rear light blinks and the brakes glow before a meeting."},

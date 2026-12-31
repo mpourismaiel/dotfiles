@@ -29,7 +29,7 @@ function wifiPage(){
       '<div class="netAsk"><input id="netPassword" type="password" autocomplete="off" placeholder="Password" aria-label="Password for '+esc(r.name)+'">'+btn("Join","netSend",i,"active")+'</div>':"");
   };
   return netHead("wifi",s.power,s.scanning)+
-    (s.power===false?"<p>Wi-Fi is off.</p>":s.hidden?'<p>macOS hides the names. Allow Hammerspoon in Location Services.</p>'+btn("Allow","trayWifiName"):
+    (s.power===false?"<p>Wi-Fi is off.</p>":s.hidden?'<p>'+words.wifiHidden+'</p>'+btn("Allow","trayWifiName"):
       found.length?'<div class="netList">'+found.map(row).join("")+'</div>'+(s.scanning&&found.length<2?"<p>Looking for others…</p>":""):"<p>"+(s.scanning||!s.rows?"Looking for networks…":"No networks found.")+"</p>")+
     '<div class="row trayMore">'+btn("Wi-Fi settings","settings","wifi","quiet")+'</div>';
 }
@@ -41,8 +41,8 @@ function bluetoothPage(){
       s.can===false?"":btn(label,"netDevice",verb+"|"+r.id),s.busy===r.id);
   };
   return netHead("bluetooth",s.power,s.scanning)+
-    (s.error==="permission"?'<div class="netNote"><p>macOS blocks Bluetooth for Hammerspoon. Add it with + in Privacy &amp; Security → Bluetooth, once.</p>'+btn("Open settings","settings","bluetoothAccess")+'</div>':s.error&&!s.failed?"<p>"+esc(s.error)+"</p>":"")+
-    (s.can===false?"<p>To connect from here: brew install blueutil</p>":"")+
+    (s.error==="permission"?'<div class="netNote"><p>'+esc(words.bluetoothBlocked)+'</p>'+btn("Open settings","settings","bluetoothAccess")+'</div>':s.error&&!s.failed?"<p>"+esc(s.error)+"</p>":"")+
+    (s.can===false?"<p>"+words.bluetoothTool+"</p>":"")+
     (s.power===false?"<p>Bluetooth is off.</p>":
       (found.length?'<div class="netList">'+found.map(r=>row(r,r.on?"disconnect":"connect",r.on?"Disconnect":"Connect")).join("")+'</div>':"<p>"+(s.rows?"No paired devices.":"Reading devices…")+"</p>")+
       (near.length?'<h4>Near you</h4><div class="netList">'+near.map(r=>row(r,"pair","Pair")).join("")+'</div>':s.near&&!s.scanning?"<p>Nothing new found. Put the device in pairing mode, then search again.</p>":"")+

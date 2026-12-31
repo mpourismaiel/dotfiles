@@ -2,7 +2,7 @@
 # Everything that runs without Hammerspoon or a Mac. Run it after any change.
 set -eu
 cd "$(dirname "$0")/.."
-for file in hammerspoon/*.js tests/*.js tests/layout/*.js; do node --check "$file"; done
+for file in ../pill-ui/*.js tests/*.js tests/layout/*.js; do node --check "$file"; done
 node tests/bundle.js
 for file in tests/*.sh install.sh app.sh; do sh -n "$file"; done
 for file in tests/*.sh; do
@@ -32,7 +32,7 @@ done
 if [ -n "$luac" ]; then for file in hammerspoon/*.lua tests/*.lua; do "$luac" -p "$file"; done
 else skipped=", but SKIPPED Lua syntax: brew install lua@5.4"; fi
 lua=$(printf %s "$luac" | sed 's/luac/lua/')
-if [ -n "$luac" ]; then "$lua" tests/reminders.lua; "$lua" tests/usage.lua; "$lua" tests/habits.lua; "$lua" tests/connect.lua; "$lua" tests/visible.lua; "$lua" tests/bars.lua; LUA="$lua" sh tests/yield.sh; fi
+if [ -n "$luac" ]; then "$lua" tests/reminders.lua; "$lua" tests/usage.lua; "$lua" tests/habits.lua; "$lua" tests/connect.lua; "$lua" tests/visible.lua; "$lua" tests/bars.lua; "$lua" tests/geometry.lua; LUA="$lua" sh tests/yield.sh; fi
 python3 -B tests/activity.py
 python3 -B tests/usage_report.py
 for name in untrusted sky launcher agenda links; do node "tests/$name.js"; done

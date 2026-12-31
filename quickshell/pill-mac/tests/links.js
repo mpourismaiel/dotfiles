@@ -1,6 +1,6 @@
 const vm=require("node:vm"),fs=require("node:fs"),assert=require("node:assert/strict");
 const ctx=vm.createContext({ObjC:{import(){},unwrap:v=>v},sent:[],send:(...args)=>ctx.sent.push(args)});
-for(const file of ["accounts","panels"])vm.runInContext(fs.readFileSync(__dirname+"/../hammerspoon/"+file+".js","utf8"),ctx);
+for(const file of ["accounts","panels"])vm.runInContext(fs.readFileSync(__dirname+"/../../pill-ui/"+file+".js","utf8"),ctx);
 const meet="https://meet.google.com/abc-defg-hij";
 const zoom="https://example.zoom.us/j/123?pwd=abc&x=1";
 const teams="https://teams.microsoft.com/l/meetup-join/123%40thread/0?context=test";

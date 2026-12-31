@@ -257,7 +257,7 @@ Select Firefox in Windows, or open the deck and point at a named desktop. Tab se
 
 ## Development
 
-Lua owns the window, app actions and persistence. [pill.js](hammerspoon/pill.js) renders the panels, [dock.js](hammerspoon/dock.js) draws the bars, [objects.js](hammerspoon/objects.js) the ones drawn as an object, [hang.lua](hammerspoon/hang.lua) the part of them under the notch, [style.css](hammerspoon/style.css) sets the layout, [tokens.css](hammerspoon/tokens.css) and [looks.css](hammerspoon/looks.css) hold the themes, [bars.css](hammerspoon/bars.css) the bars, [motion.css](hammerspoon/motion.css) the movement of buttons and icons, [scenes.js](hammerspoon/scenes.js), [worlds.js](hammerspoon/worlds.js) and [anime.js](hammerspoon/anime.js) draw their scenery, and [activity.py](hammerspoon/activity.py) scans configured Git projects for Done reports.
+Lua owns the window, app actions and persistence. [pill.js](../pill-ui/pill.js) renders the panels, [dock.js](../pill-ui/dock.js) draws the bars, [objects.js](../pill-ui/objects.js) the ones drawn as an object, [hang.lua](hammerspoon/hang.lua) the part of them under the notch, [style.css](../pill-ui/style.css) sets the layout, [tokens.css](../pill-ui/tokens.css) and [looks.css](../pill-ui/looks.css) hold the themes, [bars.css](../pill-ui/bars.css) the bars, [motion.css](../pill-ui/motion.css) the movement of buttons and icons, [scenes.js](../pill-ui/scenes.js), [worlds.js](../pill-ui/worlds.js) and [anime.js](../pill-ui/anime.js) draw their scenery, and [activity.py](hammerspoon/activity.py) scans configured Git projects for Done reports.
 
 Run `sh tests/check.sh` with the Pill loaded and Python 3, Node and Chrome installed. It leaves entries unchanged. [AGENTS.md](AGENTS.md) explains how to add a theme or a bar, [CODING_STANDARDS.md](CODING_STANDARDS.md) is for review, and [tests/README.md](tests/README.md) lists every other test and what it covers.
 
@@ -265,7 +265,7 @@ Run `sh tests/check.sh` with the Pill loaded and Python 3, Node and Chrome insta
 
 Quit Hammerspoon. If installed with the script, check the target with `readlink ~/.hammerspoon/init.lua` and remove only that symlink. For manual integration, remove the dofile line instead. Preferences remain on disk.
 
-The bundled fonts use the SIL Open Font License. See [fonts](hammerspoon/fonts/README.md) for the list and their notices. Macintosh 1984 uses ChicagoFLF when you have it installed, and Geneva otherwise.
+The bundled fonts use the SIL Open Font License. See [fonts](../pill-ui/fonts/README.md) for the list and their notices. Macintosh 1984 uses ChicagoFLF when you have it installed, and Geneva otherwise.
 
 ## Appearance
 

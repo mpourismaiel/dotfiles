@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ctx = vm.createContext({matchMedia:()=>({matches:false}),document:{documentElement:{classList:{contains:()=>false}}}});
 const run = source => vm.runInContext(source,ctx);
-for (const file of ["sky","themes"]) run(fs.readFileSync(__dirname+"/../hammerspoon/"+file+".js","utf8"));
+for (const file of ["sky","themes"]) run(fs.readFileSync(__dirname+"/../../pill-ui/"+file+".js","utf8"));
 run(`
  const now = new Date(2026,11,25,12);
  const key = () => "2026-12-25";

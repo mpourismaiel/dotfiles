@@ -27,7 +27,7 @@ local env=setmetatable({hs=fake,os=setmetatable({time=function() return now end}
 local saved
 local store={get=function() return saved end,set=function(v) saved=v end}
 local function start()
-    return assert(loadfile(dir.."../hammerspoon/accounts.lua","t",env))()("/x/",
+    return assert(loadfile(dir.."../hammerspoon/accounts.lua","t",env))()("/x/","/ui/",
         {{label="Work",email="me@example.com",connector={script="work.py"}}},function(_,v) sent=v end,store)
 end
 local good={events={{uid="1",account="Work",title="Review",start=1,["end"]=2}},inbox={label="Work",messages={}}}

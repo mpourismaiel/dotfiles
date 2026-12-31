@@ -1,7 +1,8 @@
 -- Only account labels and matching results reach WebKit. Never persist mail. The
 -- connector's last events are kept in store, without invitation text, with when and
 -- how it was last asked, so a reload still shows them and does not ask again.
-return function(root, accounts, emit, store)
+-- assets is the shared pill-ui folder, where accounts.js is.
+return function(root, assets, accounts, emit, store)
     if not accounts or #accounts==0 then return function() end end
     local active, last, labels={},{},{}
     for _,a in ipairs(accounts) do table.insert(labels,a.label) end
@@ -113,7 +114,7 @@ return function(root, accounts, emit, store)
             local python=(bridge.connector.python or "/usr/bin/python3"):gsub("^~",os.getenv("HOME"))
             task=hs.task.new(python,done,collect,{"-I","-B",root..bridge.connector.script})
         else
-            task=hs.task.new("/usr/bin/osascript",done,collect,{"-l","JavaScript",root.."accounts.js",mode or "refresh",key})
+            task=hs.task.new("/usr/bin/osascript",done,collect,{"-l","JavaScript",assets.."accounts.js",mode or "refresh",key})
         end
         active[key]=task
         task:setInput((key=="connector" and bridge.email or hs.json.encode(accounts)).."\n")
