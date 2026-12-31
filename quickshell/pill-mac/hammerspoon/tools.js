@@ -137,7 +137,7 @@ function toolsPanel(){
     '<p>'+esc(utilityResult.Player?.text||"")+'</p>'+["Previous","Play / pause","Next"].map((x,i)=>btn(x,"media",i)).join("");
   if(tool==="Shelf")body=btn("Keep current clipboard","shelf","add")+btn("Clear","shelf","clear")+
     '<p>Copy files in Finder, a link, text or an image, then keep it here for 15 minutes.</p>'+
-    list(r.items).map((x,i)=>'<div class="entry"><span>'+esc(x.label.slice(0,80))+' · '+x.minutes+' min</span>'+
+    list(r.items).map((x,i)=>'<div class="entry"><span>'+esc(x.label.slice(0,80))+' · '+Number(x.minutes)+' min</span>'+
       btn("Copy","shelf","copy:"+i)+btn("×","shelf","remove:"+i)+'</div>').join("");
   if(tool==="Capture")body=capturePanel(r);
   if(tool==="Studio")body=studioPanel();
@@ -241,7 +241,7 @@ function plansPanel(){
  return '<p>Start on '+selected+'. Confirm a due entry to post it once.</p>'+
   '<div class="row"><select id="freq"><option>Monthly</option><option>Weekly</option></select>'+
   btn(journal.remind?"23:00 reminder on":"23:00 reminder off","planRemind")+'</div>'+
-  list(journal.plans).map((p,i)=>'<div class="entry"><span>'+esc(p.title)+' · '+p.repeat+' · '+esc(p.amount)+' '+p.currency+'</span>'+
+  list(journal.plans).map((p,i)=>'<div class="entry"><span>'+esc(p.title)+' · '+esc(p.repeat)+' · '+esc(p.amount)+' '+esc(p.currency)+'</span>'+
     (planned(selected).includes(p)?btn("Confirm","planPost",i):"")+btn("×","planRemove",i)+'</div>').join("");
 }
 function planAction(a,v){

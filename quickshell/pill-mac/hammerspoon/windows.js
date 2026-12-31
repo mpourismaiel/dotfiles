@@ -28,7 +28,7 @@ function windowPanel(){
  return contextButtons()+'<div class="desktopList">'+desks.map((d,i)=>btn((d.regular?"Desktop ":"Full screen ")+(i+1)+(d.account?" · "+esc(d.account):""),"space",d.id,d.id===data.focused?"picked":"")).join("")+'</div>'+
  '<div class="windowApps">'+apps.map((a,i)=>{
    const count=list(data.windows).filter(w=>w.app===i+1).length;
-   return btn((images[i]?'<img src="'+images[i]+'" alt="">':esc(a[0]))+(count>1?'<sup>'+count+'</sup>':""),"group",i+1,group===i+1?"picked":"",esc(a).replaceAll('"',"&quot;"));
+   return btn((pic(images[i])?'<img src="'+pic(images[i])+'" alt="">':esc(a[0]))+(count>1?'<sup>'+count+'</sup>':""),"group",i+1,group===i+1?"picked":"",a);
  }).join("")+'</div>'+(apps[group-1]==="Firefox"&&list(data.contexts).length?tabPanel():"")+'<h4>'+esc(apps[group-1])+'</h4>'+
  (rows.length?rows.map((w,i)=>'<div class="windowLine">'+btn('<small>'+(i+1)+'</small><span>'+esc(w.title||"Untitled")+'</span><small>'+(w.minimized?"Minimized · ":"")+esc(w.desktop)+'</small>',"window",w.id,"windowRow"+(i===rowIndex?" picked":""))+
  btn("•••","windowMenu",w.id,"","Window actions")+'</div>'+(w.id===actionTarget?actions(w):"")).join(""):

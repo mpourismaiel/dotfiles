@@ -48,7 +48,7 @@ function launcherMatches(){
     ...apps.slice(0,q?6:12),...pages.slice(0,3),...(q?[{kind:"spotlight",name:"Search the Mac with Spotlight"}]:[])];
 }
 function launcherPage(){
-  return '<div class="launchField">'+icon("Search")+'<input id="launchQuery" autocomplete="off" spellcheck="false" placeholder="Search apps or type a sum" aria-label="Search apps or type a sum" value="'+esc(launchQuery).replaceAll('"',"&quot;")+'"></div><div id="launchRows"></div>';
+  return '<div class="launchField">'+icon("Search")+'<input id="launchQuery" autocomplete="off" spellcheck="false" placeholder="Search apps or type a sum" aria-label="Search apps or type a sum" value="'+esc(launchQuery)+'"></div><div id="launchRows"></div>';
 }
 function launcherRows(){
   const box=root.querySelector("#launchRows");
@@ -57,7 +57,7 @@ function launcherRows(){
   launchIndex=Math.max(0,Math.min(launchIndex,rows.length-1));
   box.className=grid?"launchGrid":"launchList";
   box.innerHTML=rows.map((r,i)=>'<button data-action="launchRow" data-value="'+i+'" class="'+(i===launchIndex?"picked":"")+'">'+
-    (r.kind==="app"?(launchIcons[r.path]?'<img alt="" src="'+launchIcons[r.path]+'">':'<span class="noIcon">'+esc(r.name[0])+'</span>'):
+    (r.kind==="app"?(pic(launchIcons[r.path])?'<img alt="" src="'+pic(launchIcons[r.path])+'">':'<span class="noIcon">'+esc(r.name[0])+'</span>'):
       icon(r.kind==="egg"?"Appearance":r.kind==="sum"?"Finance":r.kind==="spotlight"?"Search":"Launcher"))+
     '<span>'+esc(r.name)+'</span>'+(grid?"":'<small>'+({app:"App",page:"Pill",sum:"Copy result",egg:looks[look][0],spotlight:""})[r.kind]+'</small>')+'</button>').join("")||
     "<p>"+(launchApps.length?"No matches.":"Reading apps…")+"</p>";

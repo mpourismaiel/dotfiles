@@ -1,14 +1,16 @@
 const root = document.querySelector("main");
 const send = (action, value) =>
   webkit.messageHandlers.pill.postMessage({ action, value });
-const esc = (s) =>
-  String(s)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+// Names of networks, windows, meetings and files come from outside. Every one of them
+// goes through esc, which is safe between tags and inside a quoted attribute.
+const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => entities[c]);
+// Pictures arrive as data. Anything else would make the page fetch an address.
+const pic = (s) => (/^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/i.test(s || "") ? esc(s) : "");
 const list = (x) => (Array.isArray(x) ? x : []);
+// label is HTML, so escape a name in it. The other parts are plain text.
 const btn = (label, action, value = "", cls = "", title = "") =>
-  `<button class="${cls}" data-action="${action}" data-value="${value}" title="${title}">${label}</button>`;
+  `<button class="${esc(cls)}" data-action="${esc(action)}" data-value="${esc(value)}" title="${esc(title)}">${label}</button>`;
 const go = (label, page, title = page) => btn(label, "open", page, "", title);
 const pad = (n) => String(n).padStart(2, "0");
 const key = (d) =>
@@ -284,7 +286,7 @@ function groupCard(g){
  const chats=[...g.chats.values()], all=unfolded.has(g.id), rest=chats.length-shownChats;
  // One hidden chat takes as much room as the button that would show it.
  const some=rest>1&&!all?chats.slice(0,shownChats):chats;
- return '<article class="notice"><div class="app"><span class="source">'+(g.art?'<img alt="" src="'+g.art+'">':g.symbol?icon(g.symbol):esc(g.name.slice(0,1)))+'</span><small>'+esc(g.name)+'</small>'+
+ return '<article class="notice"><div class="app"><span class="source">'+(pic(g.art)?'<img alt="" src="'+pic(g.art)+'">':g.symbol?icon(g.symbol):esc(g.name.slice(0,1)))+'</span><small>'+esc(g.name)+'</small>'+
    (g.items.length>1?'<b class="count">'+g.items.length+'</b>':"")+'<i></i>'+(chats.length>1?alertTools(g.items):"")+'</div>'+
    some.map(chatRow).join("")+(rest>1?btn(all?"Show less":rest+" more","unfold",packed(g.id),"more"):"")+'</article>';
 }
@@ -294,7 +296,7 @@ function chatRow(c){
  return '<div class="chat"><div class="line">'+
    (opens==="Open"?btn(words,"openAlert",packed(c.items.map(a=>a.id)),"words","Open"):'<div class="words">'+words+'</div>')+
    (many?btn(c.items.length+(open?" ⌃":" ⌄"),"unfold",packed(c.id),"count",open?"Show the latest only":"Show all "+c.items.length):"")+
-   (opens&&opens!=="Open"?btn(opens,"openAlert",packed([last.id]),"opens"):"")+
+   (opens&&opens!=="Open"?btn(esc(opens),"openAlert",packed([last.id]),"opens"):"")+
    '<span class="end"><time>'+(last.at?clipWhen(last.at):"")+'</time>'+alertTools(c.items)+'</span></div>'+
    (open?c.items.map(a=>'<div class="line past"><span class="message">'+esc(a.text||a.title)+'</span><span class="end"><time>'+(a.at?clipWhen(a.at):"")+'</time>'+alertTools([a])+'</span></div>').join(""):"")+'</div>';
 }
@@ -337,7 +339,7 @@ function classicHome(){
   const tool=(glyph,label,page,count="")=>btn(icon(glyph)+"<span>"+label+"</span>"+(count?"<sup>"+count+"</sup>":""),"open",page,"",label);
   const mini=(glyph,action,value,title,on)=>btn(icon(glyph),action,value,on?"active":"",title);
   root.innerHTML='<div class="row">'+go('<b>'+clock()+'</b><small>'+fmt(new Date(),false,{weekday:"long",day:"numeric",month:"short"})+'</small>',"clock","Clock and agenda")+
-      '<div>'+data.apps.slice(0,4).map((a,i)=>btn(data.icons[i]?'<img src="'+data.icons[i]+'">':esc(a[0]),"launch",i+1,"app s"+data.running[i],esc(a).replaceAll('"',"&quot;"))).join("")+'</div></div>'+
+      '<div>'+data.apps.slice(0,4).map((a,i)=>btn(pic(data.icons[i])?'<img alt="" src="'+pic(data.icons[i])+'">':esc(a[0]),"launch",i+1,"app s"+data.running[i],a)).join("")+'</div></div>'+
     '<div class="today"><div class="card">'+(next?btn('<small>'+when+' · '+esc(next.account||"Local")+(next.room?" · "+roomMark(next):"")+'</small><strong>'+esc(next.title||"Untitled event")+'</strong>',"details",0,"","Meeting details")+(next.link?btn(next.conference?"Join":"Open","join",0,"joinNow"):""):
         btn('<small>'+(connectorNote()&&remote.connector==="loading"?"Calendars are syncing":"Today")+'</small><strong>'+(data.private?"Private":"Nothing else in the next day")+'</strong>',"open","agenda"))+'</div>'+
       btn('<small>Tasks</small><strong>'+(data.private?"Private":left?left+" due":"All done")+'</strong>',"open","agenda","card")+
@@ -390,11 +392,11 @@ function dashboard() {
       .slice(0, 4)
       .map((a, i) =>
         btn(
-          data.icons[i] ? '<img src="' + data.icons[i] + '">' : esc(a[0]),
+          pic(data.icons[i]) ? '<img alt="" src="' + pic(data.icons[i]) + '">' : esc(a[0]),
           "launch",
           i + 1,
           "app s" + data.running[i],
-          esc(a).replaceAll('"', "&quot;"),
+          a,
         ),
       )
       .join("") +
@@ -445,14 +447,14 @@ function rows(items, dates = false) {
           '<div class="entry">' +
           (e.kind === "task" ? btn(e.done ? "☑" : "☐", "tick", i) : "") +
           "<span>" +
-          (dates&&!carried(e) ? e.date + " · " : "") +
+          (dates&&!carried(e) ? esc(e.date) + " · " : "") +
           esc(e.title) +
           "</span><em>" +
           (e.kind === "finance"
             ? hidden
               ? "•••"
-              : Number(e.amount).toLocaleString() + " " + e.currency
-            : carried(e) ? sinceNote(e) : e.time ? e.time+(e.endTime?" – "+e.endTime:"") : "") +
+              : Number(e.amount).toLocaleString() + " " + esc(e.currency)
+            : carried(e) ? sinceNote(e) : e.time ? esc(e.time+(e.endTime?" – "+e.endTime:"")) : "") +
           "</em>" +
           btn("×", "remove", i, "", "Remove") +
           "</div>"
@@ -530,7 +532,7 @@ function calendar(p) {
           .map(
             ([c, n]) =>
               "<h2>" +
-              c +
+              esc(c) +
               " " +
               (hidden ? "•••" : n.toLocaleString()) +
               "</h2>",
@@ -638,7 +640,7 @@ function summary(section) {
     ["Week", "Month", "Quarter", "Year", "All time"]
       .map((x) => btn(x, "period", x, x === period ? "active" : ""))
       .join("") +
-    '</nav><nav>'+["All",...list(data.contexts).map(c=>c.name)].map(x=>btn(x,"scope",x,x===scope?"active":"")).join("")+
+    '</nav><nav>'+["All",...list(data.contexts).map(c=>c.name)].map(x=>btn(esc(x),"scope",x,x===scope?"active":"")).join("")+
     btn("Refresh","rescan")+'</nav><h4>Code</h4><div id="code"></div><div id="prs"></div><h4>Agenda</h4><h2>' +
     '<b>'+countLabel(done.length,"task")+'</b> completed · <b>'+meetingHours(since)+' h</b> scheduled</h2><div class="ranks">' +
     done
@@ -756,7 +758,7 @@ root.onclick = (e) => {
   if(a==="unfold"){
     const id=JSON.parse(decodeURIComponent(v));
     if(!unfolded.delete(id))unfolded.add(id);
-    render();root.querySelector('[data-action=unfold][data-value="'+v+'"]')?.focus({preventScroll:true});return;
+    render();root.querySelector('[data-action=unfold][data-value="'+CSS.escape(v)+'"]')?.focus({preventScroll:true});return;
   }
   if(["dismiss","saveAlert","forgetAlert","openAlert"].includes(a))return send(a,{ids:JSON.parse(decodeURIComponent(v))});
   if(a==="alertView"){laterView=v==="later";render();return}

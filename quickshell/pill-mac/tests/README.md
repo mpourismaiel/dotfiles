@@ -21,7 +21,7 @@ Live tests and `check.sh` call `live <seconds>` from the same file. It waits unt
 
 ## Run by the commands above
 
-- `static.sh`: `bundle.js` (scripts join into one page), `sky.js`, `launcher.js`, `agenda.js`, `links.js`, `reminders.lua`, `habits.lua` (habit hints once a day, told once), `connect.lua` (Wi-Fi and Bluetooth lists with pretend devices), `visible.lua` (a blank window restarts the Pill once), `bars.lua` (which bars a theme, a layout or a hand-picked bar leaves you with), `usage.lua` (app time, idle, habits and tasks without titles), `activity.py`, `usage_report.py`, `yield.sh` (a live test stops for you, with a pretend `hs`), `install.sh` (into a temporary home)
+- `static.sh`: `bundle.js` (scripts join into one page), `untrusted.js` (names from other people stay text on every page), `sky.js`, `launcher.js`, `agenda.js`, `links.js`, `reminders.lua`, `habits.lua` (habit hints once a day, told once), `connect.lua` (Wi-Fi and Bluetooth lists with pretend devices), `visible.lua` (a blank window restarts the Pill once), `bars.lua` (which bars a theme, a layout or a hand-picked bar leaves you with), `usage.lua` (app time, idle, habits and tasks without titles), `activity.py`, `usage_report.py`, `yield.sh` (a live test stops for you, with a pretend `hs`), `install.sh` (into a temporary home)
 - `check.sh`: `smoke.lua`, `clips.lua`, `windows.lua`, `accounts.lua`, `focus.lua`, `shelf.lua`, `utilities.lua`, `webmail.lua`
 - `integration.sh`: `integration.lua`
 - Shared: `lib.sh`, `live.lua`, `README.md`

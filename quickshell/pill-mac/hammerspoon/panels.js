@@ -52,7 +52,7 @@ function accountsPanel(kind){
       const existing=mail&&list(data.tabs).find(t=>t.account===label&&t.mail);
       const link=existing?btn("Open webmail ↗","tabFocus",encodeURIComponent(existing.id)):mail&&remote.web?.[index+1]?btn("Open webmail ↗","webmail",index+1):"";
       return '<div class="account"><strong>'+esc(label)+'</strong><em>'+
-        (linked?mail?(linked.recent?"Recent · ":linked.unread+" unread ")+link:"Synced":remote.web?.[index+1]?
+        (linked?mail?(linked.recent?"Recent · ":Number(linked.unread)+" unread ")+link:"Synced":remote.web?.[index+1]?
           link||btn(mail?"Open webmail ↗":"Web calendar ↗","web"+kind,index+1):ready?"Not linked":src.status==="loading"?"Reading…":"Pending")+'</em></div>'+
         (label===remote.connectorLabel&&remote.connector?connectorNote():mail&&!linked&&label===remote.connectorLabel&&remote.connectorReading?"<p>Reading mail…</p>":mail&&!linked&&remote.web?.[index+1]?"<p>Web only · Connect this account in Apple Mail for previews.</p>":"")+(linked&&mail?list(linked.messages).map(m=>'<div class="letter">'+
           (m.unread?"● ":"")+esc(m.subject)+'<small>'+esc(m.sender)+'</small></div>').join(""):"");
@@ -122,10 +122,10 @@ function meetingList(day){
   meetingRows=events.filter(e=>!e.allDay).sort((a,b)=>a.start-b.start);
   const meetings=meetingRows.map((e,i)=>{
     const times=time(e.start)+(e.end && e.end!==e.start?"<span>"+time(e.end)+"</span>":"");
-    return '<div class="eventCard '+meetingColor(e)+'" data-start="'+e.start+'" data-end="'+(e.end||"")+'">'+
+    return '<div class="eventCard '+meetingColor(e)+'" data-start="'+Number(e.start)+'" data-end="'+(Number(e.end)||"")+'">'+
       btn('<span class="eventTimes">'+times+'</span><span class="eventInfo"><small class="eventState"></small>'+
       '<strong>'+esc(e.title||"Untitled event")+'</strong><small>'+esc(e.account||"Local")+(e.room?" · "+roomMark(e):"")+(overlaps(e,meetingRows)?" · Overlap":"")+'</small>'+(cityTime(e)?'<small>'+cityTime(e)+'</small>':'')+'</span>',"details",i,"eventOpen","Meeting details")+
-      (e.link?btn(e.conference?"Join ↗":"Open link ↗","join",i,"join","Open "+esc(e.link.split("/")[2])):"")+
+      (e.link?btn(e.conference?"Join ↗":"Open link ↗","join",i,"join","Open "+e.link.split("/")[2]):"")+
       (e.index!=null?btn("×","remove",e.index,"","Remove meeting"):"")+'</div>';
   }).join("");
   return (meetings?"<h4>Meetings</h4>"+meetings:"")+
@@ -157,7 +157,7 @@ function financeSummary(items){
   const plus=relevant.reduce((n,e)=>n+Math.max(0,+e.amount),0);
   const minus=relevant.reduce((n,e)=>n+Math.max(0,-e.amount),0);
   return '<div class="cashflow">'+[["Income",plus],["Expenses",minus],["Net",plus-minus]].map(([label,n])=>
-    '<div><small>'+label+' · '+currency+'</small>'+n.toLocaleString(undefined,{maximumFractionDigits:2})+'</div>').join("")+'</div>';
+    '<div><small>'+label+' · '+esc(currency)+'</small>'+n.toLocaleString(undefined,{maximumFractionDigits:2})+'</div>').join("")+'</div>';
   }).join("");
 }
 
@@ -174,8 +174,8 @@ function orgButtons(){
   if(!data.orgEnabled)return "";
   const projects=Object.keys(orgProjects());
   return '<div class="row"><h4>Org</h4>'+(orgFailed?"Check Emacs":"" )+
-    list(data.orgEnabled.workspaces).map(ws=>btn("+ "+ws,"orgAdd",ws)).join("")+
-    '</div>'+(projects.length?'<details class="orgProjects"><summary>Projects</summary>'+projects.map(ws=>btn("+ "+esc(orgLabel(ws)),"orgAdd",esc(ws))).join("")+"</details>":"");
+    list(data.orgEnabled.workspaces).map(ws=>btn("+ "+esc(ws),"orgAdd",ws)).join("")+
+    '</div>'+(projects.length?'<details class="orgProjects"><summary>Projects</summary>'+projects.map(ws=>btn("+ "+esc(orgLabel(ws)),"orgAdd",ws)).join("")+"</details>":"");
 }
 // The day of a new task. The browser's own picker cannot be styled, so this draws one.
 let dateCursor=null;
@@ -184,7 +184,7 @@ function dateName(k){
   return near||fmt(date(k),jal,{weekday:"short",day:"numeric",month:"short",...(k.slice(0,4)===key(new Date()).slice(0,4)?{}:{year:"numeric"})});
 }
 function dateBox(k){
-  return '<div class="dateBox"><input type="hidden" name="date" value="'+k+'"><button type="button" class="dateButton" data-action="dateOpen" data-value="" title="Choose a day" aria-haspopup="dialog" aria-expanded="false">'+icon("Calendar")+'<span>'+dateName(k)+'</span></button></div>';
+  return '<div class="dateBox"><input type="hidden" name="date" value="'+esc(k)+'"><button type="button" class="dateButton" data-action="dateOpen" data-value="" title="Choose a day" aria-haspopup="dialog" aria-expanded="false">'+icon("Calendar")+'<span>'+dateName(k)+'</span></button></div>';
 }
 function datePanel(chosen){
   const first=shift(dateCursor,1-day(dateCursor,jal)), start=shift(first,-((first.getDay()+(jal?1:0))%7)), today=key(new Date());

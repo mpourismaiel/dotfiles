@@ -18,7 +18,7 @@ function forest(){
     habits.slice(0,6).forEach((habit,i)=>{
       const marks=days.map(d=>(habit.days||{})[d]), done=marks.filter(x=>x===1).length, frozen=marks.filter(x=>x===3).length, missed=marks.filter(x=>x===2).length;
       const n=Math.min(habits.length,6), x=col*w+9+(col-18)*(i+.5)/n, wide=Math.min(1,1.3/Math.sqrt(n));
-      const tip=esc(habit.name).replaceAll('"',"&quot;")+" · "+done+" of 7 days";
+      const tip=esc(habit.name)+" · "+done+" of 7 days";
       if(!done){art+='<g transform="translate('+x+' '+base+')"><title>'+tip+'</title>'+(frozen?'<circle cy="-3" r="3" fill="#a9cbe6"/>':missed?'<path class="stump" d="M-3 0V-6H3V0Z"/>':'<circle class="seed" cy="-1.5" r="1.5"/>')+'</g>';return}
       const h=(20+done*9.5);
       art+='<g transform="translate('+x+' '+base+') scale('+wide+' 1)"><title>'+tip+'</title><path class="trunk" d="M-1.6 0L-.8 '+-h*.6+'H.8L1.6 0Z"/>'+

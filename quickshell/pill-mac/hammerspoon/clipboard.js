@@ -18,7 +18,7 @@ const clipLine=c=>c.text.replace(/\s+/g," ").trim();
 const clipWhen=at=>{const d=new Date(at*1000),t=pad(d.getHours())+":"+pad(d.getMinutes());return key(d)===key(new Date())?t:fmt(d,false,{day:"numeric",month:"short"})+" "+t};
 function clipboardPage(){
   if(!data.capture)return "<h2>Clipboard history is off</h2>Set clipboard = true in local.lua to keep what you copy.";
-  return '<div class="row clipTop"><input id="search" autocomplete="off" spellcheck="false" placeholder="Search history" aria-label="Search history" value="'+esc(clipQuery).replaceAll('"',"&quot;")+'">'+go("Memos","tools")+
+  return '<div class="row clipTop"><input id="search" autocomplete="off" spellcheck="false" placeholder="Search history" aria-label="Search history" value="'+esc(clipQuery)+'">'+go("Memos","tools")+
     '<span id="clipTools"></span></div><div id="clipRows"></div><div id="clipPeek"></div>';
 }
 function clipOpened(){clips=[];clipState={};clipQuery="";clipIndex=-1;clipPicked=false}
@@ -42,11 +42,11 @@ function clipDraw(){
   box.innerHTML=found.map((c,i)=>{
     const digit=!c.pin&&n<9?++n:0, tone=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c.text.trim())?c.text.trim():"";
     return '<div class="clipRow'+(i===clipIndex?" picked":"")+'" data-i="'+i+'">'+
-      '<button class="clip" data-action="clip" data-value="copy" data-id="'+c.id+'">'+(c.image?'<img alt="" src="'+c.image+'"><span>'+esc(c.size||"Image")+'</span>':
+      '<button class="clip" data-action="clip" data-value="copy" data-id="'+esc(c.id)+'">'+(c.image?'<img alt="" src="'+pic(c.image)+'"><span>'+esc(c.size||"Image")+'</span>':
         (tone?'<i style="background:'+tone+'"></i>':"")+'<span dir="auto">'+(c.files?"▤ ":"")+clipMark(clipLine(c))+'</span>')+'</button>'+
-      btn("×","clip","delete","clipSide","Delete").replace("<button",'<button data-id="'+c.id+'"')+
-      btn(icon("Pin"),"clip","pin","clipSide"+(c.pin?" on":""),c.pin?"Unpin":"Pin").replace("<button",'<button data-id="'+c.id+'"')+
-      '<kbd>'+(c.pin?"⌘"+c.pin.toUpperCase():digit?"⌘"+digit:"")+'</kbd></div>';
+      btn("×","clip","delete","clipSide","Delete").replace("<button",'<button data-id="'+esc(c.id)+'"')+
+      btn(icon("Pin"),"clip","pin","clipSide"+(c.pin?" on":""),c.pin?"Unpin":"Pin").replace("<button",'<button data-id="'+esc(c.id)+'"')+
+      '<kbd>'+(c.pin?"⌘"+esc(c.pin.toUpperCase()):digit?"⌘"+digit:"")+'</kbd></div>';
   }).join("")||"<p>"+(clips.length?"No matches.":clipState.paused?"Paused. Nothing is kept until you resume.":"Nothing copied yet.")+"</p>";
   clipPeek();
 }
@@ -54,8 +54,8 @@ function clipPeek(){
   const c=clipFound()[clipIndex], box=root.querySelector("#clipPeek");
   if(!box)return;
   root.querySelectorAll(".clipRow").forEach((r,i)=>r.classList.toggle("picked",i===clipIndex));
-  box.innerHTML=!c?"":(c.image?'<img alt="" src="'+c.image+'">':'<pre dir="auto">'+esc(c.text)+(c.long>c.text.length*4||c.text.length>=3990?"…":"")+'</pre>')+
-    '<small>'+[c.app&&esc(c.app),clipWhen(c.at),c.count>1&&c.count+" copies",c.files?c.files+(c.files>1?" files":" file"):!c.image&&c.text.length<3990&&c.text.length+" characters"].filter(Boolean).join(" · ")+
+  box.innerHTML=!c?"":(c.image?'<img alt="" src="'+pic(c.image)+'">':'<pre dir="auto">'+esc(c.text)+(c.long>c.text.length*4||c.text.length>=3990?"…":"")+'</pre>')+
+    '<small>'+[c.app&&esc(c.app),clipWhen(c.at),c.count>1&&Number(c.count)+" copies",c.files?Number(c.files)+(c.files>1?" files":" file"):!c.image&&c.text.length<3990&&c.text.length+" characters"].filter(Boolean).join(" · ")+
     '<em>↩ Copy　⌥↩ Paste　⌥P Pin　⌥⌫ Delete</em></small>';
 }
 const clipDo=(verb,c)=>send("clip",{do:verb,id:c?.id});

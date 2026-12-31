@@ -35,6 +35,6 @@ lua=$(printf %s "$luac" | sed 's/luac/lua/')
 if [ -n "$luac" ]; then "$lua" tests/reminders.lua; "$lua" tests/usage.lua; "$lua" tests/habits.lua; "$lua" tests/connect.lua; "$lua" tests/visible.lua; "$lua" tests/bars.lua; LUA="$lua" sh tests/yield.sh; fi
 python3 -B tests/activity.py
 python3 -B tests/usage_report.py
-for name in sky launcher agenda links; do node "tests/$name.js"; done
+for name in untrusted sky launcher agenda links; do node "tests/$name.js"; done
 sh tests/install.sh
 echo "PASS static checks$skipped"

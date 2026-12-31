@@ -16,3 +16,9 @@ For review. What a script can check belongs in `tests/static.sh` instead.
 - **The reviewer names the code that does each**, by file and function. What has no code is a finding: draw it, or change the line.
 
 New drawings once lost Venom's red eyes and blink and the Spider-Verse swing while the theme text still promised them.
+
+## Text from other people
+
+- **It is never HTML.** Names of networks, devices, files, windows, meetings, mail and alerts go through `esc` before they join a string, or in with `textContent`. `btn` escapes its value and title itself; its label is HTML.
+- **A picture goes through `pic`**, which lets only picture data in, so a page never fetches an address.
+- **`tests/untrusted.js` knows the field.** Add a new field there with `x("…")`. It draws every page with quotes and brackets in each name.

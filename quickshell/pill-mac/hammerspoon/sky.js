@@ -180,9 +180,9 @@ function weatherPage(){
  return `<div class="skypanel"><div><small>${esc(city||zoneName())}</small>
  <b>${c?degrees(c.temperature_2m)+"C":"—"}</b>${c?conditions(c.weather_code):"Choose a city"}</div>
  <div class="horizon">${panorama()}</div></div>
- ${c?`<div class="row readings"><span>Feels like ${degrees(c.apparent_temperature)}</span><span>Humidity ${c.relative_humidity_2m}%</span><span>Wind ${c.wind_speed_10m} km/h</span></div>
+ ${c?`<div class="row readings"><span>Feels like ${degrees(c.apparent_temperature)}</span><span>Humidity ${Number(c.relative_humidity_2m)}%</span><span>Wind ${Number(c.wind_speed_10m)} km/h</span></div>
  <div class="outlook">${d.time.map((t,i)=>'<div><small>'+(i?fmt(date(t),false,{weekday:"short"}):"Today")+'</small><strong>'+degrees(d.temperature_2m_max[i])+' <em>'+degrees(d.temperature_2m_min[i])+'</em></strong>'+conditions(d.weather_code[i])+'</div>').join("")}</div>
- <div class="row"><span>${r.timezone!==zoneName()?"City time · ":""}Sunrise ${d.sunrise[0]?.slice(11)||"—"}　 Sunset ${d.sunset[0]?.slice(11)||"—"}</span><span>Open-Meteo · ${offline?"Offline · "+c.time.slice(5,10)+" ":""}${c.time.slice(11)}</span></div>`:offline?"Weather unavailable. Retry or search for a city.":"Loading forecast…"}
+ <div class="row"><span>${r.timezone!==zoneName()?"City time · ":""}Sunrise ${esc(d.sunrise[0]?.slice(11)||"")||"—"}　 Sunset ${esc(d.sunset[0]?.slice(11)||"")||"—"}</span><span>Open-Meteo · ${offline?"Offline · "+esc(c.time.slice(5,10))+" ":""}${esc(c.time.slice(11))}</span></div>`:offline?"Weather unavailable. Retry or search for a city.":"Loading forecast…"}
  <div class="scrub"><output>${pad(Math.floor(h))}:${pad(Math.floor(h*60+.001)%60)} · ${stages[phase][0]}</output><input aria-label="Preview sky by hour" type="range" min="0" max="23.99" step=".01" value="${solar(new Date()).h}">${btn("Live","live")}</div>
  ${data.private?"":skyStyles()}
  <div class="row"><input id="town" placeholder="Search city" maxlength="50" aria-label="Search city">${btn("Find","findCity")}${btn("Use time zone","city","auto")}${btn("Refresh","forecast")}</div><div id="places"></div>`;
