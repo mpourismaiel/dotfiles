@@ -61,11 +61,12 @@ function slinger(suit,accent,plain){
       '<path d="M310 84L304 92M310 84L316 92M310 84V101M305 90Q310 94 315 90M302 97Q310 102 318 97M292 76l7 5M296 69l6 5M328 77l-7 5M324 69l-6 5" stroke="#ff2f62" fill="none"/>');
 }
 // side: how far it reaches from the notch. at: where the time and the note sit.
-// deep: how far it hangs below the bar. text: [family, size, colour, weight] of each label.
+// bare: where the time sits, in percent of its side, when there is no camera and the
+// object is that much shorter. deep: how far it hangs below the bar. text: [family, size, colour, weight] of each label.
 const objects={
   sword:{at:[177,478],text:[["Pirata",19,"#efe6da"],["Pirata",19,"#efe6da"]],alert:"#ff9d92",deep:30,
     left:p=>iron(p,136,217.5)+hilt(42),right:(p,s)=>iron(p,402.5,606,true,s.near)},
-  lightblade:{at:[140,452],text:[["ShareTech",15,"#8cc6ff"],["Chakra",12.5,"#0f2f58",700]],alert:"#a3121f",
+  lightblade:{at:[140,452],bare:33,text:[["ShareTech",15,"#8cc6ff"],["Chakra",12.5,"#0f2f58",700]],alert:"#a3121f",
     left:p=>'<defs>'+blend(p+"a",[[0,"#5b636c"],[.3,"#e3e8ec"],[.55,"#8c959d"],[1,"#3a4047"]])+'</defs><rect x="84" y="6" width="134" height="25" rx="4" fill="url(#'+p+'a)"/>'+
       each(5,i=>'<rect x="'+(92+i*8)+'" y="6" width="4" height="25" fill="#1c2024"/>')+'<rect x="136" y="9" width="56" height="19" rx="3" fill="#0d1013"/><circle cx="203" cy="18.5" r="4" fill="#e2382d"/><path d="M212 2h8v33h-8z" fill="#9aa3ab"/>',
     // The blade is the battery. It keeps enough length to hold the note.
@@ -130,7 +131,7 @@ function objectBar(id,n){
   const part=(side,label,cls)=>{
     const i=side==="left"?0:1, from=i?NOTCH[1]:NOTCH[0]-reach, [family,size,color,weight=400]=o.text[i];
     const ink=i&&s.alerts&&!n.urgent&&o.alert||color, dark=o.pill===true||o.pill===side;
-    return openKey((Forge.ready()?"":'<svg class="art" viewBox="'+from+' 0 '+reach+' 37" preserveAspectRatio="none" aria-hidden="true">'+o[side]("dock"+i,s)+'</svg>')+'<span class="says'+(dark?" dark":"")+'" style="left:'+((o.at[i]-from)/reach*100).toFixed(2)+
+    return openKey((Forge.ready()?"":'<svg class="art" viewBox="'+from+' 0 '+reach+' 37" preserveAspectRatio="none" aria-hidden="true">'+o[side]("dock"+i,s)+'</svg>')+'<span class="says'+(dark?" dark":"")+'" style="left:'+(!i&&o.bare&&!data.dock.camera?o.bare:(o.at[i]-from)/reach*100).toFixed(2)+
       '%;top:'+(50+(o.drop?.[i]||0)*2.7)+'%;color:'+ink+';font:'+weight+' calc('+size+'px*var(--unit))/1.35 '+family+'">'+label+'</span>',"object "+cls);
   };
   return wings(part("left",clock(),"clock"),part("right",words,"note"+n.urgent));
@@ -147,17 +148,33 @@ function hanging(id,layer,s,p,unit,cam,blink){
 }
 // Alerts are hidden in private, so showing them again is not a new alert.
 const alertsSeen=()=>data.private?1/0:alerts.length;
-// Lua shows that part in a layer that lets clicks through, so it gets pictures.
-let hangMark="", hangSeen=1/0;
+// A Mac shows that part in a layer of its own that lets clicks through, so Lua gets
+// pictures. A host that asks for regions lets clicks through here, so the page shows it.
+let hangMark="", hangSeen=1/0, hangBox=null;
+function hangOut(v){
+  if(!HOST.regions){if(v)send(v.id?"hang":"hangMove",v.id?v:undefined);return}
+  if(!v){if(hangBox){hangBox.remove();hangBox=null;send("hang",{h:0})}return}
+  if(v.id){
+    const old=hangBox;
+    hangBox=document.createElement("div");hangBox.id="hang";
+    hangBox.style.cssText="top:"+data.dock.h+"px;width:"+v.w+"px;height:"+v.h+"px";
+    for(const src of [v.still,v.moving])if(src){const i=new Image();i.alt="";i.src=pic(src);hangBox.append(i)}
+    old?.remove();document.body.append(hangBox);send("hang",{h:v.h});
+  }
+  if(v.landed&&hangBox&&!reduced.matches&&hangBox.children[1]){
+    const swing=Array.from({length:25},(_,i)=>({transform:"rotate("+(13*Math.exp(-.15*i)*Math.sin(i*.65)).toFixed(2)+"deg)"}));
+    hangBox.children[1].animate(swing,{duration:2400});
+  }
+}
 async function drawHanging(){
   const id=data.bar, rest=data.layout==="capsules"&&data.page==="idle", deep=rest&&objects[id]?.deep;
   const landed=alerts.length>hangSeen;
   hangSeen=alertsSeen();
   // Lua drops a picture that arrives while a page is open, so draw again after it.
-  if(!deep){hangMark="";return}
+  if(!deep){hangMark="";hangOut(null);return}
   const s=objectState(), unit=data.dock.h/37, cam=data.dock.camera;
   const mark=JSON.stringify([id,s,unit,cam,reduced.matches]);
-  if(mark===hangMark){if(landed&&!reduced.matches)send("hangMove");return}
+  if(mark===hangMark){if(landed&&!reduced.matches)hangOut({landed});return}
   hangMark=mark;
   const picture=svg=>svg?new Promise(done=>{
     const i=new Image(),c=document.createElement("canvas");
@@ -170,12 +187,12 @@ async function drawHanging(){
     const shot=more=>{const c=document.createElement("canvas");return forgeArt(id,{on:c,w,h:deep,cam,unit,dpr:2,top:37,reach:[side,side],t:4,state:s,again,...more})&&c.toDataURL()};
     const swings=id==="slinger", blinks=id==="ink"&&!s.hidden; // The web stays, the one on the thread moves.
     const still=shot(swings?{mode:1}:{}), moving=swings?shot({mode:2}):"", blink=blinks?shot({blink:true}):"";
-    if(still&&moving!==false&&blink!==false&&mark===hangMark)send("hang",{id,w,h:deep,still,moving,blink,calm:reduced.matches,landed});
+    if(still&&moving!==false&&blink!==false&&mark===hangMark)hangOut({id,w,h:deep,still,moving,blink,calm:reduced.matches,landed});
     return;
   }
   const [still,moving,blink]=await Promise.all([picture(hanging(id,"under",s,"u",unit,cam)),picture(hanging(id,"moving",s,"m",unit,cam)),
     id==="ink"&&!s.hidden?picture(hanging(id,"under",s,"k",unit,cam,true)):""]);
-  if(mark===hangMark)send("hang",{id,w:bars[id].closed[0]*unit*2+cam,h:deep,still,moving,blink,calm:reduced.matches,landed});
+  if(mark===hangMark)hangOut({id,w:bars[id].closed[0]*unit*2+cam,h:deep,still,moving,blink,calm:reduced.matches,landed});
 }
 function objectSketch(id){
   const s={battery:80,alerts:id==="koobideh"?3:0,near:0}, o=objects[id], p="s"+id;
@@ -216,7 +233,7 @@ function forgeArt(bar,o){
   const id=forgeId(bar),f=figures[bar],s=o.state||objectState(),
     tex=f&&Forge.picture(bar+(f.look?" "+f.look(s,o.blink):""),f.look?f.svg(s,o.blink):f.svg,f.w,f.h,o.again||(()=>{}));
   if(f&&!tex)return false;
-  return Forge.draw(o.on,{id,mode:bar==="nichirin"?1:0,hour:new Date().getHours(),state:s,tex,...o});
+  return Forge.draw(o.on,{id,mode:bar==="nichirin"?1:0,hour:new Date().getHours(),state:s,tex,cam:HOST.camera===false?0:undefined,...o});
 }
 // What is left on each side of the middle 185 units.
 const sideOf=(w,unit)=>(w/unit-185)/2;

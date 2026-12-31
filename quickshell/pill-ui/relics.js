@@ -32,6 +32,7 @@ function hero(g,id,w,h,S,thumb){
   const W=(2*R+185)*z,H=37*z;
   g.save();
   if(thumb){const mid=h*(w>h*2.6?.3:.42);g.shadowColor="#000c";g.shadowBlur=14;g.shadowOffsetY=6;g.drawImage(blade,w/2-W/2,mid-H/2,W,H);
+    if(HOST.camera===false){g.restore();return}
     const x=w/2-92.5*z;g.shadowBlur=0;g.shadowOffsetY=0;g.fillStyle="#000";g.beginPath();g.roundRect(x,mid-H/2,185*z,H,[0,0,11*z,11*z]);g.fill()}
   else{g.translate(w*.5,h);g.rotate(-.05);g.shadowColor="#000";g.shadowBlur=40;g.drawImage(blade,["blast","lightblade"].includes(id)?-w*.52:-W+w*.56,-H*.92,W,H);g.setTransform(1,0,0,1,0,0);
     const d=devicePixelRatio||1;g.fillStyle="#0003";g.fillRect(0,0,w*d,h*d)}

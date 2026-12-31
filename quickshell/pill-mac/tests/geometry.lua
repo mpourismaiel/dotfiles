@@ -1,5 +1,5 @@
 -- The Mac and the Linux Pill place their bars with the same sums. Both are held to
--- pill-ui/geometry.json: this file checks ui.lua, pill/tests in Python the other.
+-- pill-ui/geometry.json: this file checks ui.lua, tests/test_web.py the other.
 local dir=arg[0]:match("(.*/)") or "./"
 local json=dofile(dir.."json.lua")
 local ui=dofile(dir.."../hammerspoon/ui.lua")(dir.."../../pill-ui/",json.decode,function(font) return #font end)

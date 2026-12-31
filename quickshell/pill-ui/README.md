@@ -16,6 +16,6 @@ There is one copy of everything here. Neither host keeps its own.
 - `accounts.js` also runs on a Mac as a script of its own. Only the part named in `ui.json` joins the page.
 - A name from outside is text, never HTML. The rules are in [CODING_STANDARDS.md](../pill-mac/CODING_STANDARDS.md).
 
-How to add a theme or a bar is in [pill-mac/AGENTS.md](../pill-mac/AGENTS.md). Test with `sh ../pill-mac/tests/static.sh` and `../pill/tests/web.sh`.
+How to add a theme or a bar is in [pill-mac/AGENTS.md](../pill-mac/AGENTS.md). Test with `sh ../pill-mac/tests/static.sh` and `../tests/test_web.py`, and see the pages in a private KWin with `../tests/web/rig.sh`.
 
 The code and drawings are under the [MIT licence](LICENSE). The fonts keep their own: see [fonts](fonts/README.md).

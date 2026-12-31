@@ -161,9 +161,11 @@ function financeSummary(items){
   }).join("");
 }
 
-let orgTasks=[],orgFailed=false;
+// days: dates with Org entries, and whether all are done, for a host that sends the
+// entries of one day at a time.
+let orgTasks=[],orgFailed=false,orgDays={};
 function orgUpdate(result){
-  orgFailed=result.failed;
+  orgFailed=result.failed;orgDays=result.days||{};
   orgTasks=list(result.rows).map(t=>({...t,kind:"task"}));
   if(["agenda","calendar","clock","done"].includes(data.page)&&!root.querySelector("input:focus"))render();
 }

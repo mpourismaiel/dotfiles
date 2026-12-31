@@ -166,7 +166,7 @@ add("ants",{
     for(let i=0;i<6;i++){const q=(S.t*.022+rnd(i+40))%1,[x,Y]=lane(q,i%2?side:other),[X,Z]=lane(Math.min(1,q+.02),i%2?side:other);ant(g,x,Y,Math.atan2(Z-Y,X-x),.8,S.t+i,i%3?"":crumbs[i%4])}
   },
   notch(g,W,H,S,box){ // A patrol walks along the lower edge of the notch.
-    const half=S.camera.w/2,span=2*half,n=4+Math.min(4,S.alerts);
+    const half=(S.camera.w||185)/2,span=2*half,n=4+Math.min(4,S.alerts);
     for(let i=0;i<n;i++){const x=(S.t*20+i*span/n)%span;g.globalAlpha=Math.min(1,x/14,(span-x)/14);ant(g,W/2-half+x,S.camera.h+3,0,.78,S.t+i,i%4===1?crumbs[i%3]:"")}
   },
   egg:{word:"picnic",ms:9000,draw(g,W,H,p,S){

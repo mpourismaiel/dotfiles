@@ -1,6 +1,7 @@
 // What differs between the computers the Pill runs on. The host puts HOST in front
 // of the scripts: ui.lua on a Mac, webui.py on Linux. platform picks the words.
 // off lists what this computer cannot do, so no page shows a dead button for it.
+// camera is false on a screen without one, so the small drawings leave it out.
 // tools and tiles replace the Mac's own lists when they are given.
 const can=name=>!(HOST.off||[]).includes(name);
 const words={

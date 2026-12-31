@@ -114,6 +114,7 @@ function toolIcon(name){
     Silent:"M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6",
     Storage:"M3 14l3-10h12l3 10v6H3zM3 14h18M16 17h2",
     Updates:"M4 10a8 8 0 0 1 14-4l2 3M20 4v5h-5M20 14a8 8 0 0 1-14 4l-2-3M4 20v-5h5",
+    Settings:"M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
     Activity:"M2 12h5l3-8 4 16 3-8h5"
   });
   return icon(name);

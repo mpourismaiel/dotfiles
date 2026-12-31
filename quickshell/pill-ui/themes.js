@@ -24,26 +24,25 @@ function colorsAt(hour, points=stops, palette=palettes) {
 // closed, open and page (with a page below) are [width of one side, height].
 // Bars without open are only closed forms, drawn in objects.js. scale: widths are
 // for a 37 point menu bar and follow its height. hang: part of it is under the notch.
-// bare: the closed width of one side on a screen without a camera, where a bar
-// that hides under the notch would be too small.
+// bare: other forms, and other words, for a screen without a camera.
 // Width: "screen" or "panel" fills that. Height: 0 is the menu bar, below 0 is that much taller.
 const bars={
   "original":{"name":"Original","closed":[88,0],"about":"One wide bar that grows into the dashboard."},
-  "capsules":{"name":"Capsules","closed":[104,0],"open":[374,-2],"page":[374,-2],"short":222,"gap":8,"about":"Separate keys on both sides of the notch."},
-  "island":{"name":"Island","closed":[66,0],"open":[152,132],"page":["panel",-2],"gap":0,"about":"Hugs the notch, then grows down as one shape with the page."},
+  "capsules":{"name":"Capsules","closed":[104,0],"open":[374,-2],"page":[374,-2],"short":222,"gap":8,"bare":{"about":"One bar with every key in it."},"about":"Separate keys on both sides of the notch."},
+  "island":{"name":"Island","closed":[66,0],"open":[152,132],"page":["panel",-2],"bare":{"about":"Small at rest, then grows down as one shape with the page.","open":[190,132]},"gap":0,"about":"Hugs the notch, then grows down as one shape with the page."},
   "line":{"name":"Line","closed":[118,5],"open":["screen",-2],"page":["screen",-2],"gap":0,"about":"Almost no space: a thin line of your day. Opens edge to edge."},
-  "side":{"name":"One side","closed":[172,0],"open":[422,-2],"page":[422,-2],"gap":8,"right":true,"about":"Only right of the notch. The menus on the left stay free."},
+  "side":{"name":"One side","closed":[172,0],"open":[422,-2],"page":[422,-2],"gap":8,"right":true,"bare":{"about":"A small bar with icons only."},"about":"Only right of the notch. The menus on the left stay free."},
   "beads":{"name":"Beads","closed":[94,0],"open":[212,64],"page":[212,64],"gap":0,"about":"Round beads that swell under the pointer. One bead for each alert."},
-  "fan":{"name":"Fan","closed":[10,-24],"bare":75,"open":[152,176],"page":[10,-24],"gap":0,"about":"Sits under the notch and leaves both sides free. Opens as a fan."},
-  "sword":{"name":"Dragonslayer","closed":[206,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"hang":true,"about":"A slab of raw iron through the notch. Blood runs further along it as a meeting gets close."},
+  "fan":{"name":"Fan","closed":[10,-24],"open":[152,176],"page":[10,-24],"bare":{"about":"A small tab that opens as a fan.","closed":[75,0],"page":[75,0]},"gap":0,"about":"Sits under the notch and leaves both sides free. Opens as a fan."},
+  "sword":{"name":"Dragonslayer","closed":[206,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"hang":true,"bare":{"about":"A slab of raw iron. Blood runs further along it as a meeting gets close."},"about":"A slab of raw iron through the notch. Blood runs further along it as a meeting gets close."},
   "lightblade":{"name":"Lightsaber","closed":[200,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"about":"The blade is your battery. It turns red under 20%."},
   "racer":{"name":"Formula 1","closed":[200,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"about":"The rear light blinks and the brakes glow before a meeting."},
   "koobideh":{"name":"Koobideh","closed":[206,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"about":"One grilled tomato for each alert, up to three."},
-  "slinger":{"name":"Spider-Verse","closed":[126,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"hang":true,"about":"Hangs from the notch by a thread and swings when an alert lands."},
-  "ink":{"name":"Venom","closed":[128,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"hang":true,"about":"The notch is alive. Its eyes turn red for alerts and close in private."},
-  "blackhole":{"name":"Gargantua","closed":[196,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"hang":true,"about":"Light bends round the notch and burns brighter before a meeting."},
-  "blast":{"name":"Kamehameha","closed":[204,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"about":"A beam goes into the notch and comes out bigger. It grows before a meeting."},
-  "katana":{"name":"Raiden","closed":[212,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"about":"The notch is the sheath. More lightning for more alerts."},
+  "slinger":{"name":"Spider-Verse","closed":[126,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"hang":true,"bare":{"about":"Hangs by a thread and swings when an alert lands."},"about":"Hangs from the notch by a thread and swings when an alert lands."},
+  "ink":{"name":"Venom","closed":[128,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"hang":true,"bare":{"about":"It is alive. Its eyes turn red for alerts and close in private."},"about":"The notch is alive. Its eyes turn red for alerts and close in private."},
+  "blackhole":{"name":"Gargantua","closed":[196,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"hang":true,"bare":{"about":"Light bends round it and burns brighter before a meeting."},"about":"Light bends round the notch and burns brighter before a meeting."},
+  "blast":{"name":"Kamehameha","closed":[204,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"bare":{"about":"A beam that grows before a meeting."},"about":"A beam goes into the notch and comes out bigger. It grows before a meeting."},
+  "katana":{"name":"Raiden","closed":[212,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"bare":{"about":"Lightning runs along the sheath. More for more alerts."},"about":"The notch is the sheath. More lightning for more alerts."},
   "nichirin":{"name":"Nichirin","closed":[212,0],"open":[374,-2],"page":[374,-2],"short":262,"gap":8,"scale":true,"about":"A black blade in water. After five in the evening the water becomes flame."}
 };
 // "theme" is the palette id, kept under that name so saved settings still work.
@@ -110,6 +109,9 @@ function validPalette(colors){
   const bg=Math.max(...colors.slice(0,2).map(brightness));
   return bg<.13 && colors.slice(2).every(c=>(brightness(c)+.05)/(bg+.05)>=3);
 }
+// The words for a screen without a camera leave the notch out.
+const barWords=id=>HOST.camera===false&&bars[id].bare?.about||bars[id].about;
+const lookWords=id=>HOST.camera===false?looks[id][4].replace("the notch","the bar"):looks[id][4];
 // A small drawing of the top of a screen with this bar on it.
 function barSketch(id,form){
   if(objects[id])return Forge.ready()?'<canvas class="barSketch real" data-bar="'+id+'" data-form="'+form+'"></canvas>':objectSketch(id);
@@ -123,14 +125,15 @@ function barSketch(id,form){
     side:{closed:r(75,1,24,6,3),open:r(75,1,43,7,3)},
     beads:{closed:c(41,4,3)+c(79,4,2)+c(85,4,2)+c(91,4,2),open:[40,31,22,80,89,98].map((x,i)=>c(x,i===1?7:4.5,i===1?6.5:3.6)).join("")},
     fan:{closed:r(43,0,34,13,7),open:[0,1,2,3,4,5,6].map(i=>c(60-34*Math.cos(Math.PI*(i+.35)/6.7),4+25*Math.sin(Math.PI*(i+.35)/6.7),4)).join("")}
-  }[id][form];
-  return '<svg class="barSketch" viewBox="0 0 120 34" aria-hidden="true">'+art+'<rect class="camera" x="46" y="0" width="28" height="7" rx="2.5"/></svg>';
+  };
+  if(HOST.camera===false)Object.assign(art,{capsules:{closed:r(46,1,28,6,3),open:r(24,1,72,7,3)},side:{closed:r(48,1,24,6,3),open:r(39,1,42,7,3)},fan:{...art.fan,closed:r(46,0,28,8,4)}});
+  return '<svg class="barSketch" viewBox="0 0 120 34" aria-hidden="true">'+art[id][form]+(HOST.camera===false?"":'<rect class="camera" x="46" y="0" width="28" height="7" rx="2.5"/>')+'</svg>';
 }
 let lookShelf="",mixBars=false;
 const lookGroups=()=>[...new Set(Object.values(looks).map(l=>l[2]))];
 function lookTile(id){
   const [title,detail]=looks[id],bar=objectLooks[id];
-  return '<button data-theme="'+id+'" data-action="look" data-value="'+id+'" aria-pressed="'+(look===id)+'" class="'+(bar?"object":"")+'" title="'+esc(looks[id][4])+'"><canvas></canvas>'+(bar?"":'<b>'+clock().slice(0,5)+'</b>')+'<span>'+title+'</span><small>'+detail+'</small></button>';
+  return '<button data-theme="'+id+'" data-action="look" data-value="'+id+'" aria-pressed="'+(look===id)+'" class="'+(bar?"object":"")+'" title="'+esc(lookWords(id))+'"><canvas></canvas>'+(bar?"":'<b>'+clock().slice(0,5)+'</b>')+'<span>'+title+'</span><small>'+detail+'</small></button>';
 }
 // One tap on a theme changes its pages, and for an object theme the bar too.
 function appearance(){
@@ -141,21 +144,21 @@ function appearance(){
   const nav='<nav>'+tab("All","All themes",Object.keys(looks).length)+groups.map(g=>tab(g,g,inGroup(g).length)).join("")+settings+'</nav>';
   if(lookShelf==="Colours")return nav+'<div class="shelf"><h4>Colours</h4>'+colourChoices()+'</div>';
   if(lookShelf==="Bar")return nav+barChoices();
-  const shown=groups.filter(g=>lookShelf==="All"||lookShelf===g), [name,,,,does,riddle]=looks[look];
+  const shown=groups.filter(g=>lookShelf==="All"||lookShelf===g), [name,,,,,riddle]=looks[look], does=lookWords(look);
   const lists=shown.map(g=>'<h4>'+g+(g===groups[0]?" · the bar changes too":"")+'</h4><div class="looks">'+inGroup(g).map(lookTile).join("")+'</div>').join("");
   return nav+'<div class="shelf stageList"><div class="lookStage" data-theme="'+look+'"><canvas data-value="'+look+'"></canvas>'+(objectLooks[look]?"":"<b>"+clock().slice(0,5)+"</b>")+'<div><strong>'+name+'</strong><span>'+does+'</span><small>Secret word for Apps: “'+riddle+'”</small></div>'+btn("▶ Play","show","","","Play its short show")+'</div><div class="shelfList">'+lists+'</div></div>';
 }
 // Every bar once: closed above, open below. A tap sets both; Mix sets them apart.
 function barChoices(){
   const openOf=id=>bars[id].open||id==="original", tile=(id,action,on,forms)=>
-    btn(forms.map(f=>barSketch(id,f)).join("")+'<span>'+bars[id].name+'</span>',action,id,on?"active":"",bars[id].about);
+    btn(forms.map(f=>barSketch(id,f)).join("")+'<span>'+bars[id].name+'</span>',action,id,on?"active":"",barWords(id));
   const grid=(ids,action,now,forms)=>'<div class="bars">'+ids.map(id=>tile(id,action,now(id),forms)).join("")+'</div>';
   const plain=Object.keys(bars).filter(id=>!objects[id]), things=Object.keys(bars).filter(id=>objects[id]);
   const both=id=>data.openBar===id&&data.closedBar===id, mixed=mixBars||data.openBar!==data.closedBar;
   const body=mixed?'<h4>At rest</h4>'+grid([...things,...plain],"closedBar",id=>data.closedBar===id,["closed"])+'<h4>Open</h4>'+grid([...things,...plain].filter(openOf),"openBar",id=>data.openBar===id,["open"]):
     '<h4>Objects</h4>'+grid(things,"layout",both,["closed","open"])+'<h4>Simple</h4>'+grid(plain,"layout",both,["closed","open"]);
   return '<div class="shelf"><div class="shelfList barList">'+body+(data.private?"":'<h4>Clock</h4><div class="segments">'+btn(journal.twelve?"12-hour clock":"24-hour clock","hourMode")+'</div>')+'</div>'+
-    '<div class="lookNote"><div><strong>'+bars[data.closedBar||"original"].name+'</strong> '+bars[data.closedBar||"original"].about+'</div>'+btn(mixed?"Use one bar":"Mix two bars","mixBars")+'</div></div>';
+    '<div class="lookNote"><div><strong>'+bars[data.closedBar||"original"].name+'</strong> '+barWords(data.closedBar||"original")+'</div>'+btn(mixed?"Use one bar":"Mix two bars","mixBars")+'</div></div>';
 }
 function colourChoices(){
   if(fixedLooks.includes(look))return '<p>'+looks[look][0]+' keeps its own colours.</p>';
@@ -176,12 +179,42 @@ function colourChoices(){
         btn("Apply","customize")+btn("Reset","resetColors")+'</div><small id="contrast"></small>');
 }
 let thumbsAgain;
-const thumbsLater=()=>{clearTimeout(thumbsAgain);thumbsAgain=setTimeout(paintThumbs,60)};
+const thumbsLater=()=>{clearTimeout(thumbsAgain);thumbsAgain=setTimeout(()=>{thumbKept.clear();paintThumbs()},60)};
+// The first drawing of an object compiles its material, which takes a while. So only what
+// is on screen is drawn, one at a time, and a drawing is kept for when the page is drawn again.
+const thumbKept=new Map();
+let thumbQueue=[],thumbTimer=0,thumbFirst=false;
+const thumbKey=c=>[c.className,c.dataset.bar||c.dataset.value||c.parentElement.dataset.value,c.dataset.form,c.clientWidth,c.clientHeight].join();
+let thumbWatch=null;
+const thumbSeen=()=>new IntersectionObserver(seen=>{
+  thumbQueue.push(...seen.filter(e=>e.isIntersecting).map(e=>(thumbWatch.unobserve(e.target),e.target)));nextThumb();
+},{rootMargin:"60px"});
 function paintThumbs(){
-  root.querySelectorAll(".looks canvas,.lookStage canvas").forEach(c=>Scenes.thumb(c,c.dataset.value||c.parentElement.dataset.value,c.parentElement));
-  root.querySelectorAll("canvas.barSketch").forEach(c=>{
-    const w=c.clientWidth,bar=c.dataset.bar,open=c.dataset.form==="open",R=open?374:bars[bar].closed[0],unit=w/(open?940:640),span=w/unit,hang=open?0:Math.min(60,objects[bar].deep||0);if(!w)return;
-    const go=()=>forgeArt(bar,{on:c,w,h:(37+hang)*unit,unit,open,reach:[(span-185)/2,(span-185)/2],t:4,state:{battery:80,alerts:3,near:0},again:go});go()});
+  thumbWatch?.disconnect();thumbWatch??=thumbSeen();thumbQueue=[];thumbFirst=!thumbKept.size;
+  root.querySelectorAll(".looks canvas,.lookStage canvas,canvas.barSketch").forEach(c=>{
+    const old=thumbKept.get(thumbKey(c));
+    if(!old)return thumbWatch.observe(c);
+    c.width=old.width;c.height=old.height;c.getContext("2d").drawImage(old,0,0);
+  });
+}
+function nextThumb(){
+  if(thumbTimer||!thumbQueue.length)return;
+  thumbTimer=setTimeout(()=>{
+    thumbTimer=0;
+    const c=thumbQueue.shift(), bar=c.dataset.bar||objectLooks[c.dataset.value||c.parentElement.dataset.value];
+    if(bar&&!Forge.warm(["bar:"+forgeId(bar),...(c.dataset.bar?[]:["page:"+({sword:"dragonslayer"}[bar]||bar)])])){
+      if(c.isConnected)thumbQueue.push(c); // The others can go first while this one is made.
+      return nextThumb();
+    }
+    if(c.isConnected){paintThumb(c);thumbKept.set(thumbKey(c),c)}
+    nextThumb();
+  },thumbFirst?320:12); // The page lands first.
+  thumbFirst=false;
+}
+function paintThumb(c){
+  if(!c.matches(".barSketch"))return Scenes.thumb(c,c.dataset.value||c.parentElement.dataset.value,c.parentElement);
+  const w=c.clientWidth,bar=c.dataset.bar,open=c.dataset.form==="open",R=open?374:bars[bar].closed[0],unit=w/(open?940:640),span=w/unit,hang=open?0:Math.min(60,objects[bar].deep||0);if(!w)return;
+  const go=()=>forgeArt(bar,{on:c,w,h:(37+hang)*unit,unit,open,reach:[(span-185)/2,(span-185)/2],t:4,state:{battery:80,alerts:3,near:0},again:go});go();
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 function movePanel(next,prev){

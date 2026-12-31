@@ -68,10 +68,10 @@ function drawDock(){
   doc.classList.toggle("capsules",on);
   dock.hidden=!on;
   forged.hidden=!on||!objects[data.bar];
-  if(!on){dockMark="";return}
+  if(!on){dockMark="";hangOut(null);return}
   const size=data.dock, bar=data.bar||"capsules", rest=data.page==="idle", n=dockNote();
   n.urgent=n.soon!=null?" soon":"";
-  doc.dataset.bar=bar;
+  doc.dataset.bar=bar;doc.dataset.camera=size.camera?"":"none";
   dock.style.cssText="--camera:"+size.camera+"px;--unit:"+size.h/37+";width:"+size.w+"px;height:"+size.h+"px;"+(bar==="side"?"left:"+size.x+"px;transform:none":"");
   doc.style.setProperty("--drop",(size.h+(size.gap??8))+"px");
   forged.style.cssText=dock.style.cssText;

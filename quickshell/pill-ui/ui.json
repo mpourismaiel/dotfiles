@@ -1,5 +1,5 @@
 {
-  "scripts": ["host", "sky", "themes", "windows", "accounts", "panels", "tools", "studio", "pill", "clipboard", "quick", "forest", "games", "launcher", "forge", "objects", "dock", "connect", "scenes", "worlds", "anime", "relics"],
+  "scripts": ["host", "sky", "themes", "windows", "accounts", "panels", "tools", "studio", "pill", "clipboard", "quick", "forest", "games", "launcher", "forge", "objects", "dock", "connect", "scenes", "worlds", "anime", "relics", "regions"],
   "part": {"accounts": ["function conferenceLink", "function eventLink"]},
   "styles": ["tokens", "style", "looks", "worlds", "bars", "motion"],
   "camera": 185,

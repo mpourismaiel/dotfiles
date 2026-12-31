@@ -54,19 +54,20 @@ return function(dir,decode,encode)
         if g.mode=="dashboard" then return g end
         local labels=o.screen.w>=1180
         local panel={w=math.min(o.screen.w,size[1])}
-        local form=shape[name=="idle" and "closed" or name=="home" and "open" or "page"]
+        local kind=name=="idle" and "closed" or name=="home" and "open" or "page"
+        -- Without a camera some bars need another form, and none is beside anything.
+        local form=camera==0 and shape.bare and shape.bare[kind] or shape[kind]
+        local right=shape.right and camera>0
         local reach=not labels and name~="idle" and shape.short or form[1]
-        -- Without a camera some closed forms need their own width.
-        if camera==0 and shape.bare and form[1]==shape.closed[1] then reach=shape.bare end
         if shape.scale and name=="idle" then reach=reach*bar/37 end
         local w=reach=="screen" and o.screen.w or reach=="panel" and panel.w or math.min(o.screen.w,camera+reach*(shape.right and 1 or 2))
         local h=form[2]==0 and bar or form[2]<0 and bar-form[2] or form[2]<bar and form[2]>30 and bar+2 or form[2]
-        local dock={h=h,camera=camera,labels=labels,w=w,left=shape.right and -camera/2 or -w/2,gap=shape.gap or 0}
+        local dock={h=h,camera=camera,labels=labels,w=w,left=right and -camera/2 or -w/2,gap=shape.gap or 0}
         panel.h=math.min(o.screen.h-h-12,size[2])
         if name=="idle" or name=="home" then
             g.width,g.height=w,h
             g.shift=dock.left+w/2
-        else g.width,g.height=math.min(o.screen.w,math.max(shape.right and 2*(w-camera/2) or w,panel.w)),h+dock.gap+panel.h end
+        else g.width,g.height=math.min(o.screen.w,math.max(right and 2*(w-camera/2) or w,panel.w)),h+dock.gap+panel.h end
         dock.x=g.width/2-g.shift+dock.left
         g.dock,g.panel=dock,panel
         return g

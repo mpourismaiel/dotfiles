@@ -7,7 +7,7 @@
 const Forge=(()=>{
 const HEAD=`#version 300 es
 precision highp float;
-uniform vec2 uReach; uniform vec2 uSize; uniform float uScale,uT,uNear,uBat,uAlerts,uOpen,uMode,uHour,uTop,uCam; uniform sampler2D uTex;
+uniform vec2 uReach; uniform vec2 uSize; uniform float uScale,uT,uNear,uBat,uAlerts,uOpen,uMode,uHour,uTop,uCam,uBare; uniform sampler2D uTex;
 out vec4 O;
 struct M{float a;float h;vec3 c;float rough;float metal;vec3 glow;float coat;};
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -185,8 +185,8 @@ M map(vec2 p){
   float hd=box(p,vec2(L+45.,18.5),vec2(41.,9.8+1.4*sin((p.x-L)*.075)),7.),wood=fbm(vec2(p.x*.045,p.y*.75+2.*vn(p*.05)));
   if(hd<1.){M w=M(cover(hd),tube(y,12.5)*.95+wood*.7,mix(vec3(.21,.075,.024),vec3(.065,.022,.009),ss(.35,.65,wood)),.34,0.,vec3(0),.65);float f=ss(L+80.,L+81.,p.x);w.c=mix(w.c,vec3(.80,.56,.24),f);w.metal=f;w.rough=mix(w.rough,.22,f);
     float rv=min(length(p-vec2(L+12.,18.5)),length(p-vec2(L+75.,18.5)));w.h+=1.3*ss(3.,1.6,rv);w.c=mix(w.c,vec3(.8,.58,.28),ss(2.8,2.4,rv));w.metal=max(w.metal,ss(2.8,2.4,rv));m=over(m,w);}
-  m=over(m,meat(p,L+(uOpen>.5?92.:97.),uOpen>.5?R-106.:92.5+74.,0.));
-  for(int i=0;i<3;i++){float f=float(i),x=uOpen>.5?R-90.+f*28.:178.+f*30.;if(f>=uAlerts)break;vec2 q=p-vec2(x,18.5);float l=length(q*vec2(1.,1.03));if(l>15.)continue;float n=fbm(p*.22+f*5.),bl=ss(.5,.72,n+.18*ss(5.,14.,l));
+  m=over(m,meat(p,L+(uOpen>.5?92.:97.),uOpen>.5?R-106.:R-132.5,0.));
+  for(int i=0;i<3;i++){float f=float(i),x=uOpen>.5?R-90.+f*28.:R-120.5+f*30.;if(f>=uAlerts)break;vec2 q=p-vec2(x,18.5);float l=length(q*vec2(1.,1.03));if(l>15.)continue;float n=fbm(p*.22+f*5.),bl=ss(.5,.72,n+.18*ss(5.,14.,l));
     float wr=fbm(vec2(atan(q.y,q.x)*3.,l*.35)+f);vec3 c=mix(vec3(.52,.018,.008),vec3(.60,.075,.012),ss(.3,.8,fb2(p*.12+f)));float cr=ss(.62,.86,fb2(p*vec2(.5,.16)+f*3.)+.2*ss(6.,14.,l));bl=cr;c=mix(c,vec3(.022,.008,.006),bl*.9);
     m=over(m,M(cover(l-13.8),13.*sqrt(max(0.,1.-l*l/196.))+wr*.5*ss(4.,12.,l),c,mix(.16,.6,bl),0.,vec3(0),1.-bl*.8));}
   return m;
@@ -245,7 +245,7 @@ M map(vec2 p){
   float hh=37.+8.;vec2 b=vec2(abs(p.x)-uCam+18.5,p.y-(hh-28.));float s=abs(length(max(b,vec2(0.)))-30.+min(max(b.x,b.y),0.));if(p.y<hh-28.)s=abs(abs(p.x)-uCam-11.5);
   float tw=.78+.35*fbm(vec2(atan(p.y-8.,p.x)*5.-uT*.7,s*.12));
   m.glow+=(vec3(1.,.93,.82)*exp(-s*s*.55)*2.7+vec3(1.,.55,.18)*exp(-s*.42)*.95+vec3(1.,.25,.06)*exp(-s*.13)*.30)*pw*tw*dop;
-  float in_=min(hh+2.-p.y,uCam+11.5-abs(p.x));if(b.x>0.&&b.y>0.)in_=30.-length(b);m.glow*=ss(4.,-1.5,in_-1.5);
+  float in_=min(hh+2.-p.y,uCam+11.5-abs(p.x));if(b.x>0.&&b.y>0.)in_=30.-length(b);m.glow*=ss(4.,-1.5,in_-1.5);m.a=max(m.a,uBare*ss(0.,3.,in_)); /* no camera, so the shadow itself is drawn */
   if(uAlerts>0.&&p.y<37.)for(int i=0;i<5;i++){if(float(i)>=uAlerts)break;float a=uT*.25+float(i)*1.3;vec2 c=vec2(cos(a)*E*.86,19.+sin(a)*9.);float l=length(p-c);m.glow+=vec3(1.)*exp(-l*l*.9)*1.6+vec3(1.,.8,.5)*exp(-l*.7)*.3;}
   return m;
 }`,
@@ -358,22 +358,41 @@ nichirin:`float t=floor(uT*12.)/12.,fire=step(17.,uHour)+step(uHour,5.);vec3 c0=
     else m.glow+=c2*exp(-h0*.10)*.035;}
   for(int i=0;i<34;i++){float f=float(i),q=fract(t*.10+hash(vec2(f,2.))),x=S.x*hash(vec2(f,3.))+12.*sin(q*6.+f),yy=S.y-20.-q*70.,r=(1.-q)*(.8+1.8*hash(vec2(f,9.)));m.glow+=c3*ss(r,r-.7,length(p-vec2(x,yy)))*.75;}`};
 
-let gl,canvas,quad;const programs={},textures={};
+let gl,canvas,quad,parallel;const programs={},making={},textures={};
 function start(){
   if(gl!==undefined)return gl;
   canvas=document.createElement("canvas");gl=canvas.getContext("webgl2",{alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true,antialias:false})||null;
   // The Mac can drop the context in sleep. Start again at the next picture.
-  canvas.addEventListener("webglcontextlost",()=>{gl=undefined;for(const o of [programs,textures])for(const k in o)delete o[k]});
+  canvas.addEventListener("webglcontextlost",()=>{gl=undefined;for(const o of [programs,making,textures])for(const k in o)delete o[k]});
+  parallel=gl?.getExtension("KHR_parallel_shader_compile");
   if(gl){quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)}
   return gl;
 }
+// Compiling can take a second. begin starts it and program waits for it, so a caller
+// with time can ask warm first, again and again, until drawing these would not wait.
+function begin(id){
+  if(making[id]!==undefined)return making[id];
+  const [kind,name]=id.split(":"),body=kind==="page"?PAGE.replace("STUFF",stuff[name]).replace("CALM",(({dragonslayer:.24,lightblade:.55,racer:.30,koobideh:.36,slinger:.34,ink:.34,katana:.50,blast:.62})[name]||1).toFixed(2)):parts[name]&&"float calm(vec2 p){return 1.;}"+parts[name];
+  if(!body||body==="undefined")return making[id]=null;
+  const make=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s};
+  const p=gl.createProgram();gl.attachShader(p,make(gl.VERTEX_SHADER,"#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0,1);}"));const f=make(gl.FRAGMENT_SHADER,HEAD+body+TAIL);gl.attachShader(p,f);gl.linkProgram(p);
+  return making[id]={p,f};
+}
 function program(id){
   if(programs[id]!==undefined)return programs[id];
-  const [kind,name]=id.split(":"),body=kind==="page"?PAGE.replace("STUFF",stuff[name]).replace("CALM",(({dragonslayer:.24,lightblade:.55,racer:.30,koobideh:.36,slinger:.34,ink:.34,katana:.50,blast:.62})[name]||1).toFixed(2)):parts[name]&&"float calm(vec2 p){return 1.;}"+parts[name];
-  if(!body||body==="undefined")return programs[id]=null;
-  const make=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error("Error "+id+" "+gl.getShaderInfoLog(s));return s};
-  const p=gl.createProgram();gl.attachShader(p,make(gl.VERTEX_SHADER,"#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0,1);}"));gl.attachShader(p,make(gl.FRAGMENT_SHADER,HEAD+body+TAIL));gl.linkProgram(p);
-  return programs[id]=gl.getProgramParameter(p,gl.LINK_STATUS)?p:null;
+  const m=begin(id);
+  if(!m)return programs[id]=null;
+  const ok=gl.getProgramParameter(m.p,gl.LINK_STATUS);
+  if(!ok)console.error("Error "+id+" "+gl.getShaderInfoLog(m.f));
+  return programs[id]=ok?m.p:null;
+}
+function warm(ids){
+  if(!start())return true;
+  // One at a time: a driver that cannot compile on the side makes this wait after all.
+  const next=ids.find(id=>programs[id]===undefined);
+  if(!next)return true;
+  if(!begin(next)||!parallel||gl.getProgramParameter(making[next].p,parallel.COMPLETION_STATUS_KHR))program(next);
+  return false;
 }
 // The figures are drawn as SVG, then lit like everything else.
 function picture(id,svg,w,h,done){
@@ -395,12 +414,12 @@ function draw(target,o){
   canvas.width=W;canvas.height=H;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(p);
   const a=gl.getAttribLocation(p,"a");gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
   const u=(n,...v)=>gl["uniform"+v.length+"f"](gl.getUniformLocation(p,n),...v);
-  u("uReach",...(o.reach||[0,0]));u("uSize",W,H);u("uScale",k*(o.unit||1));u("uT",o.t??4);u("uNear",s.near||0);u("uBat",(s.battery??80)/100);u("uAlerts",s.alerts||0);u("uOpen",o.open?1:0);u("uMode",o.mode||0);u("uHour",o.hour??12);u("uTop",o.top||0);u("uCam",o.cam?o.cam/o.unit/2:92.5);
+  u("uReach",...(o.reach||[0,0]));u("uSize",W,H);u("uScale",k*(o.unit||1));u("uT",o.t??4);u("uNear",s.near||0);u("uBat",(s.battery??80)/100);u("uAlerts",s.alerts||0);u("uOpen",o.open?1:0);u("uMode",o.mode||0);u("uHour",o.hour??12);u("uTop",o.top||0);u("uCam",o.cam?o.cam/o.unit/2:92.5);u("uBare",o.cam===0?1:0);
   if(o.tex){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,o.tex)}
   gl.drawArrays(gl.TRIANGLES,0,3);
   if(target.width!==W||target.height!==H){target.width=W;target.height=H}
   const g=target.getContext("2d");g.clearRect(0,0,W,H);g.drawImage(canvas,0,0);
   return true;
 }
-return {draw,picture,ready:()=>!!start()};
+return {draw,warm,picture,ready:()=>!!start()};
 })();

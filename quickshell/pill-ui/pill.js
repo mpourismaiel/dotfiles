@@ -96,7 +96,7 @@ function paintRange(slider){
 }
 // Drawing again replaces the whole page. Stay at the same place and keep lists open,
 // unless it now shows something else, such as another day.
-let drawn="";
+let drawn="",asked="";
 function render(){
   const view=[data.page,data.private,selected,tool,laterView,inboxScope].join(), again=view===drawn;
   const boxes=()=>[...root.querySelectorAll("section,section aside")], lists=()=>[...root.querySelectorAll("section details")];
@@ -141,6 +141,10 @@ function draw() {
     if(data.private && !["appearance","emoji","menu","tray","launcher"].includes(p)){
       section.innerHTML='<div class="privacySheet">'+icon("Shield")+'<h2>Presentation privacy</h2>Details hidden while sharing.<br>'+go("Back to dashboard","home")+'</div>';
       return;
+    }
+    if(p==="calendar"&&HOST.calendarView){ // Ask for what this month and day hold.
+      const from=shift(cursor,-45), want={day:selected,from:key(from),to:key(shift(from,90))};
+      if(asked!==JSON.stringify(want)){asked=JSON.stringify(want);send("calendarView",want)}
     }
     if (p === "calendar" || p === "finance") {section.innerHTML = calendar(p);updateMeetingStates();}
     if(p==="tools"){if(pendingTool){tool=pendingTool;pendingTool="";toolOpened(tool)}section.innerHTML=toolsPanel();setupBoard();setupGame()}
@@ -490,6 +494,7 @@ function calendar(p) {
           .filter(e=>e.start!=null ? e.start<nextDay && e.end>midnight : e.date===k)
            .map(e=>e.kind==="task"&&tasks.every(t=>t.done)?"complete":e.kind==="meeting"?"meeting "+meetingColor(e):e.kind),
       ),
+      ...(fin||tasks.length||!(k in orgDays)?[]:[orgDays[k]?"complete":"task"]),
     ]
       .map((x) => '<i class="' + x + '"></i>')
       .join("");
@@ -666,14 +671,16 @@ function report(r) {
   if (data.page !== "done" || period !== r.period) return;
   const items = list(r.rows).filter(x=>included(x.workspace)).sort((a, b) => b.count - a.count);
   const sum = (k) => items.reduce((n, e) => n + (e[k]||0), 0);
+  // A host that counts all repositories together says how many there are.
+  const projects=r.projects??items.filter(x=>x.count).length;
   document.querySelector("#code").innerHTML = items.length
     ? '<h2><b>'+countLabel(sum("count"),"commit")+'</b> across <b>'+
-      countLabel(items.filter(x=>x.count).length,"repo")+'</b> · <b>'+countLabel(sum("branches"),"branch","branches")+'</b></h2>'+
-      '<nav class="metrics">'+Object.entries({Commits:sum("count"),Branches:sum("branches"),Projects:items.filter(x=>x.count).length,Merges:sum("merges")})
+      countLabel(projects,"repo")+'</b> · <b>'+countLabel(sum("branches"),"branch","branches")+'</b></h2>'+
+      '<nav class="metrics">'+Object.entries({Commits:sum("count"),Branches:sum("branches"),Projects:projects,Merges:sum("merges")})
        .filter(([,n])=>n>0).map(([k,n])=>'<article>'+n.toLocaleString()+'<small>'+k+'</small></article>').join("")+'<span id="prChip"></span></nav>'+
-      '<div class="flow"><span>+'+sum("added").toLocaleString()+'</span><i style="--portion:'+100*sum("added")/Math.max(1,sum("added")+sum("removed"))+'%"></i>−'+sum("removed").toLocaleString()+' lines</div>'+
-      '<div class="highlights"><div><h4>Largest changes</h4>'+items.flatMap(x=>list(x.largest)).sort((a,b)=>b.lines-a.lines).slice(0,6).map(x=>'<div class="change"><span>'+esc(x.title)+'</span><hr><small>'+esc(x.repo)+' · '+x.lines+'</small></div>').join("")+
-      '</div><div><h4>Projects · '+items.length+' scanned</h4><div class="ranks">' +
+      (!(sum("added")+sum("removed"))?"":'<div class="flow"><span>+'+sum("added").toLocaleString()+'</span><i style="--portion:'+100*sum("added")/Math.max(1,sum("added")+sum("removed"))+'%"></i>−'+sum("removed").toLocaleString()+' lines</div>')+
+      '<div class="highlights"><div><h4>Largest changes</h4>'+items.flatMap(x=>list(x.largest)).sort((a,b)=>b.lines-a.lines).slice(0,6).map(x=>'<div class="change"><span>'+esc(x.title)+'</span><hr><small>'+esc(x.repo)+(x.lines?' · '+Number(x.lines):'')+'</small></div>').join("")+
+      (r.projects!=null?"</div></div>":'</div><div><h4>Projects · '+items.length+' scanned</h4><div class="ranks">' +
       items.filter(x=>x.failed||x.count||x.merges)
         .map(
           (x) =>
@@ -684,7 +691,7 @@ function report(r) {
             "</div>",
         )
         .join("") +
-      "</div></div></div>"
+      "</div></div></div>")
     : r.error ? "Git scan failed" : r.pending
       ? "Reading Git history…"
       : words.noRepos;

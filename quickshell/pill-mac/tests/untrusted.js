@@ -36,7 +36,7 @@ function page(){
     matchMedia:()=>({matches:true,addEventListener(){}}),setInterval(){},setTimeout(){},clearTimeout(){},
     requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},getComputedStyle:()=>({getPropertyValue:()=>"#101010"}),
     devicePixelRatio:1,innerWidth:1600,Image:element(),Path2D:element(),OffscreenCanvas:element(),ImageData:element(),
-    MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},IntersectionObserver:class{observe(){}},FormData:class{}};
+    MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},IntersectionObserver:class{observe(){}unobserve(){}disconnect(){}},FormData:class{}};
   box.window=box.self=box;
   box.webkit={messageHandlers:{pill:{postMessage:m=>box.sent.push(m)}}};
   vm.createContext(box);vm.runInContext(script(on),box,{filename:"joined Pill scripts"});
