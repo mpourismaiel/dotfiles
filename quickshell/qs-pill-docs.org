@@ -152,6 +152,31 @@ panes, cards and Ribbon keep their place below whatever is open. A page that
 opens dismisses the native pane, and the reverse. =webHidden= hides the bar for
 capture, the voice recorder, the power question and fullscreen.
 
+*Satellites.* The loose pills of =OrbitRest= and =OrbitDock= are a bar in =pill-ui=, not a
+theme, so they go with every theme and mix with every bar. Their colours are fixed,
+as in the native bar. The page sends one place for each pill, so a click in a gap
+reaches the app below. Each place goes up to the edge of the screen. A gap can open
+under a pointer that lies still. That one gap counts as part of the bar until the
+pointer moves, or the bar would fold and open for ever. =Apps= is an extra key: the
+native bar has the launcher only in Tools.
+
+*One Tools page.* The web Tools page holds every tool, and each tool leads back to it.
+=orbitClose= does the same for a native pane: =webReturns= opens the web page that led
+there, unless the native parent pane itself was open. The launcher tile and button go
+through =webTakes=, so there is one launcher. Without =--web= nothing of this runs.
+
+*Motion.* The bar moves only when its shape changes. A page below it or a new count
+patches the keys in place, so a key keeps the pointer, the press and the keyboard. The
+old bar or page fades as a copy that takes no clicks, and turning back halfway starts
+from what is on screen. A bar that a click or a shortcut opened stays; one that opened
+under the pointer folds after 0.3 s. When the bar comes or goes under a pointer that
+lies still, nothing opens. "Reduce motion" goes to WebKit as =prefers-reduced-motion=.
+
+*Where clicks land.* The page says which places take the pointer, but its script can be
+busy for a second, as when Appearance draws its pictures. So the host cuts those
+places to the bar as soon as a page closes (=limit= in =webhost.py=). Before, a closed
+page could go on taking clicks. =test_motion.py= checks it with a script that is busy.
+
 *Keyboard.* KWin gives an =ON_DEMAND= layer surface the keyboard at once, so a
 hover opens the bar with =NONE=. When a page closes, the host says =released= and
 =restoreFocus()= runs, unless the action itself moves the focus. The KWin

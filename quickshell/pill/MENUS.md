@@ -39,7 +39,7 @@ The dispatch lives in `init.qml`:
 | 22 | orbitClock | OrbitClock.qml | Clock capsule |
 | 23 | orbitLater | NotificationHistory.qml | Later capsule |
 | 24 | orbitTray | OrbitTray.qml | Tray capsule |
-| 25 | orbitTools | OrbitTools.qml | Tools capsule |
+| 25 | orbitTools | OrbitTools.qml | Tools capsule. With `--web` the web Tools page takes its place, also for Back |
 
 Notes:
 - Right-clicking the clock or Satellites opens `AgendaMenu.qml` as a floating list outside the numbered panes.

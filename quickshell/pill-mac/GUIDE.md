@@ -22,6 +22,7 @@ A **bar** is the shape of the Pill around the notch. Pick one in **Tools → App
 | --- | --- | --- | --- |
 | Original | One wide bar with the time and the next thing | The dashboard: app icons, desktop dots and quick controls | Both sides, one panel |
 | Capsules (default) | Two capsules | Separate keys on both sides | Both sides |
+| Satellites | Loose pills: the next meeting, the time, alerts and saved ones | Three pills: paper, dark, paper. The same colours in every theme | Both sides |
 | Island | Hugs the notch | Grows down as one shape, and the page grows out of it | Close to the notch |
 | Line | A thin line: your day on the left, alerts or the next meeting on the right | A strip from edge to edge with your next meeting | Almost none when closed |
 | One side | One capsule on the right | Everything to the right | The menus on the left stay free |
@@ -54,7 +55,7 @@ Point at a closed bar to open it. Original opens with a click. Move away and it 
 | Clock | Daylight, your cities, today’s meetings and tasks |
 | Inbox and Later | Alerts and mail, and the alerts you saved |
 | Tray | Volume, brightness, Wi-Fi, Bluetooth, battery, microphone, privacy, capture and Focus |
-| Tools | Calendar, Agenda, Finance, Done, Clipboard, Emoji, Weather, Habits, Games, Studio, Memos and more |
+| Tools | Calendar, Agenda, Finance, Done, Clipboard, Emoji, Weather, Capture, Record, Studio, Voice, Memos, Habits, Games, Clocks, Devices, Shelf, Activity, Storage, Updates and Appearance |
 
 ## Themes
 
@@ -189,11 +190,11 @@ Copy the commented examples in [local.example.lua](hammerspoon/local.example.lua
 
 Optional merged PRs require Homebrew gh at /opt/homebrew/bin/gh, gh auth login and githubOwner matching the signed-in login. Only GitHub origins under projectRoots count. A failed or incomplete search reports unavailable.
 
-With keyboard focus on the dashboard, use arrows or Tab and Return. W opens Windows, A Agenda, C Calendar, F Finance, D Done, I Inbox, B Clipboard, P Appearance and T Tools. Appearance lets you edit four colors and reset to the selected theme.
+With keyboard focus on the dashboard, use arrows or Tab and Return. W opens Windows, A Agenda, C Calendar, F Finance, D Done, I Inbox, B Clipboard, P Appearance and T Tools, the page with every tool. Appearance lets you edit four colors and reset to the selected theme.
 
 - **Habits and Clocks** — Click a day to cycle through done, missed, frozen and blank. Add a time zone and move the slider to compare times. Live returns to now.
 - **Memos and Shelf** — Memos persist locally. Copy something first and choose Keep current clipboard for a temporary transfer. Shelf holds up to twelve items for fifteen minutes in memory. File references depend on the original files.
-- **Recording** — Tools → Capture → Record films the whole screen or an area you drag over, with the microphone or a webcam circle in its corner if you switch them on. The resting bar shows the time. Click it and press Stop, or press **⌃⌥⌘R**. Films are saved in Movies. macOS asks once for Screen Recording, Microphone and Camera. Setting: `recordKey`.
+- **Recording** — Tools → Record films the whole screen or an area you drag over, with the microphone or a webcam circle in its corner if you switch them on. The resting bar shows the time. Click it and press Stop, or press **⌃⌥⌘R**. Films are saved in Movies. macOS asks once for Screen Recording, Microphone and Camera. Setting: `recordKey`.
 - **Capture and Studio** — Choose Review region, drag across the desired area on the display under the pointer and release. Escape or right-click cancels. The selection opens on a fresh Studio page without changing the clipboard. Paste a copied image in Studio, draw, Shift-drag to crop and save a PNG in Pictures. Undo retains up to 64 snapshots per page. Save all pages replaces the local Studio snapshot in ~/Library/Application Support/Pill/studio.json. Append saved pages restores a copy without undo history. Save before reloading.
 - **Voice** — On Apple Silicon install whisper-cpp and sox with Homebrew. Place the multilingual whisper.cpp base model in ~/Library/Application Support/Pill/ggml-base.bin. Allow microphone access when recording. Stop transcribes locally and puts text on the clipboard. Edit the text, then save it as a task for today, as a note on the meeting that is on or was last, or as a memo. A meeting's notes show on its page in Calendar. Discard removes the displayed transcript only. Clipboard history may retain a copy.
 - **Devices and Activity** — Select input/output, mute supported devices or use media keys. Choose Music or Spotify for track information and direct controls when the app is running. Automation permission may be required. Supported primary displays also expose a brightness slider. Refresh Activity to see running developer tools and open existing compilation or Agent Shell buffers in the linked Emacs workspace. A 30-second check watches existing buffers for blocked or ready agents and build stops. Short transitions between checks can be missed.

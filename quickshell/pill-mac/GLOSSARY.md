@@ -32,7 +32,7 @@ _Avoid_: easter egg
 
 **Mark** — A theme's small symbol that peeks out of a tile under the pointer.
 
-**Bar** — The shape of the Pill around the notch and how it uses the top of the screen. It has an open and a closed form, chosen separately, and is independent of the theme. The bars are Original, Capsules, Island, Line, One side, Beads, Fan and the Objects.
+**Bar** — The shape of the Pill around the notch and how it uses the top of the screen. It has an open and a closed form, chosen separately, and is independent of the theme. The bars are Original, Capsules, Satellites, Island, Line, One side, Beads, Fan and the Objects.
 _Avoid_: layout, dock
 
 **Object** — A bar drawn as one thing that passes through the notch, such as the Dragonslayer or Venom. Open, it is the same thing made longer, with the keys on it.
@@ -42,7 +42,10 @@ _Avoid_: icon, character bar
 _Avoid_: set, bundle, skin
 
 **Capsules** — The bar made of separate keys on both sides of the notch.
-_Avoid_: Orbit (that is a theme), satellites
+_Avoid_: Orbit (that is a theme), satellites (another bar)
+
+**Satellites** — The bar made of loose pills with open gaps between them. At rest there is one for each thing to say. It keeps its own colours in every theme.
+_Avoid_: capsules, Orbit
 
 **Dashboard** — The open form of the Original bar: one panel around the notch.
 

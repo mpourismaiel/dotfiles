@@ -65,6 +65,12 @@ times within five minutes, the native bar comes back by itself and a card says w
   KWin bridge, the settings and every action. `webhost.py` only draws and reports clicks.
 - **Web pages:** home, launcher, windows, clock, agenda, calendar, inbox, later, tray,
   Wi-Fi, Bluetooth, clipboard, Done, weather, memos, devices and Appearance.
+- **Satellites**, the loose pills of the native bar: **Tools → Appearance**, the first card
+  under your theme. The Bar tab has it too, and can mix it with another bar. It works with
+  every theme and keeps its own colours. At rest it shows the next meeting, the time, alerts
+  and saved ones, and a shared screen or camera. The gaps let clicks through.
+- **Tools** is one page with every tool. ‹ Tools leads back to it from each of them, and so
+  does Back in a native pane that it opened. The launcher finds the shared tools by name.
 - **Native panes, below the web bar:** settings, finance, habits, games, emoji, updates,
   voice, disk, whiteboard, capture, status icons, LAN and VPN, per-app volume, replies.
   Notification cards and Ribbon are native too.
@@ -80,6 +86,8 @@ times within five minutes, the native bar comes back by itself and a card says w
   reads the other's.
 - Themes, tasks and memos made on the pages are in `web.json` in the shell's state folder.
   Weather asks Open-Meteo only after you opened it once, and sends only a city.
+
+**Reduce motion** in Settings → Appearance also stills the web pages.
 
 `../tests/web/rig.sh` tests all of this in a private KWin (see `../tests/web/README.md`).
 

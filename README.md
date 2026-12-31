@@ -68,7 +68,7 @@ There's also [`quickshell/emaqs`](quickshell/emaqs/README.md), a small bottom-ed
 
 ## The pill on a Mac 👉 [`quickshell/pill-mac`](quickshell/pill-mac)
 
-A pill for the MacBook notch, inspired by the one above. It is its own thing in Lua and WebKit, runs in [Hammerspoon](https://www.hammerspoon.org/) and needs macOS, not Quickshell. It has 17 bars, 29 themes and many of the same panels. See [its README](quickshell/pill-mac/README.md) for pictures and how to install it.
+A pill for the MacBook notch, inspired by the one above. It is its own thing in Lua and WebKit, runs in [Hammerspoon](https://www.hammerspoon.org/) and needs macOS, not Quickshell. It has 18 bars, 29 themes and many of the same panels. See [its README](quickshell/pill-mac/README.md) for pictures and how to install it.
 
 ## Foxfold 👉 [`ainurdev/foxfold`](https://github.com/ainurdev/foxfold)
 

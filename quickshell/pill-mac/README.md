@@ -8,7 +8,7 @@ It was inspired by the [Quickshell pill](../pill) in this repo and borrows its i
 
 ## What you get
 
-- **17 bars** — the shape around the notch, closed and open. Ten are one object that goes into the notch on the left and comes out on the right.
+- **18 bars** — the shape around the notch, closed and open. Ten are one object that goes into the notch on the left and comes out on the right.
 - **29 themes** — type, shape, material and pictures for every page. Many react to your day: battery, alerts, tasks, the next meeting.
 - **Pages** — clock and cities, agenda, calendar (Gregorian and Jalali), finance, inbox, windows and desktops, weather, launcher, emoji, clipboard history, habits, games, screenshots, recording, voice notes and a report of your Git work.
 - **Deck** — a card at the bottom of the screen with every desktop and what is open on it.

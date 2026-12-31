@@ -6,7 +6,10 @@
 OUT=/tmp/pill sh rig.sh test_shell.py              # the real pill: run-pill.sh --web, qs, KWin, PipeWire, Emacs
 OUT=/tmp/pill sh rig.sh test_host.py               # the window alone: pointer, keyboard, limits, crashes
 OUT=/tmp/pill sh rig.sh test_saves.py              # tasks, meetings and memos stay, however fast they are made
-OUT=/tmp/pill sh rig.sh test_launcher.py           # favorites, pins and the app menu, with made-up apps
+OUT=/tmp/pill sh rig.sh test_launcher.py [satellites]  # favorites, pins and the app menu, with made-up apps
+OUT=/tmp/pill sh rig.sh test_satellites.py [notch] # the Satellites bar: picking it, each pill, open gaps, pin, privacy
+OUT=/tmp/pill sh rig.sh test_motion.py [film]      # opening, folding, turning back, page to page, less motion
+OUT=/tmp/pill sh rig.sh test_tools.py              # the one Tools page, and Back from the native panes behind it
 OUT=/tmp/pill sh rig.sh test_native.py             # the native launcher alone: quick changes to favorites and pins stay
 OUT=/tmp/pill OUTPUTS=2 sh rig.sh test_screens.py  # two monitors, and one that goes away
 OUT=/tmp/pill sh rig.sh test_bars.py [notch]       # every bar, open and closed, without or with a camera
@@ -15,7 +18,7 @@ OUT=/tmp/pill sh rig.sh test_memory.py 200         # memory, idle CPU and frames
 OUT=/tmp/pill sh rig.sh test_screenshots.py        # ../../screenshots/check.sh, away from the running desktop
 ```
 
-Pictures and logs land in `OUT`. Use a new folder for each run. `SCALE=1.5` and `SIZE=2880x1800` change the screen.
+Pictures and logs land in `OUT`. Use a new folder for each run. `SCALE=1.5` and `SIZE=2880x1800` change the screen. `SIZE=1024x600` shows the bars without words.
 
 `test_shell.py` installs a copy with `copy-pill.sh`, as `deploy.sh` does, and replaces only what needs an account or hardware: the calendar cache, and NetworkManager, BlueZ, UPower and brightness (`fakes.py`). `probe.py` is `webhost.py` with a socket to look into the page. It is only for these tests and is never copied to a config.
 
