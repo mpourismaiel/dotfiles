@@ -70,7 +70,7 @@ OPTIONAL_PKGS=(
     gpu-screen-recorder   # screen recording
     hledger git           # finance menu + its git-backed journals
     emacs                 # org-agenda / deadlines (needs a running emacs daemon)
-    webkit2gtk-4.1 gtk-layer-shell   # the shared web pill (run-pill.sh --web)
+    webkit2gtk-4.1 gtk-layer-shell   # the shared web pill (run-pill.sh --web), with python-gobject from above
 )
 
 say "Installing core packages from the official repos"
