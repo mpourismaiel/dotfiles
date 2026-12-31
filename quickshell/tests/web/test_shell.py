@@ -2,7 +2,7 @@
 """The whole Pill as a person starts it: a copy as deploy.sh makes it, run-pill.sh --web,
 the real qs and its bridges, real KWin, cliphist, PipeWire and Emacs, all in a private
 KWin with an empty home. Wi-Fi, Bluetooth, battery and brightness are pretended by fakes.py."""
-import glob
+import glob, http.server
 from shell import *
 TODAY = time.strftime("%Y-%m-%d"); IN = lambda h: time.strftime("%H:%M", time.localtime(time.time() + h * 3600))
 def press(label, tag="button"):
@@ -24,6 +24,18 @@ put(HOME + "/.cache/quickshell-pill/gcal-events.json", json.dumps({"events": [{"
 put(PILL + "/gcalbridge.py", "import sys\nprint(open(%r).read() if sys.argv[1] in ('read', 'fetch') else '[]')\n" % (HOME + "/.cache/quickshell-pill/gcal-events.json"))
 put(HOME + "/org/house.org", f"* TODO Paint the fence\nDEADLINE: <{TODAY}>\n* TODO Call the plumber\nDEADLINE: <{TODAY}>\n")
 put(HOME + "/.emacs.d/init.el", "(setq org-agenda-files '(\"~/org\") org-log-done nil make-backup-files nil)\n")
+put(HOME + "/bin/spectacle", "#!/bin/sh\necho spectacle >> /out/launched.log\nexit 1\n", 0o755)
+weather_log = []
+class Sky(http.server.BaseHTTPRequestHandler):
+    def do_GET(s):
+        weather_log.append(s.path); d = [time.strftime("%Y-%m-%d", time.localtime(time.time() + i * 86400)) for i in range(5)]
+        body = json.dumps({"results": [{"name": "Lisbon", "latitude": 38.72, "longitude": -9.14, "timezone": "Europe/Lisbon"}]} if s.path.startswith("/city") else {"timezone": "Europe/Lisbon",
+            "current": {"time": d[0] + "T10:00", "temperature_2m": 21, "apparent_temperature": 20, "relative_humidity_2m": 50, "weather_code": 1, "wind_speed_10m": 9},
+            "daily": {"time": d, "sunrise": [x + "T07:50" for x in d], "sunset": [x + "T17:20" for x in d], "temperature_2m_max": [22] * 5, "temperature_2m_min": [12] * 5, "weather_code": [1] * 5}}).encode()
+        s.send_response(200); s.end_headers(); s.wfile.write(body)
+    def log_message(s, *a): pass
+sky = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Sky); threading.Thread(target=sky.serve_forever, daemon=True).start()
+os.environ.update(PILL_CITY_URL=f"http://127.0.0.1:{sky.server_port}/city", PILL_FORECAST_URL=f"http://127.0.0.1:{sky.server_port}/forecast")
 put(HOME + "/bin/krunner", "#!/bin/sh\necho krunner >> /out/launched.log\n", 0o755); put(HOME + "/bin/xdg-open", "#!/bin/sh\necho \"open $1\" >> /out/launched.log\n", 0o755)
 for name in ("Paper", "Pencil"): put(HOME + f"/.local/share/applications/{name.lower()}.desktop", f"[Desktop Entry]\nType=Application\nName={name}\nExec={HOME}/bin/{name.lower()} %U\nIcon=accessories-text-editor\n"); put(HOME + f"/bin/{name.lower()}", f"#!/bin/sh\necho {name.lower()} $# >> /out/launched.log\n", 0o755)
 def git(*a): run("git", "-C", HOME + "/work/shed", "-c", "user.name=Demo", "-c", "user.email=demo@example.com", *a)
@@ -102,6 +114,9 @@ ipc("quiet"); check("quiet shows on the bar", wait(lambda: js("data.focus?.kind"
 # ---- what is kept ----
 js("send('look',Object.keys(looks).find(l=>l!==look));send('save',[{kind:'task',title:'Buy paint',date:'%s'}]);0" % TODAY); time.sleep(1); go("idle"); kept = json.load(open(os.path.dirname(path) + "/web.json")); check("choices and tasks are saved", kept["entries"][0]["title"] == "Buy paint" and kept["prefs"], kept)
 check("Weather asked nobody", not procs("weatherbridge.py") and kept["weather"] is False)
+# A made-up forecast from this room; there is no network here.
+js("send('open','weather');0"); check("opened, it asks for the city of the time zone", wait(lambda: "Lisbon" in text() and "21°" in text(), 12), text()); check("and only that", all("latitude=38.7" in l or "name=Lisbon" in l for l in weather_log), weather_log); shot("09-weather", (460, 0, 1460, 620))
+js("send('capture');0"); check("Capture takes a screenshot", wait(lambda: "spectacle" in launched(), 6), launched()); time.sleep(2); fi.key(ESC); fi.key(ESC); time.sleep(1); check("and the bar comes back after it", wait(lambda: not state()["hidden"], 5))
 marker = js("window.__old=1")
 os.utime(PILL + "/Theme.qml"); put(PILL + "/Theme.qml", open(PILL + "/Theme.qml").read() + "\n"); check("a reload keeps one web pill", wait(lambda: state().get("ready") and js("window.__old??0") == 0, 25) and len(procs("tests/web/probe.py")) == 1, procs("tests/web/probe.py")); time.sleep(2); check("with the saved task", js("entries[0]?.title") == "Buy paint")
 
