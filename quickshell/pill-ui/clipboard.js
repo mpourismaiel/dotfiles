@@ -18,7 +18,7 @@ const clipLine=c=>c.text.replace(/\s+/g," ").trim();
 const clipWhen=at=>{const d=new Date(at*1000),t=pad(d.getHours())+":"+pad(d.getMinutes());return key(d)===key(new Date())?t:fmt(d,false,{day:"numeric",month:"short"})+" "+t};
 function clipboardPage(){
   if(!data.capture)return "<h2>Clipboard history is off</h2>"+esc(words.clipboardOff);
-  return '<div class="row clipTop"><input id="search" autocomplete="off" spellcheck="false" placeholder="Search history" aria-label="Search history" value="'+esc(clipQuery)+'">'+go("Memos","tools")+
+  return '<div class="row clipTop"><input id="search" autocomplete="off" spellcheck="false" placeholder="Search history" aria-label="Search history" value="'+esc(clipQuery)+'">'+btn("Memos","toolOpen","Memos")+
     '<span id="clipTools"></span></div><div id="clipRows"></div><div id="clipPeek"></div>';
 }
 function clipOpened(){clips=[];clipState={};clipQuery="";clipIndex=-1;clipPicked=false}

@@ -5,6 +5,10 @@ html{--slab:calc(16px*var(--round))}
 #dock :is(.plain,.bead).soon,#dock .hang.soon span{color:var(--red)}
 #dock .both.soon{color:var(--bg)}
 
+/* What a bar or a page leaves on screen while it fades, see leaveBar and leavePage. */
+.leaving,.leaving *{pointer-events:none!important}
+main.leaving{position:fixed;margin:0!important;z-index:-1}
+
 /* Bar chooser in Appearance */
 .shelf.shelfList p{margin:7px 2px 0;font:12.5px/1.45 var(--sans);color:var(--dim)}
 .bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -12,6 +16,51 @@ html{--slab:calc(16px*var(--round))}
 .bars button.active{color:var(--ink);background:var(--tile);outline:2px solid var(--red);outline-offset:-1px}
 .bars .barSketch{display:block;width:100%;height:auto;fill:var(--red);stroke:none;margin-bottom:7px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .bars .camera{fill:#000}
+
+/* SATELLITES: the Pill as it was. Loose pills in their own colours, whatever the theme,
+   dark and against the edge at rest, paper and one dark one when open. Themes style #dock,
+   so the name is there twice to come after all of them. */
+#dock#dock.satellites{
+  --paper:#fbfbfa;--paper-ink:#212427;--paper-over:#e9e8e5;--night:#17191d;--night-over:#383a3f;--amber:#ffbb7c;
+  align-items:start;
+}
+#dock#dock.satellites .wing{height:100%;padding:0;gap:4px;align-items:flex-start}
+#dock#dock.satellites .wing:first-child{padding-right:6px}
+#dock#dock.satellites .wing:last-child{padding-left:6px}
+#dock#dock.satellites :is(button,span,b,em){font:600 13px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;text-shadow:none}
+#dock#dock.satellites button{position:relative;flex:none;border:0;box-shadow:none;clip-path:none;opacity:1}
+#dock#dock.satellites button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+#dock#dock.satellites .sat{height:24px;padding:0 12px;gap:4px;font-size:14px;color:#fafafa;background:#303137;border-radius:0 0 12px 12px;transform-origin:50% 0}
+#dock#dock.satellites .sat:hover{background:#43454c}
+#dock#dock.satellites .sat svg{width:15px;height:15px}
+#dock#dock.satellites .sat.clock{font:15px/1 DM,serif;background:#19191b}
+#dock#dock.satellites .sat.clock::before{content:none}
+#dock#dock.satellites .sat.clock:hover{background:#2b2b2e}
+#dock#dock.satellites .sat.meeting{color:#ffd09b;background:#413124}
+#dock#dock.satellites .sat.meeting:hover{background:#574230}
+#dock#dock.satellites .sat .kept{display:flex;align-items:center;gap:4px;font-size:14px;color:#ffd09b}
+#dock#dock.satellites .sat [data-i=Cast]{color:#ff9083}
+#dock#dock.satellites .sat [data-i=Webcam]{color:#65d884}
+#dock#dock.satellites.open .wing{padding-top:9px;gap:6px}
+#dock#dock.satellites .sats{display:flex;align-items:center;gap:1px;height:41px;padding:4px;flex:none;color:var(--paper-ink);background:var(--paper);border-radius:21px;--over:var(--paper-over);--on:#222323}
+#dock#dock.satellites .sats.night{color:#fff;background:var(--night);--over:var(--night-over);--on:var(--night-over)}
+#dock#dock.satellites .sats button{height:33px;padding:0 12px;gap:8px;color:inherit;background:transparent;border-radius:17px}
+/* Each key reaches the edge of the screen, so throwing the pointer up still hits it. */
+#dock#dock.satellites .sats button::before{content:"";position:absolute;inset:-13px 0 -4px}
+#dock#dock.satellites .sats button:hover{background:var(--over)}
+#dock#dock.satellites .sats button.on{color:#fff;background:var(--on)}
+#dock#dock.satellites .sats button :is(span,b,em){color:inherit!important}
+#dock#dock.satellites .sats svg{width:18px;height:18px}
+#dock#dock.satellites .sats b{font:19px/1 DM,serif}
+#dock#dock.satellites .sats em{min-width:0;padding:0;background:none!important;border-radius:0}
+#dock#dock.satellites .sats :is([data-value=later] svg,.on svg){color:var(--amber)}
+#dock#dock.satellites .sats [data-value=later] em{color:var(--amber)!important}
+#dock#dock.satellites .sats .pin{width:33px;padding:0}
+#dock#dock.satellites .sats .pin:not(.on) svg{rotate:35deg}
+#dock#dock.satellites .who{display:flex;gap:2px}
+#dock#dock.satellites .who img{width:16px;height:16px;border-radius:4px}
+#dock#dock.satellites.short .sats button{padding:0 9px}
+#dock#dock.satellites.short .sats .clock{gap:0}
 
 /* ISLAND: one shape around the notch that the page grows out of. */
 #dock.island{background:var(--bg);border-radius:0 0 var(--slab) var(--slab);color:var(--ink)}
@@ -140,12 +189,17 @@ canvas.forged{position:absolute;top:0;left:50%;transform:translateX(-50%);z-inde
 .bars canvas.barSketch{height:auto;margin:0;padding:0}
 .bars button:has(canvas){background:linear-gradient(160deg,#6b7b8b,#3c4753);color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:5px;min-height:74px;text-shadow:0 1px 2px #0009}
 .bars button:has(canvas):hover{color:#fff}.bars button:has(canvas).active{background:linear-gradient(160deg,#6b7b8b,#3c4753);color:#fff}
+.bars.barPick{grid-template-columns:none}
+.bars.barPick button{display:flex;align-items:center;gap:12px;padding:9px 12px;text-align:left}
+.bars.barPick .barSketch{width:120px;margin:0;border-radius:6px}
+.bars.barPick span{flex:1;font:12.5px/17px var(--sans);color:var(--dim);white-space:normal}
+.bars.barPick strong{display:block;color:var(--ink)}
 .barList .bars{grid-template-columns:repeat(3,minmax(0,1fr))}
 
 /* Each bar opens in its own way, in about a third of a second. */
 @media (prefers-reduced-motion:no-preference){
-  #dock.entering.capsules.open .wing:first-child,#dock.entering.capsules.rest .wing:first-child{animation:from-notch .285s cubic-bezier(.22,.7,.2,1) backwards;--from:26px}
-  #dock.entering.capsules .wing:last-child{animation:from-notch .285s cubic-bezier(.22,.7,.2,1) backwards;--from:-26px}
+  :root:not([data-camera=none]) #dock.entering.capsules .wing:first-child{animation:from-notch .285s cubic-bezier(.22,.7,.2,1) backwards;--from:26px}
+  :root:not([data-camera=none]) #dock.entering.capsules .wing:last-child{animation:from-notch .285s cubic-bezier(.22,.7,.2,1) backwards;--from:-26px}
   #dock.entering.island.open:not(.paged){animation:unfold .32s cubic-bezier(.2,1.25,.4,1)}
   #dock.entering.island .keys button{animation:hop .26s calc(60ms + var(--n,0)*22ms) cubic-bezier(.3,1.5,.5,1) backwards}
   #dock.entering.line.open{animation:widen .3s cubic-bezier(.2,.8,.2,1)}
@@ -166,7 +220,7 @@ canvas.forged{position:absolute;top:0;left:50%;transform:translateX(-50%);z-inde
 #dock :is(.keys,.wing)>:nth-child(2){--n:1}#dock :is(.keys,.wing)>:nth-child(3){--n:2}#dock :is(.keys,.wing)>:nth-child(4){--n:3}
 #dock .keys>:nth-child(5){--n:4}#dock .keys>:nth-child(6){--n:5}#dock .keys>:nth-child(7){--n:6}
 #dock.beads .wing:first-child{--from:40px}#dock.beads .wing:last-child{--from:-40px}
-@keyframes from-notch{from{opacity:0;transform:translateX(var(--from))}}
+@keyframes from-notch{from{transform:translateX(var(--from))}}
 @keyframes thrust{from{translate:-34px 0}}
 @keyframes ignite{from{clip-path:inset(-20px 100% -20px 0)}to{clip-path:inset(-20px -20px -20px 0)}}
 @keyframes glint{from{opacity:.55;transform:translateX(0)}to{opacity:0;transform:translateX(300px)}}
@@ -224,5 +278,10 @@ canvas.forged{position:absolute;top:0;left:50%;transform:translateX(-50%);z-inde
 [data-camera=none] #dock.capsules{width:max-content!important;grid-template-columns:auto auto!important;gap:0;overflow:hidden;background:var(--deep);border-radius:0 0 calc(15px*var(--round)) calc(15px*var(--round));box-shadow:inset 0 0 0 1px var(--rule)}
 [data-camera=none] #dock.capsules .wing{grid-column:auto!important;padding:0!important;gap:0}
 [data-camera=none] #dock.capsules .capsule{border-radius:0;box-shadow:none;background:none;color:var(--deep-ink);max-height:none}
+:root:not([data-camera=none]) #dock#dock.satellites .sats button:not(.pin){padding:0 10px}
+[data-camera=none] #dock#dock.satellites{display:flex;gap:4px;width:max-content!important}
+[data-camera=none] #dock#dock.satellites.open{gap:6px}
+[data-camera=none] #dock#dock.satellites .wing{padding-left:0;padding-right:0}
+[data-camera=none] #dock#dock.satellites .wing:empty{display:none}
 [data-camera=none] #dock.fan .hang{align-items:center;padding:0 16px}
 [data-camera=none] #dock.fan .heart{top:12px}

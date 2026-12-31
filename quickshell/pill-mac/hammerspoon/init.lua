@@ -236,7 +236,7 @@ function show(name)
     -- Only the built-in display has a camera to keep clear.
     local id=name=="idle" and picked.closed or picked.open
     local shape=bars[id]
-    local camera = config.cameraWidth or ((screen:name() or ""):find("Built%-in") or id~="capsules") and ui.camera or 12
+    local camera = config.cameraWidth or ((screen:name() or ""):find("Built%-in") or id~="capsules" and id~="satellites") and ui.camera or 12
     geometry=ui.geometry({page=name,bar=id,look=picked.look,screen=f,height=bar,camera=camera})
     geometry.bar,geometry.center=id,f.x+f.w/2
     width,height=geometry.width,geometry.height

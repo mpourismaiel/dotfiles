@@ -106,6 +106,11 @@ function draw(word){
     const html=run(`[root.innerHTML,p=>p].slice(0,1).concat(["section","#code","#places","#clipRows","#clipPeek","#launchRows","footer"].map(s=>root.querySelector(s).innerHTML),document.querySelector("#code").innerHTML,dock.innerHTML).filter(s=>typeof s==="string").join("")`);
     out[layout+" "+name]=html;
   }
+  for(const p of ["idle","home"]){
+    box.next=p;
+    run(`update({...state,page:next,layout:"capsules",bar:"satellites",live:x("Recording")})`);
+    out["satellites "+p]=run("dock.innerHTML");
+  }
   return out;
 }
 const kind="plain",odd=` "a='b' <i c=d>&amp; \`e\` </button>`;

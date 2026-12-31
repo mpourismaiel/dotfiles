@@ -9,6 +9,7 @@ stdin   {"start": {prefs}, "screen": {name,x,y,width,height}}   always first
         {"set": {key: value}}      data for the pages, merged with what is there
         {"call": name, "data": x}  one of webui.CALLS
         {"show": page} {"toggle": page}, with "keys": false to leave the keyboard alone
+        {"still": true|false}      less motion, also when the desktop has it on
         {"screen": {...}} {"hide": true|false} {"apps": {path: icon}} {"quit": true}
 stdout  {"event": "up", "bar": h} {"event": "page", "page": p, "bottom": y} {"event": "prefs", ...}
         {"event": "action", "action": a, "value": v, "control": c}
@@ -99,7 +100,8 @@ class Host:
         self.picked, self.pinned = webui.Picked(self.ui, prefs), prefs.get("pinned") is True
         self.pictures, self.apps, self.state = Pictures(), {}, {}
         self.page, self.ready, self.hidden, self.inside = "idle", False, False, False
-        self.hovering = self.hover_open = False
+        self.hovering = self.stay = self.stilled = False
+        self.pointer = self.rested = self.bridge = None  # where it is, where it lies still, the gap it lies in
         self.hang, self.surface, self.crashed = 0, 0, []
         self.timers, self.told = {}, None
         self.window()
@@ -176,10 +178,48 @@ class Host:
 
     def region(self, rects):
         self.rects = rects
+        self.shape()
+
+    def shape(self):
+        """Take the pointer in these places only. It may already lie where a gap opened under
+        it: that gap counts until it moves, or the bar would close and open for ever."""
+        self.bridge, self.shaped = self.gap(), time.monotonic()
+        rects = self.limit(self.rects) + ([self.bridge] if self.bridge else [])
         if self.win.get_window():
             # An empty region would mean the whole window to GTK, so take one pixel's worth of nothing.
             shape = cairo.Region([cairo.RectangleInt(*r) for r in rects] or [cairo.RectangleInt(-1, -1, 1, 1)])
             self.win.input_shape_combine_region(shape)
+            self.win.queue_draw()  # It goes out with the next picture. Without one the old region would stay.
+
+    def limit(self, rects):
+        """No more than the bar while no page is open. The page's script can be busy for a second
+        and send late, and until then the place of a closed page would swallow every click."""
+        if self.page not in ("idle", "home"):
+            return rects
+        g = self.geometry()[1]
+        wide = g["dock"]["w"] + 80 if g.get("dock") else g["width"]  # The words of a bar may need a little more.
+        x = g["dock"]["x"] - 40 if g.get("dock") else (self.area[0] - wide) / 2
+        out = []
+        for r in rects:
+            left, right = max(r[0], int(x)), min(r[0] + r[2], int(x + wide))
+            high = min(r[1] + r[3], int(g["height"])) - r[1]
+            if right > left and high > 0:
+                out.append([left, r[1], right - left, high])
+        return out
+
+    def gap(self):
+        if not (self.pointer and self.inside and self.page == "home" and not self.stay):
+            return None
+        x, y = self.pointer
+        rects = self.limit(self.rects)
+        if any(r[0] <= x < r[0] + r[2] and r[1] <= y < r[1] + r[3] for r in rects):
+            return None
+        left = [r for r in rects if r[0] + r[2] <= x and y < r[1] + r[3]]
+        right = [r for r in rects if r[0] > x and y < r[1] + r[3]]
+        if not left or not right:
+            return None
+        start, end = max(r[0] + r[2] for r in left), min(r[0] for r in right)
+        return [start, 0, end - start, min(left[0][1] + left[0][3], right[0][1] + right[0][3])]
 
     def keys(self, on):
         mode = GtkLayerShell.KeyboardMode
@@ -240,6 +280,7 @@ class Host:
         view.connect("notify::is-web-process-responsive", self.answers)
         # GTK keeps a tooltip up after the page replaced the button under it.
         view.connect("notify::has-tooltip", lambda v, _: v.get_has_tooltip() and v.set_has_tooltip(False))
+        view.connect("motion-notify-event", self.moved)
         view.connect("button-press-event", lambda *_: (self.page != "idle" and self.keys(True), False)[1])
         self.loading = True
         self.win.add(view)
@@ -297,8 +338,13 @@ class Host:
             return
         if name == "idle" and self.pinned and self.picked.open not in NO_PIN:
             name = "home"
-        old, self.page, self.hover_open = self.page, name, False
+        old, self.page = self.page, name
+        # A bar that a click or a shortcut opened stays. One that opened under the pointer, or
+        # that a page left behind, folds when the pointer leaves it.
+        if old == "idle":
+            self.stay = name == "home" and not self.hovering
         _, g = self.geometry()
+        self.shape()
         self.grow(int(g["height"]) + (self.hang if name == "idle" else MARGIN))
         # KWin gives an ON_DEMAND surface the keyboard at once, so a hover must not ask for it.
         had = self.win.is_active()
@@ -364,8 +410,9 @@ class Host:
             if value["h"] != self.hang:
                 self.hang = value["h"]
                 if self.page == "idle":
-                    self.grow(BAR + self.hang)
-                    self.tell(BAR)
+                    high = int(self.geometry()[1]["height"])
+                    self.grow(high + self.hang)
+                    self.tell(high)
         elif action == "open":
             if value in webui.NATIVE_PAGES:
                 self.show("idle")
@@ -374,6 +421,7 @@ class Host:
                 self.show(value)
         elif action == "pin":
             self.pinned = not self.pinned
+            self.stay = False
             self.prefs()
         elif action == "launcherIcons":
             self.call("launcherArt", {p: self.pictures.get(self.apps[p]) for p in value if p in self.apps})
@@ -387,23 +435,44 @@ class Host:
         self.show(self.page)
 
     # ---- pointer and keyboard ----
-    def enter(self, *_):
-        self.inside = True
+    def enter(self, _, event):
+        self.inside, before, self.pointer = True, self.pointer, (event.x, event.y)
+        # The bar just came or went under a pointer that lies still. Nobody asked for anything.
+        if before and self.near(before) and time.monotonic() - self.shaped < .25:
+            self.rested = before
+        else:
+            self.rested = None
+            self.hover()
 
+    def near(self, place):
+        return abs(self.pointer[0] - place[0]) < 2 and abs(self.pointer[1] - place[1]) < 2
+
+    def moved(self, _, event):
+        self.pointer = (event.x, event.y)
+        if self.rested and not self.near(self.rested):
+            self.rested = None
+            self.hover()
+        if self.bridge and not self.bridge[0] <= event.x < self.bridge[0] + self.bridge[2]:
+            self.shape()
+        return False
+
+    def hover(self):
         def go():
             if self.inside and self.page == "idle" and self.ready:
                 self.hovering = True
                 self.show("home")
-                self.hovering, self.hover_open = False, True
+                self.hovering = False
         self.after("hover", int(self.ui.hover["open"] * 1000), go)
 
     def leave(self, _, event):
         if event.detail == Gdk.NotifyType.INFERIOR:
             return
         self.inside = False
+        if self.bridge:
+            self.shape()
 
         def go():
-            if not self.inside and self.page == "home" and self.hover_open and not self.pinned:
+            if not self.inside and self.page == "home" and not self.stay and not self.pinned:
                 self.show("idle")
         self.after("hover", int(self.ui.hover["close"] * 1000), go)
 
@@ -427,6 +496,8 @@ class Host:
             if said["call"] == "historyRows":
                 data = {**data, "rows": [{**r, "image": self.pictures.get(r["image"], 640, 360)} if r.get("image") else r for r in data["rows"]]}
             self.call(said["call"], data)
+        if isinstance(said.get("still"), bool):
+            self.still(said["still"])
         if "hide" in said:
             self.hide(said["hide"] is True)
         page = said.get("toggle", said.get("show"))
@@ -435,10 +506,21 @@ class Host:
         if said.get("quit"):
             Gtk.main_quit()
 
+    def still(self, on):
+        """WebKit reads this setting as prefers-reduced-motion."""
+        settings = Gtk.Settings.get_default()
+        if on:
+            settings.set_property("gtk-enable-animations", False)
+        elif self.stilled:
+            settings.reset_property("gtk-enable-animations")
+        self.stilled = on
+
     def hide(self, on):
         if on == self.hidden:
             return
         self.hidden = on
+        self.inside, self.pointer, self.rested = False, None, None
+        self.stop("hover")
         if on:
             self.show("idle")
             self.win.hide()

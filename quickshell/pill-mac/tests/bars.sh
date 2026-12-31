@@ -27,7 +27,7 @@ restore() {
 }
 trap restore EXIT
 js 'window.thrown=[];window.onerror=(m,f,l)=>{thrown.push(data.bar+": "+m+" line "+l)};1' >/dev/null
-for bar in original capsules island line side beads fan sword lightblade racer koobideh slinger ink blackhole blast katana nichirin; do
+for bar in original capsules satellites island line side beads fan sword lightblade racer koobideh slinger ink blackhole blast katana nichirin; do
     move 0 500
     js "send('layout','$bar');1" >/dev/null; h 'pill.show("idle")' >/dev/null; sleep .9
     want "$bar rests" "$(js 'data.page+" "+data.bar')" "idle $bar"; picture "$bar-closed"

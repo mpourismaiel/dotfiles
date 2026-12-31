@@ -3,7 +3,7 @@
 const pages=["idle","home","launcher","launcher&q=calen","launcher&q=12*(3%2B4)","clock","tray","menu","appearance","inbox","windows",
   "weather","agenda","emoji","done","finance","calendar","clipboard","tools&tool=Habits","tools&tool=Games","tools&tool=Clocks",
   "tray&net=wifi&ask=1","tray&net=bluetooth","tray&net=bluetooth&deny=1","tools&tool=Capture","tools&tool=Capture&rec=1","tools&tool=Voice","idle&rec=1","tools&tool=Devices","home&bar=original","idle&bar=original","home&short=1",
-  ...["island","line","side","beads","fan"].flatMap(b=>["idle","home","tray"].map(p=>p+"&bar="+b)),...["sword","lightblade","racer","koobideh","slinger","ink","blackhole","blast","katana","nichirin"].flatMap(b=>["idle","home","tray","home&short=1"].map(p=>p+"&bar="+b)),"home&bar=line&short=1","home&bar=side&short=1"];
+  ...["satellites","island","line","side","beads","fan"].flatMap(b=>["idle","home","tray"].map(p=>p+"&bar="+b)),...["sword","lightblade","racer","koobideh","slinger","ink","blackhole","blast","katana","nichirin"].flatMap(b=>["idle","home","tray","home&short=1"].map(p=>p+"&bar="+b)),"home&bar=line&short=1","home&bar=side&short=1","home&bar=satellites&short=1"];
 const fits=["tray","menu","launcher"];
 (async()=>{
   let bad=0,count=0;
@@ -40,7 +40,7 @@ const fits=["tray","menu","launcher"];
   }
   // The deck, open with four and six desktops, and closed for every bar.
   const looksList=window.LOOKS;
-  for(const q of ["deck=deck","deck=deck&desks=6&shown=5","deck=private",...["original","capsules","island","line","side","beads","fan"].map(b=>"deck=tab&bar="+b)]){
+  for(const q of ["deck=deck","deck=deck&desks=6&shown=5","deck=private",...["original","capsules","satellites","island","line","side","beads","fan"].map(b=>"deck=tab&bar="+b)]){
     const f=document.createElement("iframe"),tab=q.includes("=tab");
     f.style="width:"+(tab?126:q.includes("6")?926:700)+"px;height:"+(tab?20:336)+"px";f.src="deck.html?"+q;document.body.append(f);
     await new Promise(r=>f.onload=r);const d=f.contentDocument,main=d.querySelector("main");

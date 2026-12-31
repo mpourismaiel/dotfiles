@@ -46,8 +46,9 @@ function launcherMatches(){
   };
   const apps=launchApps.map(a=>row(a,score(a.name)))
     .filter(a=>a.score).sort((a,b)=>b.score-a.score||used(b)-used(a)||a.name.localeCompare(b.name));
-  const pages=q?Object.entries(names).filter(([id])=>!["meeting","launcher","menu","home"].includes(id)&&shown(id))
-    .map(([id,name])=>({kind:"page",id,name,score:score(name)})).filter(p=>p.score>1):[];
+  const pages=q?Object.entries(names).filter(([id])=>!["meeting","launcher","home"].includes(id)&&shown(id))
+    .map(([id,name])=>({kind:"page",id,name,score:score(name)})).concat(toolTiles.filter(([name,a])=>a==="toolOpen"&&shown(name)).map(([name,,tool])=>({kind:"page",id:"tools",tool,name,score:score(name)})))
+    .filter(p=>p.score>1).sort((a,b)=>b.score-a.score):[];
   const secret=q&&Scenes.all[look]?.egg?.word===q?[{kind:"egg",name:"You found it. Press Return"}]:[];
   return [...secret,...(sum!==null?[{kind:"sum",name:sum.toLocaleString("en-US",{maximumFractionDigits:10}),value:String(sum)}]:[]),
     ...apps.slice(0,q?6:12),...pages.slice(0,3),...(q?[{kind:"spotlight",name:words.search}]:[])];
@@ -149,7 +150,7 @@ function launchRow(i){
   if(row.kind==="egg"){Scenes.play();return}
   if(row.kind==="sum"){send("textCopy",row.value);launchQuery=row.value;launchField().value=launchQuery;launcherRows();return}
   launchQuery="";
-  if(row.kind==="page")return send("open",row.id);
+  if(row.kind==="page"){if(row.tool)pendingTool=row.tool;return send("open",row.id)}
   if(row.kind==="spotlight")return send("spotlight");
   journal.launches={...(Array.isArray(journal.launches)?{}:journal.launches),[row.path]:((journal.launches||{})[row.path]||0)+1};
   if(!data.private)send("journal",journal);

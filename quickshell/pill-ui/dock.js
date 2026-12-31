@@ -22,6 +22,15 @@ const wings=(left,right,rest="")=>'<div class="wing">'+left+'</div><div class="w
 const openKey=(label,cls)=>btn(label,"open","home",cls,"Open controls");
 const closedBars={
   capsules:n=>wings(openKey(clock(),"capsule clock"),openKey(n.text,"capsule note"+n.urgent)),
+  // One pill for each thing there is to say. In private and at rest it says no more than that.
+  satellites:n=>{
+    const quiet=!!data.focus?.kind, unread=data.private?0:alerts.length, air=data.onAir||{};
+    const sat=(html,cls,title="Open controls")=>html?btn(html,"open","home","sat "+cls,title):"";
+    const news=data.private?icon("Shield"):(quiet||unread?icon(quiet?"Focus":"Mail"):"")+(unread||"")+(n.later?'<span class="kept">'+icon("Later")+n.later+'</span>':"");
+    const live=recordTime()?'<i class="rec"></i>'+recordTime():data.onAir?(air.sharing?icon("Cast"):"")+(air.camera?icon("Webcam"):""):data.live?'<i class="rec"></i>'+esc(data.live):"";
+    return wings(sat(n.soon!=null&&icon("Calendar")+(n.soon?n.soon+"m":"Now"),"meeting","Next meeting")+sat(clock(),"clock"),
+      sat(news,"news",data.private?"Private":"Inbox and Later")+sat(live,"live",data.live||"Recording"));
+  },
   island:n=>wings(openKey(clock(),"plain clock"),openKey(n.text,"plain note"+n.urgent)),
   side:n=>wings("",openKey('<b>'+clock()+'</b><i></i>'+n.text,"capsule both"+n.urgent)),
   // Left fills with the day. Right has a mark for each alert and for a near meeting.
@@ -50,6 +59,12 @@ const capsule=(html,cls="")=>'<div class="capsule '+cls+'">'+html+'</div>';
 const openBars={
   ...Object.fromEntries(Object.keys(objects).map(id=>[id,openObject(id)])),
   capsules:k=>wings(capsule(k.apps)+capsule(k.windows+k.clock),capsule(k.inbox+k.later,"deep")+capsule(k.tray+k.menu+k.pin)),
+  satellites:k=>{
+    const sats=(html,cls="")=>'<div class="sats '+cls+'">'+html+'</div>';
+    const faces=data.private||data.focus?.kind?[]:[...new Set(alerts.map(a=>pic(data.alertIcons?.[a.app])))].filter(Boolean).slice(0,3);
+    const inbox=faces.length?k.key("inbox",'<span class="who">'+faces.map(f=>'<img alt="" src="'+f+'">').join("")+'</span>',"Inbox",alerts.length):k.inbox;
+    return wings(sats(k.apps+k.windows+k.clock),sats(inbox+k.later,"night")+sats(k.tray+k.menu+k.pin));
+  },
   side:k=>wings("",capsule(k.clock+k.apps+k.windows+k.inbox+k.later+k.tray+k.menu+k.pin)),
   line:(k,n)=>{
     const next=data.private?null:synced().filter(e=>!e.allDay&&e.start>Date.now()&&e.start<new Date().setHours(24,0,0,0)).sort((a,b)=>a.start-b.start)[0];
@@ -67,17 +82,22 @@ function drawDock(){
   const on=data.layout==="capsules", doc=document.documentElement;
   doc.classList.toggle("capsules",on);
   dock.hidden=!on;
+  if(!on)oldBar?.remove();
   forged.hidden=!on||!objects[data.bar];
   if(!on){dockMark="";hangOut(null);return}
   const size=data.dock, bar=data.bar||"capsules", rest=data.page==="idle", n=dockNote();
   n.urgent=n.soon!=null?" soon":"";
+  const html=rest?closedBars[bar](n):openBars[bar](dockKeys(n),n);
+  const form=bar+(rest?" rest":data.page==="home"?" open":" open paged")+(size.labels?"":" short"), was=dock.dataset.form;
+  // Movement belongs to a bar that takes another shape. A page below the same bar, or
+  // news on it, only changes what the keys say.
+  const shape=[bar,rest,size.w,size.h].join(), moves=!!was&&shape!==barShape, from=moves&&!reduced.matches?leaveBar():0;
+  barShape=shape;
   doc.dataset.bar=bar;doc.dataset.camera=size.camera?"":"none";
   dock.style.cssText="--camera:"+size.camera+"px;--unit:"+size.h/37+";width:"+size.w+"px;height:"+size.h+"px;"+(bar==="side"?"left:"+size.x+"px;transform:none":"");
   doc.style.setProperty("--drop",(size.h+(size.gap??8))+"px");
   forged.style.cssText=dock.style.cssText;
   drawHanging();
-  const html=rest?closedBars[bar](n):openBars[bar](dockKeys(n),n);
-  const form=bar+(rest?" rest":data.page==="home"?" open":" open paged")+(size.labels?"":" short"), was=dock.dataset.form;
   if(form+html===dockMark)return;
   dockMark=form+html;
   // A new alert nudges an object bar once.
@@ -86,14 +106,45 @@ function drawDock(){
     landing=setTimeout(()=>dock.classList.remove("landed"),600);
   }
   landed=alertsSeen();
-  dock.className=form+(objects[bar]?" objects"+(Forge.ready()?"":" flat"):"")+["entering","landed"].filter(c=>was===form&&dock.classList.contains(c)).map(c=>" "+c).join("");dock.dataset.form=form;
-  dock.innerHTML=html;
-  // Movement belongs to opening and closing. Later updates only change the text.
-  if(was&&was!==form&&!reduced.matches){
+  dock.className=form+(objects[bar]?" objects"+(Forge.ready()?"":" flat"):"")+["entering","landed"].filter(c=>!moves&&dock.classList.contains(c)).map(c=>" "+c).join("");dock.dataset.form=form;
+  // The same keys stay in place, so one that is pressed, pointed at or has the keyboard keeps it.
+  if(moves||!was)dock.innerHTML=html;
+  else{const next=document.createElement("template");next.innerHTML=html;patch(dock,next.content)}
+  if(moves&&!reduced.matches){
+    if(bar==="capsules"||bar==="satellites")dock.animate([{opacity:from,translate:rest?"0":"0 "+-(bar==="satellites"?9:3)*(1-from)+"px"},{opacity:1,translate:"0"}],{duration:rest?200:240,easing:"cubic-bezier(.22,.7,.2,1)",id:"bar"});
     dock.classList.add("entering");Scenes.stir(data.page==="idle"?900:6000);clearTimeout(entering);
     entering=setTimeout(()=>{dock.classList.remove("entering");forged.classList.remove("entering")},520);
   }
   forged.className="forged "+dock.className;paintDock();
+  if(HOST.regions)sendRegions();
+}
+// The old form of the bar fades out below the new one and takes no clicks. When it turns
+// back halfway, the new form starts as visible as it still was. Objects draw their own way.
+let oldBar=null, barShape="";
+function leaveBar(){
+  const back=clear(oldBar), now=clear(dock);
+  oldBar?.remove();oldBar=null;
+  dock.getAnimations().filter(a=>a.id==="bar").forEach(a=>a.cancel());
+  if(dock.classList.contains("objects"))return 0;
+  const gone=oldBar=dock.cloneNode(true);
+  gone.classList.remove("entering","landed");gone.classList.add("leaving");gone.inert=true;gone.setAttribute("aria-hidden","true");
+  dock.after(gone);
+  gone.animate([{opacity:now},{opacity:0}],{duration:170,easing:"ease-out",fill:"forwards"}).onfinish=()=>{gone.remove();if(oldBar===gone)oldBar=null};
+  return back;
+}
+// Make what is in one element the same as in another, and keep every part that already is.
+function patch(old,next){
+  const to=[...next.childNodes];
+  while(old.childNodes.length>to.length)old.lastChild.remove();
+  to.forEach((n,i)=>{
+    const o=old.childNodes[i];
+    if(!o)return old.append(n);
+    if(o.nodeName!==n.nodeName)return o.replaceWith(n);
+    if(n.nodeType===3){if(o.data!==n.data)o.data=n.data;return}
+    for(const {name} of [...o.attributes])if(!n.hasAttribute(name))o.removeAttribute(name);
+    for(const {name,value} of n.attributes)if(o.getAttribute(name)!==value)o.setAttribute(name,value);
+    patch(o,n);
+  });
 }
 let entering, landing, landed=1/0;
 function dockAction(a,v){
@@ -177,17 +228,19 @@ function trayPaint(){
   root.querySelectorAll('input[type="range"]').forEach(paintRange);
   if(data.battery)paintBattery(data.battery);
 }
+// Everything behind Tools, in one place. The launcher finds the same tools by name.
+const toolTiles=HOST.tiles||[["Calendar","open","calendar"],["Agenda","open","agenda"],["Finance","open","finance"],["Done","open","done"],
+  ["Clipboard","open","clipboard"],["Emoji","open","emoji"],["Weather","open","weather"],["Capture","capture",""],
+  ["Record","toolOpen","Capture","Webcam"],["Studio","toolOpen","Studio"],["Voice","toolOpen","Voice"],["Memos","toolOpen","Memos"],
+  ["Habits","toolOpen","Habits"],["Games","toolOpen","Games"],["Clocks","toolOpen","Clocks"],["Devices","toolOpen","Devices"],
+  ["Shelf","toolOpen","Shelf"],["Activity","toolOpen","Activity"],["Storage","toolOpen","Storage"],["Updates","toolOpen","Updates"],["Appearance","open","appearance"]];
 function menuPage(){
-  const tiles=HOST.tiles||[["Calendar","open","calendar"],["Agenda","open","agenda"],["Finance","open","finance"],["Done","open","done"],
-    ["Clipboard","open","clipboard"],["Emoji","open","emoji"],["Weather","open","weather"],["Capture","capture",""],
-    ["Habits","toolOpen","Habits"],["Games","toolOpen","Games"],["Studio","toolOpen","Studio"],["Memos","toolOpen","Memos"],
-    ["Clocks","toolOpen","Clocks"],["Devices","toolOpen","Devices"],["Activity","toolOpen","Activity"],["Appearance","open","appearance"]];
-  return '<div class="menuGrid">'+tiles.filter(([name])=>shown(name)).map(([name,a,v,glyph=name])=>btn(icon(glyph)+"<span>"+name+"</span>",a,v)).join("")+'</div>';
+  return '<div class="menuGrid">'+toolTiles.filter(([name])=>shown(name)).map(([name,a,v,glyph=name])=>btn(icon(glyph)+"<span>"+name+"</span>",a,v)).join("")+'</div>';
 }
 toolIcon("Habits"); // registers the shared tool icons once
 dock.onclick=e=>root.onclick(e);
 dock.onwheel=e=>send("volume",e.deltaY<0?5:-5);
-dock.oncontextmenu=e=>{if(e.target.closest(".clock")){e.preventDefault();send("open","agenda")}};
+dock.oncontextmenu=e=>{if(e.target.closest(".clock,.sat")){e.preventDefault();send("open","agenda")}};
 root.addEventListener("input",e=>{
   if(e.target.id==="trayVolume")requestQuick("sound",+e.target.value);
 });

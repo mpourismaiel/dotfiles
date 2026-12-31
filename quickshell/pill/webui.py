@@ -43,7 +43,7 @@ class Ui:
         themes = self.read("themes.js")
         self.scripts, self.part, self.style_names = ui["scripts"], ui["part"], ui["styles"]
         self.sizes, self.hover, self.camera = ui["sizes"], ui["hover"], ui["camera"]
-        self.sizes["menu"][1] += 74 * ((len(HOST["tiles"]) + 3) // 4 - 4)  # The Mac's menu has four rows.
+        self.sizes["menu"][1] += 74 * ((len(HOST["tiles"]) + 3) // 4 - 6)  # The Mac's menu has six rows.
         self.bars = json.loads(re.search(r"\nconst bars=(\{[\s\S]*?\n\})", themes)[1])
         self.object_looks = json.loads(re.search(r"\nconst objectLooks=(\{[^}]*\})", themes)[1])
         self.worlds = set(json.loads(re.search(r"\nconst worldLooks=(\[.*?\])", themes)[1]))

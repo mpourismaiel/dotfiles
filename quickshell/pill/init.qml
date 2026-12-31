@@ -1285,6 +1285,7 @@ ShellRoot {
             readonly property var orbitKeys: ["windows", "clock", "inbox", "later", "tray", "tools", "pin"]
             property int orbitFocus: 1
             property int orbitParent: -1
+            property bool orbitParentSeen: false   // Back goes to a native pane that was open, not to its web page
             readonly property bool orbitSurface: open || launcher || ctxMode
             readonly property bool orbitDockShown: !capture.editing && !capShow && !picking && !fsHide && !webHere
             // The shared web pill is this monitor's bar. The native panes, cards and
@@ -1312,6 +1313,14 @@ ShellRoot {
                 if (webHidden) { webAsked = false; return false; }
                 win.dismiss();
                 root.web.toggle(page);
+                return true;
+            }
+            // Back from a native pane that one of its pages opened: the page comes back.
+            function webReturns(parentIndex) {
+                const page = { 22: "clock", 24: "tray", 25: "menu" }[parentIndex];
+                if (!page || !webHere || !root.web.ready || webHidden) return false;
+                win.dismiss();
+                root.web.show(page);
                 return true;
             }
             // With the web pill a shortcut without a monitor goes to one bar, not to all.
@@ -1344,6 +1353,7 @@ ShellRoot {
                 launcher = false;
                 ctxGroup = null;
                 trayItem = null;
+                orbitParentSeen = open && menu === parentIndex;
                 orbitParent = parentIndex === undefined ? -1 : parentIndex;
                 deadlines = false;
                 menu = index;
@@ -1382,9 +1392,9 @@ ShellRoot {
                 case "settings": orbitOpen(13, 25); break;
                 case "emoji": orbitOpen(16, 25); break;
                 case "habits": if (settings.habitsEnabled) orbitOpen(19, 25); break;
-                case "updates": win.openUpdates(""); orbitParent = 25; break;
+                case "updates": orbitParentSeen = open && menu === 25; win.openUpdates(""); orbitParent = 25; break;
                 case "disk": dismissAndRestore(); root.openDisk(""); break;
-                case "launcher": win.toggleLauncher(); break;
+                case "launcher": if (!webTakes("launcher")) toggleLauncher(); break;
                 case "whiteboard": win.dismiss(); root.toggleBoard(win.screen?.name || ""); break;
                 case "capture": dismissAndRestore(); capMenu = true; break;
                 case "mini":
@@ -1397,6 +1407,7 @@ ShellRoot {
                 if (orbitParent >= 0 && open) {
                     const parentIndex = orbitParent;
                     orbitParent = -1;
+                    if (!orbitParentSeen && webReturns(parentIndex)) return;
                     orbitOpen(parentIndex);
                     return;
                 }
@@ -3915,7 +3926,7 @@ ShellRoot {
                     activeWindow: root.activeWindow
                     privateMode: finance.privacy
                     onCloseRequested: win.closeMenu()
-                    onLauncherRequested: win.toggleLauncher()
+                    onLauncherRequested: win.orbitPick("launcher")
                     onActivateRequested: id => win.switchTo("window", id)
                     onLaunchRequested: group => { win.dismiss(); root.taskbarActivate(group); }
                     onNewRequested: group => {

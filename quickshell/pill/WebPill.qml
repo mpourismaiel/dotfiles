@@ -80,6 +80,9 @@ Scope {
     }
     onScreenChanged: if (screen) { if (host.running) say({ screen: screenLine() }); else if (starts.length) start(); }
     onHiddenChanged: say({ hide: hidden })
+    // "Reduce motion" in Settings. Without it the pages follow the desktop's own setting.
+    readonly property bool still: theme.orbitReduceMotion
+    onStillChanged: say({ still: still })
 
     Process {
         id: host
@@ -99,6 +102,7 @@ Scope {
             // list could replace a newer one, and the next edit would save that.
             root.say({ set: { entries: root.demo ? [] : store.entries, journal: root.demo ? {} : store.journal } });
             if (root.hidden) root.say({ hide: true });
+            if (root.still) root.say({ still: true });
             late.restart();
         }
         onExited: code => {
@@ -238,6 +242,7 @@ Scope {
     readonly property var otherState: ({
         private: finance.privacy, focus: root.focus, volume: root.volume, capture: true, hasPR: false,
         live: root.camera ? "Camera on" : root.sharing ? "Screen shared" : "",
+        onAir: { camera: root.camera, sharing: root.sharing },
         battery: root.battery,
         hide: [settings.financeEnabled ? "" : "finance", settings.habitsEnabled ? "" : "habits", settings.updatesEnabled ? "" : "updates"].filter(n => n)
     })

@@ -40,7 +40,7 @@ let jal = false,
   period = "Quarter",
   mode = "Register",
   category = 0;
-const names = {home:"Dashboard",tools:"Toolbox",clock:"Clock & agenda",tray:"Tray",menu:"Tools",launcher:"Launcher",
+const names = {home:"Dashboard",clock:"Clock & agenda",tray:"Tray",menu:"Tools",launcher:"Launcher",
   windows:"Windows",
   weather:"Weather",
   appearance:"Appearance",
@@ -72,6 +72,8 @@ function update(next) {
   entries = list(data.entries);
   alerts = list(data.alerts);
   if (changed) clipOpened();
+  const words=changed?"":root.textContent;
+  if(changed&&!reduced.matches&&next.layout==="capsules"&&previous.layout==="capsules"&&(previous.private||!next.private))leavePage();
   // The launcher draws its own rows. Drawing its page again would end a search or a menu.
   if (changed || next.page!=="launcher" && !root.querySelector("input:focus")) render();
   if(changed && previous.page==="meeting" && !data.private){
@@ -81,7 +83,8 @@ function update(next) {
   movePanel(next,previous);
   drawDock();
   Scenes.changed();
-  if(!changed && !reduced.matches && ["agenda","inbox","calendar","finance"].includes(next.page)){
+  // Only news on the page moves. The same words again stay still.
+  if(!changed && !reduced.matches && words!==root.textContent && ["agenda","inbox","calendar","finance"].includes(next.page)){
     const target = root.querySelector("aside") || root.querySelector("section");
     target?.animate([{opacity:.65,transform:"translateY(6px)"},{opacity:1,transform:"none"}],{duration:380,easing:"ease-out"});
   }
@@ -104,7 +107,7 @@ function paintRange(slider){
 }
 // Drawing again replaces the whole page. Stay at the same place and keep lists open,
 // unless it now shows something else, such as another day.
-let drawn="",asked="";
+let drawn="",asked="",toolFresh=false;
 function render(){
   const view=[data.page,data.private,selected,tool,laterView,inboxScope].join(), again=view===drawn;
   const boxes=()=>[...root.querySelectorAll("section,section aside")], lists=()=>[...root.querySelectorAll("section details")];
@@ -119,6 +122,8 @@ function render(){
 function draw() {
   const p = data.page;
   root.className = p;
+  if(p==="tools"&&pendingTool){tool=pendingTool;pendingTool="";toolFresh=true}
+  const title=p==="tools"?toolName():names[p];
   if (p === "idle") {
     const soon = entries.concat(synced().filter(e=>!e.allDay))
       .filter((e) => e.kind === "meeting")
@@ -142,8 +147,8 @@ function draw() {
   else {
     root.innerHTML =
       "<header>" +
-      (data.layout==="capsules"&&p!=="meeting"?(menuPages.includes(p)?go("‹ Tools","menu"):'<span class="pageTitle">'+(p==="inbox"?(laterView?"Later":"Inbox"):names[p])+'</span>'):p==="meeting"?go("‹ "+names[meetingOrigin],meetingOrigin):go("‹ " + clock(), "home", "Back")) +
-      btn((data.layout==="capsules"&&!menuPages.includes(p)&&p!=="meeting"?"":names[p]+"　")+"×", "open", "idle","","Close") +
+      (data.layout==="capsules"&&p!=="meeting"?(menuPages.includes(p)?go("‹ Tools","menu"):'<span class="pageTitle">'+(p==="inbox"?(laterView?"Later":"Inbox"):names[p])+'</span>'):p==="meeting"?go("‹ "+names[meetingOrigin],meetingOrigin):p==="tools"?go("‹ Tools","menu"):go("‹ " + clock(), "home", "Back")) +
+      btn((data.layout==="capsules"&&!menuPages.includes(p)&&p!=="meeting"?"":title+"　")+"×", "open", "idle","","Close") +
       "</header><section></section>";
     const section = root.querySelector("section");
     if(data.private && !["appearance","emoji","menu","tray","launcher"].includes(p)){
@@ -155,7 +160,7 @@ function draw() {
       if(asked!==JSON.stringify(want)){asked=JSON.stringify(want);send("calendarView",want)}
     }
     if (p === "calendar" || p === "finance") {section.innerHTML = calendar(p);updateMeetingStates();}
-    if(p==="tools"){if(pendingTool){tool=pendingTool;pendingTool="";toolOpened(tool)}section.innerHTML=toolsPanel();setupBoard();setupGame()}
+    if(p==="tools"){if(toolFresh){toolFresh=false;toolOpened(tool)}section.innerHTML=toolsPanel();setupBoard();setupGame()}
     if(p==="clock"){section.innerHTML=clockPage();updateMeetingStates()}
     if(p==="tray"){section.innerHTML=trayPage();if(trayOpened!==data){trayOpened=data;trayRefresh()}}
     if(p==="menu")section.innerHTML=menuPage();
@@ -196,6 +201,7 @@ const symbols = {
   Start: "M13 4h7v7M20 4l-9 9M17 14v6H4V7h6",
   Launcher: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   Capture: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M7 7h10v10H7Z",
+  Cast: "M3 8V5h18v14h-8M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3M3 19h.1",
   WiFi: "M2 9q10-9 20 0M5 13q7-7 14 0M9 17q3-3 6 0M12 20h.1",
   Bluetooth: "M6 6l12 12-6 4V2l6 4L6 18",
   Sound: "M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14",
@@ -371,7 +377,7 @@ function dashboard() {
   quickKey=lastQuick="";
   const shortcuts = ["Windows", "Clock", "Agenda", "Calendar", "Finance", "Done", "Emoji", "Appearance", "Tools"]
     .filter(shown)
-    .map((n) => go(icon(n), n.toLowerCase(), n))
+    .map((n) => go(icon(n), n==="Tools" ? "menu" : n.toLowerCase(), n))
     .join("");
   const controls = ["WiFi", "Bluetooth", "Battery", "Sound"]
     .map((n) =>
@@ -749,7 +755,6 @@ root.onclick = (e) => {
   if(dockAction(a,v))return;
   // While recording, a click on the resting bar leads to Stop.
   if(a==="open"&&v==="home"&&data.page==="idle"&&recordTime()){pendingTool="Capture";v="tools"}
-  else if(a==="open"&&v==="tools")tool=data.page==="clipboard"?"Memos":tools[0];
   if(dateAction(a,v))return;
   if(a.startsWith("plan"))return planAction(a,v);
   if(toolAction(a,v))return;
@@ -857,7 +862,7 @@ document.onkeydown = (e) => {
   if(dateKey(e)||playKey(e)||launcherKey(e)||clipKey(e))return;
   if(barFocus&&e.key==="Escape"){barFocus=false;render();return}
   if(data.page==="home"&&!e.metaKey&&!e.altKey&&!e.ctrlKey){
-    const target=({w:"windows",l:"launcher",k:"clock",s:"tray",a:"agenda",c:"calendar",f:"finance",d:"done",i:"inbox",t:"tools",p:"appearance",b:"clipboard"})[e.key.toLowerCase()];
+    const target=({w:"windows",l:"launcher",k:"clock",s:"tray",a:"agenda",c:"calendar",f:"finance",d:"done",i:"inbox",t:"menu",p:"appearance",b:"clipboard"})[e.key.toLowerCase()];
     if(target&&shown(target)){e.preventDefault();send("open",target);return}
     if(["ArrowRight","ArrowLeft","Tab"].includes(e.key)){
       const buttons=[...(data.layout==="capsules"?dock:root).querySelectorAll("button:not([disabled])")];

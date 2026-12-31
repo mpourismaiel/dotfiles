@@ -640,8 +640,7 @@ footer .batteryGauge {width:25px;height:21px}
 .done nav{margin-bottom:10px}
 .change{padding:6px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
 .change small{float:right}
-.tools nav,.done nav{display:flex;gap:5px;flex-wrap:wrap}
-.tools nav button{font:12px var(--mono);padding:7px}
+.done nav{display:flex;gap:5px;flex-wrap:wrap}
 .tools textarea,.tools pre{padding:12px;border-radius:calc(12px*var(--round));background:var(--tile);width:100%;min-height:125px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .tools #offset{width:100%}
 .tools .habit{display:grid;grid-template-columns:2fr repeat(7,1fr) 32px;align-items:center;margin:12px 0;gap:5px}
@@ -710,10 +709,8 @@ footer .batteryGauge {width:25px;height:21px}
 .triage{display:flex;gap:4px;transition:opacity .15s}.inbox .triage button{float:none;color:var(--dim);padding:4px 7px}
 .inbox summary{cursor:pointer;font:11px var(--mono);color:var(--dim);margin:12px 0}
 .inbox details .row{padding:6px;border-bottom:1px solid var(--rule)}
-.tools section{display:grid;grid-template-columns:150px minmax(0,1fr);gap:22px;overflow:hidden;padding-top:14px}
-.tools section>nav{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;flex-wrap:nowrap;gap:3px;border-right:1px solid var(--rule);padding-right:12px;overflow:auto}
-.tools section>nav button,.tools .utility>h2{display:flex;align-items:center;gap:12px;background:none;font:13px var(--sans);padding:9px 12px}
-.tools section>nav button.active,.tools section>nav button:hover{background:var(--wash);color:var(--red)}
+.tools section{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;padding-top:14px}
+.tools .utility>h2{display:flex;align-items:center;gap:12px;background:none;font:13px var(--sans);padding:9px 12px}
 .tools svg{width:17px;height:17px;stroke-width:1.6;vertical-align:middle}
 .tools .utility{overflow:auto;padding:0 5px 16px 0;min-width:0}
 .tools .utility>h2{font:21px var(--display);padding:0;margin:1px 0 16px}
@@ -966,5 +963,4 @@ section>h4:first-child{margin-top:4px}
 .connector{margin:8px 0;font-size:12px}
 /* By day both accents are dark, so a gradient between them only looks muddy. */
 .daylit :is(button.active,sup,.home nav .current) {background:var(--red)}
-.daylit .tools section>nav button.active {color:var(--bg)}
 .daylit main input[type=range]::-webkit-slider-runnable-track {background:linear-gradient(var(--red) 0 0) left center / var(--level,0%) 100% no-repeat,var(--rule)}

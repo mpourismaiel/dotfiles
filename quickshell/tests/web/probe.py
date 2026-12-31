@@ -41,7 +41,7 @@ def answer(client, q):
         h.view.terminate_web_process()
         done(True)
     else:
-        done({"page": h.page, "ready": h.ready, "surface": h.surface, "rects": h.rects, "area": h.area, "hidden": h.hidden, "crashes": len(h.crashed),
+        done({"page": h.page, "ready": h.ready, "surface": h.surface, "rects": h.limit(h.rects), "sent": h.rects, "area": h.area, "hidden": h.hidden, "crashes": len(h.crashed),
               "active": h.win.is_active(), "size": [h.win.get_allocated_width(), h.win.get_allocated_height()], "timers": list(h.timers)} if h else {})
     return False
 

@@ -47,8 +47,8 @@
 [data-theme=system84] .home b{font-size:30px}
 [data-theme=system84] :is(small,h4){text-transform:none!important;letter-spacing:0!important;font-size:10.5px!important}
 [data-theme=system84] .grid button{font-size:15px}
-[data-theme=system84] :is(section button:not(.grid *,.eventOpen,.words,.more,.tools nav *),.home footer>button,#quick button,input:not([type=range]),select,article,.eventCard){border:1px solid #000;background:#fff}
-[data-theme=system84] :is(button:hover,button.active,.grid .selected,.current,.accent,.picked,.tools nav button.active)
+[data-theme=system84] :is(section button:not(.grid *,.eventOpen,.words,.more),.home footer>button,#quick button,input:not([type=range]),select,article,.eventCard){border:1px solid #000;background:#fff}
+[data-theme=system84] :is(button:hover,button.active,.grid .selected,.current,.accent,.picked)
   {background:#000!important;color:#fff!important}
 [data-theme=system84] :is(button.active,.grid .selected,.accent) *{color:#fff}
 [data-theme=system84] .grid .selected i{background:#fff!important}

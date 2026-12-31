@@ -93,6 +93,17 @@ class Pages(unittest.TestCase):
             self.assertIsNotNone(ask(action, value) or action == "toolOpen" or None, name)
             self.assertRegex(page, r"\b" + (glyph or [name])[0] + r'\s*:\s*"M', name)
 
+    def test_one_tools_page(self):
+        """Every tool of the pages has its tile, and all rows fit. There is no second list to find them in."""
+        opens = {value for _, action, value, *_ in webui.HOST["tiles"] if action == "toolOpen"}
+        self.assertEqual(opens, set(webui.HOST["tools"]))
+        self.assertEqual(ui.sizes["menu"], [470, 446])  # five rows
+        mac = re.search(r"const toolTiles=HOST.tiles\|\|(\[[\s\S]*?\]\]);", ui.read("dock.js"))[1]
+        tools = json.loads(re.search(r"const tools=HOST.tools\|\|(\[.*?\]);", ui.read("tools.js"))[1])
+        self.assertEqual({t[2] for t in json.loads(mac) if t[1] == "toolOpen"}, set(tools))
+        self.assertEqual((len(json.loads(mac)) + 3) // 4, 6)  # the rows that ui.json has room for
+        self.assertNotIn("Toolbox", ui.page("editorial", "x"))
+
     def test_linux_words(self):
         """No page on Linux names something that only a Mac has. The Mac's own pages are left out."""
         words = re.search(r"\n  linux:\{([\s\S]*?)\n\}\[", ui.read("host.js"))[1]

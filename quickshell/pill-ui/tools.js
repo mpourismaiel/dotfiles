@@ -2,6 +2,8 @@
 let selectedPlayer="System";
 let tool=HOST.tools?.[0]||"Habits",weekOffset=0,clockOffset=0,utilityResult={},journal={};
 const tools=HOST.tools||["Habits","Games","Clocks","Memos","Devices","Shelf","Capture","Studio","Voice","Storage","Updates","Activity"];
+// Capture on the Tools page takes a picture at once, so its page goes by what else it does.
+const toolName=(name=tool)=>name==="Capture"?"Record":name;
 function saveJournal(){
   send("journal",journal);
   render();
@@ -154,11 +156,12 @@ function toolsPanel(){
   if(tool==="Activity")body=btn("Refresh","utility","Activity")+
     list(r.items).map((item,i)=>btn(esc(item.ws+" · "+item.name+" · "+item.status),"activityFocus",i,item.status==="blocked"?"active":"")).join("")+
     '<p>Running developer tools on this Mac</p>';
-  return '<nav>'+tools.map(x=>btn(icon(x)+x,"tool",x,tool===x?"active":"")).join("")+'</nav><div class="utility"><h2>'+glyph+tool+'</h2>'+body+
+  return '<div class="utility"><h2>'+glyph+toolName()+'</h2>'+body+
     (r.text?'<pre>'+esc(r.text)+'</pre>':"")+"</div>";
 }
 function toolOpened(name){
   send("used",name);
+  if(name==="Shelf"){delete utilityResult.Shelf;send("shelf",{action:"refresh"})}
   if(["Devices","Activity"].includes(name))send("utility",name);
 }
 function toolAction(a,v){
@@ -169,7 +172,7 @@ function toolAction(a,v){
   if(a==="shelf"){
     const [action,index]=v.split(":");send("shelf",{action,index:+index+1||0});return true;
   }
-  if(a==="tool"){tool=v;if(v==="Shelf"){delete utilityResult.Shelf;send("shelf",{action:"refresh"})}render();toolOpened(v);return true}
+  if(a==="tool"){tool=v;render();toolOpened(v);return true}
   if(a==="hourMode"){journal.twelve=!journal.twelve;saveJournal();return true}
   if(a==="week"){weekOffset=+v?weekOffset+(+v):0;render();return true}
   if(a==="hintTrack"||a==="hintGone"){

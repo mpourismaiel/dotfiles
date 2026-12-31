@@ -5,6 +5,7 @@ Every app is made up, in a data folder of its own, and starts a script that only
 launcher.json is what the native launcher uses too, so each step looks at that file as well."""
 import glob, sys
 from shell import *
+SATELLITES = "satellites" in sys.argv and sys.argv.remove("satellites") is None  # the same, below the Satellites bar
 SHARE = "/tmp/share"; os.makedirs(SHARE)
 for name in os.listdir("/usr/share"):
     if name != "applications": os.symlink("/usr/share/" + name, SHARE + "/" + name)
@@ -23,7 +24,7 @@ started = lambda: [l.strip() for l in open(OUT + "started.log")] if os.path.exis
 os.environ["XDG_DATA_DIRS"] = SHARE
 fi = FakeInput(); fi.move(300, 900); other = desk("--plain")
 def quit(p): os.killpg(p.pid, signal.SIGTERM); wait(lambda: not procs("qs -p") and not procs("probe.py"), 8)
-def up(): p = start("--web"); check("the web pill is up", wait(lambda: state().get("ready"), 30)); wait(lambda: js("launchApps.length") == len(APPS), 10); return p
+def up(): p = start("--web"); check("the web pill is up", wait(lambda: state().get("ready"), 30)); SATELLITES and (js("send('layout','satellites');0"), time.sleep(.6)); wait(lambda: js("launchApps.length") == len(APPS), 10); return p
 def opened():
     if page() != "idle": js("send('open','idle');0"); wait(lambda: page() == "idle")
     ipc("launcher"); ok = wait(lambda: page() == "launcher" and js("!!document.querySelector('#launchRows button')") and state()["active"]); time.sleep(.6); return ok

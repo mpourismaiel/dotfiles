@@ -29,6 +29,7 @@ function colorsAt(hour, points=stops, palette=palettes) {
 const bars={
   "original":{"name":"Original","closed":[88,0],"about":"One wide bar that grows into the dashboard."},
   "capsules":{"name":"Capsules","closed":[104,0],"open":[374,-2],"page":[374,-2],"short":222,"gap":8,"bare":{"about":"One bar with every key in it."},"about":"Separate keys on both sides of the notch."},
+  "satellites":{"name":"Satellites","closed":[172,24],"open":[430,50],"page":[430,50],"short":250,"gap":10,"bare":{"about":"Separate pills for the meeting, the time and your notices. The gaps let clicks through.","closed":[150,24],"open":[385,50],"page":[385,50]},"about":"Separate pills with real gaps, dark at rest and paper white when open."},
   "island":{"name":"Island","closed":[66,0],"open":[152,132],"page":["panel",-2],"bare":{"about":"Small at rest, then grows down as one shape with the page.","open":[190,132]},"gap":0,"about":"Hugs the notch, then grows down as one shape with the page."},
   "line":{"name":"Line","closed":[118,5],"open":["screen",-2],"page":["screen",-2],"gap":0,"about":"Almost no space: a thin line of your day. Opens edge to edge."},
   "side":{"name":"One side","closed":[172,0],"open":[422,-2],"page":[422,-2],"gap":8,"right":true,"bare":{"about":"A small bar with icons only."},"about":"Only right of the notch. The menus on the left stay free."},
@@ -116,17 +117,19 @@ const lookWords=id=>HOST.camera===false?looks[id][4].replace("the notch","the ba
 function barSketch(id,form){
   if(objects[id])return Forge.ready()?'<canvas class="barSketch real" data-bar="'+id+'" data-form="'+form+'"></canvas>':objectSketch(id);
   const r=(x,y,w,h,round=2)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+round+'"/>', c=(x,y,n)=>'<circle cx="'+x+'" cy="'+y+'" r="'+n+'"/>';
+  const faint=(...a)=>'<g opacity=".5">'+r(...a)+'</g>';
   const both=(x,y,w,h,round)=>r(60-x-w,y,w,h,round)+r(60+x,y,w,h,round);
   const art={
     original:{closed:r(31,0,58,8,3),open:r(20,0,80,30,6)},
     capsules:{closed:both(15,1,13,6,3),open:both(15,1,17,7,3)+both(34,1,17,7,3)},
+    satellites:{closed:r(16,0,12,5,2.5)+r(30,0,14,5,2.5)+r(76,0,14,5,2.5),open:r(3,3,41,8,4)+faint(76,3,18,8,4)+r(96,3,22,8,4)},
     island:{closed:r(36,0,48,8,4),open:r(29,0,62,27,8)},
     line:{closed:r(28,0,64,1.8,.9),open:r(0,0,120,9,0)},
     side:{closed:r(75,1,24,6,3),open:r(75,1,43,7,3)},
     beads:{closed:c(41,4,3)+c(79,4,2)+c(85,4,2)+c(91,4,2),open:[40,31,22,80,89,98].map((x,i)=>c(x,i===1?7:4.5,i===1?6.5:3.6)).join("")},
     fan:{closed:r(43,0,34,13,7),open:[0,1,2,3,4,5,6].map(i=>c(60-34*Math.cos(Math.PI*(i+.35)/6.7),4+25*Math.sin(Math.PI*(i+.35)/6.7),4)).join("")}
   };
-  if(HOST.camera===false)Object.assign(art,{capsules:{closed:r(46,1,28,6,3),open:r(24,1,72,7,3)},side:{closed:r(48,1,24,6,3),open:r(39,1,42,7,3)},fan:{...art.fan,closed:r(46,0,28,8,4)}});
+  if(HOST.camera===false)Object.assign(art,{capsules:{closed:r(46,1,28,6,3),open:r(24,1,72,7,3)},satellites:{closed:r(36,0,14,6,3)+r(52,0,16,6,3)+r(70,0,14,6,3),open:r(13,3,41,8,4)+faint(56,3,24,8,4)+r(82,3,25,8,4)},side:{closed:r(48,1,24,6,3),open:r(39,1,42,7,3)},fan:{...art.fan,closed:r(46,0,28,8,4)}});
   return '<svg class="barSketch" viewBox="0 0 120 34" aria-hidden="true">'+art[id][form]+(HOST.camera===false?"":'<rect class="camera" x="46" y="0" width="28" height="7" rx="2.5"/>')+'</svg>';
 }
 let lookShelf="",mixBars=false;
@@ -146,7 +149,10 @@ function appearance(){
   if(lookShelf==="Bar")return nav+barChoices();
   const shown=groups.filter(g=>lookShelf==="All"||lookShelf===g), [name,,,,,riddle]=looks[look], does=lookWords(look);
   const lists=shown.map(g=>'<h4>'+g+(g===groups[0]?" · the bar changes too":"")+'</h4><div class="looks">'+inGroup(g).map(lookTile).join("")+'</div>').join("");
-  return nav+'<div class="shelf stageList"><div class="lookStage" data-theme="'+look+'"><canvas data-value="'+look+'"></canvas>'+(objectLooks[look]?"":"<b>"+clock().slice(0,5)+"</b>")+'<div><strong>'+name+'</strong><span>'+does+'</span><small>Secret word for Apps: “'+riddle+'”</small></div>'+btn("▶ Play","show","","","Play its short show")+'</div><div class="shelfList">'+lists+'</div></div>';
+  // Satellites is a bar, so it goes with every theme. One tap picks it, from the first page.
+  const on=data.openBar==="satellites"&&data.closedBar==="satellites";
+  const apart=lookShelf==="All"?'<h4>Bar · your theme stays</h4><div class="bars barPick">'+btn(barSketch("satellites","closed")+barSketch("satellites","open")+'<span><strong>Satellites</strong>'+barWords("satellites")+'</span>',"layout","satellites",on?"active":"",barWords("satellites"))+'</div>':"";
+  return nav+'<div class="shelf stageList"><div class="lookStage" data-theme="'+look+'"><canvas data-value="'+look+'"></canvas>'+(objectLooks[look]?"":"<b>"+clock().slice(0,5)+"</b>")+'<div><strong>'+name+'</strong><span>'+does+'</span><small>Secret word for Apps: “'+riddle+'”</small></div>'+btn("▶ Play","show","","","Play its short show")+'</div><div class="shelfList">'+apart+lists+'</div></div>';
 }
 // Every bar once: closed above, open below. A tap sets both; Mix sets them apart.
 function barChoices(){
@@ -203,10 +209,10 @@ function nextThumb(){
     thumbTimer=0;
     const c=thumbQueue.shift(), bar=c.dataset.bar||objectLooks[c.dataset.value||c.parentElement.dataset.value];
     if(bar&&!Forge.warm(["bar:"+forgeId(bar),...(c.dataset.bar?[]:["page:"+({sword:"dragonslayer"}[bar]||bar)])])){
-      if(c.isConnected)thumbQueue.push(c); // The others can go first while this one is made.
+      if(root.contains(c))thumbQueue.push(c); // The others can go first while this one is made.
       return nextThumb();
     }
-    if(c.isConnected){paintThumb(c);thumbKept.set(thumbKey(c),c)}
+    if(root.contains(c)){paintThumb(c);thumbKept.set(thumbKey(c),c)}
     nextThumb();
   },thumbFirst?320:12); // The page lands first.
   thumbFirst=false;
@@ -217,16 +223,47 @@ function paintThumb(c){
   const go=()=>forgeArt(bar,{on:c,w,h:(37+hang)*unit,unit,open,reach:[(span-185)/2,(span-185)/2],t:4,state:{battery:80,alerts:3,near:0},again:go});go();
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+// A page that closes, or makes room for another, fades out as a copy that takes no
+// clicks. Turning back halfway goes on from what is on screen, so nothing blinks.
+let oldPage=null, shownBefore=0, shownNow=1;
+const carded=page=>page&&!["idle","home"].includes(page);
+const clear=e=>e?+getComputedStyle(e).opacity:0;
+function leavePage(){
+  shownBefore=clear(oldPage);oldPage?.remove();oldPage=null;
+  if(!carded(root.className))return;
+  shownNow=clear(root);
+  const at=[root.offsetLeft,root.offsetTop,root.offsetWidth,root.offsetHeight], places=[...root.querySelectorAll("*")].filter(e=>e.scrollTop).map(e=>[e,e.scrollTop]);
+  const gone=oldPage=root.cloneNode(false);
+  gone.append(...root.childNodes);gone.classList.add("leaving");gone.inert=true;gone.setAttribute("aria-hidden","true");
+  gone.style.cssText=["left","top","width","height"].map((k,i)=>k+":"+at[i]+"px").join(";");
+  document.body.append(gone);
+  places.forEach(([e,top])=>e.scrollTo({top,behavior:"instant"}));
+  gone.animate([{opacity:shownNow},{opacity:0}],{duration:150,easing:"ease-out",fill:"forwards"}).onfinish=()=>{gone.remove();if(oldPage===gone)oldPage=null};
+}
+function dropPage(next,prev,width,height){
+  root.getAnimations().filter(a=>a.id==="resize").forEach(a=>a.cancel());
+  if(!carded(next.page))return;
+  const ease="cubic-bezier(.22,.7,.2,1)";
+  if(!carded(prev.page)){ // Mahdi's timing: the page drops out of the bar.
+    root.animate([{opacity:shownBefore,transform:"translateY("+-14*(1-shownBefore)+"px) scale("+(1-.025*(1-shownBefore))+")"},{opacity:1,transform:"none"}],{duration:240,easing:ease,id:"resize"});
+    return;
+  }
+  // From page to page the card stays and grows. Only what is on it changes.
+  const dx=Math.max(0,(width-(prev.panel?.w??width))/2), dy=Math.max(0,height-(prev.panel?.h??height)), style=getComputedStyle(root);
+  if(shownNow<1)root.animate([{opacity:shownNow},{opacity:1}],{duration:160,easing:ease,id:"resize"});
+  if((dx||dy)&&style.clipPath==="none"){
+    const round=" round "+style.borderBottomLeftRadius+")";
+    root.animate([{clipPath:"inset(0 "+dx+"px "+dy+"px"+round},{clipPath:"inset(0 0px 0px"+round}],{duration:220,easing:ease,id:"resize"});
+  }
+  for(const part of root.children)if(part.tagName!=="CANVAS")part.animate([{opacity:0},{opacity:1}],{duration:160,easing:"ease-out"});
+}
 function movePanel(next,prev){
   const width=next.panel?.w??next.width-(next.page==="idle"?24:68), height=next.panel?.h??next.height;
   const oldWidth=parseFloat(root.style.width);
   root.style.width=width+"px";
   root.style.height=height+"px";
   if(next.layout==="capsules"){
-    // Mahdi's timing: the panel drops out of the capsules in 285 ms.
-    if(prev.page && next.page!==prev.page && !reduced.matches)
-      root.animate([{opacity:0,transform:"translateY(-14px) scale(.975)"},{opacity:1,transform:"none"}],
-        {duration:285,easing:"cubic-bezier(.22,.7,.2,1)",id:"resize"});
+    if(prev.page && next.page!==prev.page && !reduced.matches)dropPage(next,prev,width,height);
     return;
   }
   if(!prev.page || next.page===prev.page || reduced.matches) return;

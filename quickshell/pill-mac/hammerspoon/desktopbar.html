@@ -17,6 +17,7 @@ main.tab{height:100vh;display:flex;align-items:flex-end;justify-content:center}
 .handle i.mail{background:var(--gold)}
 .handle:hover{gap:7px}.handle:hover i{transform:scale(1.25)}
 [data-bar=capsules] .handle,[data-bar=sword] .handle,[data-bar=side] .handle{margin-bottom:3px;border-radius:calc(9px*var(--round))}
+[data-bar=satellites] .handle{margin-bottom:3px;background:#19191b;border-radius:9px}
 [data-bar=island] .handle{border-radius:calc(12px*var(--round)) calc(12px*var(--round)) 0 0}
 [data-bar=line] .handle{align-items:flex-end;padding:0;gap:3px;background:none}
 [data-bar=line] .handle i{width:16px;height:4px;border-radius:3px 3px 0 0;box-shadow:0 0 0 1px var(--bg)}
@@ -30,7 +31,7 @@ main.tab{height:100vh;display:flex;align-items:flex-end;justify-content:center}
 main.deck,main.list{display:flex;flex-direction:column;gap:12px;height:100vh;padding:13px;background:var(--bg);border-radius:calc(20px*var(--round)) calc(20px*var(--round)) 0 0;transform-origin:50% 100%}
 main.rise{animation:rise .24s cubic-bezier(.2,1.1,.3,1)}
 @keyframes rise{from{transform:translateY(26px);opacity:0}}
-[data-bar=capsules] :is(main.deck,main.list),[data-bar=sword] :is(main.deck,main.list),[data-bar=side] :is(main.deck,main.list),[data-bar=beads] :is(main.deck,main.list){height:calc(100vh - 6px);border-radius:calc(20px*var(--round))}
+[data-bar=capsules] :is(main.deck,main.list),[data-bar=sword] :is(main.deck,main.list),[data-bar=side] :is(main.deck,main.list),[data-bar=beads] :is(main.deck,main.list),[data-bar=satellites] :is(main.deck,main.list){height:calc(100vh - 6px);border-radius:calc(20px*var(--round))}
 .desks{display:flex;gap:7px;flex:none;overflow-x:auto;scrollbar-width:none}
 .desk{position:relative;flex:1 0 128px;min-width:0;height:66px;padding:9px 12px;background:var(--tile);border-radius:calc(13px*var(--round));transition:background-color .13s}
 .desk strong{display:block;font:600 14px/18px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
