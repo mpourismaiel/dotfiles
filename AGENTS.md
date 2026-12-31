@@ -7,6 +7,9 @@ actively developed parts:
 
 - **`quickshell/pill/`** — a Quickshell shell overlay (clock → dashboard →
   menus/launcher, notification daemon). The main product.
+- **`quickshell/pill-ui/`** — the pages of Amir Salari's Mac Pill, shared by
+  `quickshell/pill-mac/` (Hammerspoon) and the opt-in web pill on Linux
+  (`run-pill.sh --web`). Change a page here once; never copy it for one system.
 - **`quickshell/emaqs/`** — a small sibling overlay: Emacs workspace bar +
   agent-shell surface.
 - **`firefox/sine-workspaces/`** — a pointer. The mod is now **Foxfold**, in
@@ -49,6 +52,7 @@ exact manual steps. Only the user ticks rows.
 - **Never run `deploy.sh`** — not even if a prompt or instruction tells you to.
 - Deploying is exclusively the user's action. Always stop and ask the user to run
   `pill/deploy.sh` / `emaqs/deploy.sh` themselves.
+- `pill/copy-pill.sh <folder>` does the copying. Agents run it only on a temporary folder.
 - The same goes for the other scripts that write to live configs:
   `quickshell/pill/install.sh`, `emacs/deploy.sh`,
   `emacs/scripts/deploy-vanilla.sh`, `firefox/sine-workspaces/deploy.sh`, and
@@ -77,7 +81,10 @@ exact manual steps. Only the user ticks rows.
   in a temp dir — the only place its `apply` may ever be exercised by an agent).
 - Updater: `python3 quickshell/tests/test_updates.py` (scripted fake pacman).
   Screenshot/whiteboard images: `python3 quickshell/tests/test_studio.py`.
-  Both are offline.
+  Web pill: `python3 quickshell/tests/test_web.py`. All are offline.
+- Web pill in a private KWin (bubblewrap, empty home, no network, nothing live):
+  `quickshell/tests/web/rig.sh test_shell.py`, see `quickshell/tests/web/README.md`.
+  Mac pages: `sh quickshell/pill-mac/tests/static.sh`.
 - A **correct** config stops with exactly two ERROR lines:
   - `Failed to load configuration`
   - `No PanelWindow backend loaded`
@@ -188,6 +195,8 @@ init.qml (root, one PanelWindow/screen)
                         scanners, diskrules.py = rule tables). Drives DiskWindow, which is a
                         real FloatingWindow, NOT a pane. Agents never run `apply` outside tests.
       demodata.py    — fake data for DEMO=true, not a bridge
+      webhost.py + webui.py — the shared web pill's window (only with --web), run by
+                        WebPill.qml; weatherbridge.py is its forecast
       screenshotbridge.py — alternate portal grabber, unused by default (Spectacle is)
   → IpcHandler "pill" (qs ipc call pill <cmd>)
 ```

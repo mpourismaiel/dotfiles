@@ -104,6 +104,43 @@ Inbox for that share. The pre-share settings are restored at its end.
 Privacy masks notification details, window titles, clipboard and agenda
 contents. The compact clock keeps the sharing, camera and microphone cues.
 
+** The shared web pill
+
+=run-pill.sh --web= shows the pages of the Mac Pill (=pill-ui/=) as the bar of
+the first monitor. It is off by default, and the native bar is the fallback.
+
+*Why a second process.* WebKit inside =qs= would put a crash of a page and of
+the notification daemon in one process, and QtWebEngine in Quickshell is broken
+upstream (#1393). =webhost.py= is a GTK layer-shell window that can stop at any
+time. =WebPill.qml= starts it again, and after three stops in five minutes sets
+=failed=, on which every binding in =init.qml= returns to =OrbitDock=.
+
+*Why Quickshell keeps the data.* Two programs cannot both own
+=org.freedesktop.Notifications= or =org.kde.pill=. So the host has no data and
+no actions. State goes down as JSON lines, one =set= for each part that
+changed, and a page can only send what is on the list in =webui.py=, with the
+right type for each value. A password for Wi-Fi goes through these pipes and is
+never an argument, a log line or a saved value.
+
+*Layout.* =win.webHere= is true on the web pill's monitor. There =OrbitDock= is
+not shown and =win.barBottom= is the lower edge that the host reports, so native
+panes, cards and Ribbon keep their place below whatever is open. A page that
+opens dismisses the native pane, and the reverse. =webHidden= hides the bar for
+capture, the voice recorder, the power question and fullscreen.
+
+*Keyboard.* KWin gives an =ON_DEMAND= layer surface the keyboard at once, so a
+hover opens the bar with =NONE=. When a page closes, the host says =released= and
+=restoreFocus()= runs, unless the action itself moves the focus. The KWin
+script ignores the host's window like it ignores =quickshell=.
+
+*Page safety.* Names of networks, windows and meetings come from outside. The
+pages write them as text, the page has a policy that loads nothing, WebKit runs
+in its sandbox with nothing kept on disk, and navigation, new windows and
+permission requests are refused.
+
+*Memory.* WebKit gets a limit of 250 MB from which it frees memory. This limits
+growth. It does not explain it. =tests/web/test_memory.py= measures it.
+
 ** Keyboard and IPC
 
 The =pill= IPC target and all existing signatures, including =*On(screen)=

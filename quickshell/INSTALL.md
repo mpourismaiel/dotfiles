@@ -78,12 +78,13 @@ dependency list. Package names are Arch's; translate as needed for your distro.
 | Org agenda / deadlines | `emacs` running as a daemon (`emacsclient`) — off by default; enable in **Settings** |
 | Voice memos / transcription | see [`pill/setup-transcribe.sh`](pill/setup-transcribe.sh) (own venv: `faster-whisper`, optional `anthropic` for Claude polish) |
 | Google / Proton calendar | `python-gobject` + KDE Online Accounts, or the pill's own OAuth flow — see [`pill/README.md`](pill/README.md) |
+| The web pill (`run-pill.sh --web`) | `webkit2gtk-4.1`, `gtk-layer-shell` and `python-gobject` — see [`pill/README.md`](pill/README.md#the-web-pill-opt-in) |
 | Power-confirm fancy fonts | Newsreader + Instrument Serif (Google Fonts) — only for the `1a`–`1d` confirm screens; `install.sh --with-optional` fetches them |
 
 Then copy the pill into place and run it:
 
 ```bash
-cp -r pill ~/.config/quickshell/pill          # (or run pill/install.sh --no-copy first, then this)
+pill/copy-pill.sh ~/.config/quickshell/pill   # the pill, and pill-ui next to it for --web
 ~/.config/quickshell/pill/run-pill.sh
 ```
 

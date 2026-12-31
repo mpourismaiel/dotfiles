@@ -45,6 +45,36 @@ screen and transparent ink before copying, saving or creating a new page.
 Install `spectacle`, `python-pyqt6` and `wl-clipboard` for these tools.
 See [CAPTURE.md](CAPTURE.md) for file locations and keyboard controls.
 
+## The web pill (opt-in)
+
+`run-pill.sh --web` replaces the bar of the first monitor with the shared Pill in
+[`../pill-ui`](../pill-ui): Amir Salari's Mac Pill pages, with its bars and themes,
+drawn by WebKitGTK. `run-pill.sh` without it is the native pill, as before.
+
+```sh
+./run-pill.sh --web          # try it from the repo, or from ~/.config/quickshell/pill
+./run-pill.sh                # back to the native bar: quit the pill and start it like this
+```
+
+`PILL_UI=web` in the environment does the same, `--native` overrides it. Only a first
+argument counts; all others still go to `qs`. It needs `webkit2gtk-4.1`,
+`gtk-layer-shell` and `python-gobject`. Without them, or when the page stops three
+times within five minutes, the native bar comes back by itself and a card says why.
+
+- **Everything behind it is this pill.** Quickshell still owns the notifications, the
+  KWin bridge, the settings and every action. `webhost.py` only draws and reports clicks.
+- **Web pages:** home, launcher, windows, clock, agenda, calendar, inbox, later, tray,
+  Wi-Fi, Bluetooth, clipboard, Done, weather, memos, devices and Appearance.
+- **Native panes, below the web bar:** settings, finance, habits, games, emoji, updates,
+  voice, disk, whiteboard, capture, status icons, LAN and VPN, per-app volume, replies.
+  Notification cards and Ribbon are native too.
+- **Other monitors** keep the native bar. The same `qs ipc call pill …` commands open the
+  web page where there is one, and the native pane where there is not.
+- Themes, tasks and memos made on the pages are in `web.json` in the shell's state folder.
+  Weather asks Open-Meteo only after you opened it once, and sends only a city.
+
+`../tests/web/rig.sh` tests all of this in a private KWin (see `../tests/web/README.md`).
+
 ## Architecture in one paragraph
 
 `init.qml` is the root: one `PanelWindow` per screen plus all shared state
@@ -114,6 +144,12 @@ Launcher & menus that float above the pill:
 - `TrayMenu.qml` + `TrayMenuLevel.qml` — systray item DBus menus rendered in-pill.
 - `PowerConfirm.qml` — full-screen shutdown/reboot/logout confirmation.
 
+The shared web pill (`--web`):
+- `WebPill.qml` — starts the host, maps this pill's state to the pages, runs what they ask, gives up when the host does.
+- `webhost.py` — the WebKitGTK layer-shell window. JSON lines in and out; no data and no actions of its own.
+- `webui.py` — puts the page together from `../pill-ui`, places the bars, and holds the list of messages a page may send.
+- `weatherbridge.py` — Open-Meteo forecast and city search.
+
 Python bridges:
 - `winbridge.py` — open-window list + active window; loads a KWin script and owns `org.kde.pill` on DBus.
 - `clipbridge.py` — cliphist backend.
@@ -125,9 +161,10 @@ Python bridges:
 - `demodata.py` — deterministic fake data for DEMO mode (see below). Not a bridge itself; the five data bridges import it.
 
 Scripts & assets:
-- `run-pill.sh` — launcher (resolves Wayland env before Qt starts).
+- `run-pill.sh` — launcher (resolves Wayland env before Qt starts; `--web` for the web pill).
 - `check.sh` — validation only, live-safe (the agent test path).
 - `deploy.sh` — check.sh + copy to live config (user-only).
+- `copy-pill.sh` — the copying in `deploy.sh` and `install.sh`: this folder, and `../pill-ui` next to it.
 - `pill-volume.sh` / `pill-brightness.sh` — media-key helpers bound in KDE Shortcuts (volume goes through pill IPC; brightness via brightnessctl).
 - `setup-transcribe.sh` — one-time voice-pipeline setup (venv, shortcuts, API key).
 - `source-rnnoise.conf` — PipeWire RNNoise filter-chain used during noise-suppressed recording.
