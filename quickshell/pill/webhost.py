@@ -45,6 +45,7 @@ STUCK_S = 10        # a page that answers nothing for this long is loaded again
 CRASHES, WITHIN_S = 3, 60
 NO_PIN = ("original", "fan")
 MAX_LINE = 32 << 20
+KEPT = {"save": "entries", "journal": "journal"}  # what a page changes itself, by action
 
 
 def say(event, **more):
@@ -202,6 +203,7 @@ class Host:
     def load(self):
         """A new web view with nothing kept on disk, sandboxed, that can go nowhere."""
         self.ready = False
+        self.edits = dict.fromkeys(KEPT, 0)  # how many this page sent, see update in pill.js
         old = getattr(self, "view", None)
         if old:
             self.win.remove(old)
@@ -330,7 +332,7 @@ class Host:
         bar, g = self.geometry()
         s, p = self.state, self.picked
         self.call("update", {
-            **s, "page": self.page, "width": g["width"], "height": g["height"], "layout": g["mode"], "bar": bar,
+            **s, "edits": self.edits, "page": self.page, "width": g["width"], "height": g["height"], "layout": g["mode"], "bar": bar,
             "dock": g.get("dock"), "panel": g.get("panel"), "look": p.look, "theme": p.theme, "openBar": p.open,
             "closedBar": p.closed, "pinned": self.pinned,
             "icons": [self.pictures.get(n) for n in s.get("icons") or []],
@@ -339,12 +341,19 @@ class Host:
 
     def message(self, _, result):
         try:
-            found = webui.allowed(json.loads(result.get_js_value().to_json(0)))
+            said = json.loads(result.get_js_value().to_json(0))
+            found = webui.allowed(said)
         except (ValueError, TypeError):
             return
+        kept = isinstance(said, dict) and isinstance(said.get("action"), str) and said["action"] in KEPT
+        if kept:  # Also when it is refused: the page then shows again what is saved.
+            self.edits[said["action"]] += 1
+            self.refresh()
         if not found:
             return
         action, value, control = found
+        if kept:  # At once, so a page that opens now has it. Quickshell writes the file.
+            self.state[KEPT[action]] = value
         if action == "ready":
             self.ready = True
             self.show(self.page)

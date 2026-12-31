@@ -1,6 +1,10 @@
 const root = document.querySelector("main");
-const send = (action, value) =>
+// How often this page saved. A host may still answer from before the last time.
+const edits = { save: 0, journal: 0 };
+const send = (action, value) => {
+  if (Object.hasOwn(edits, action)) edits[action]++;
   webkit.messageHandlers.pill.postMessage({ action, value });
+};
 // Names of networks, windows, meetings and files come from outside. Every one of them
 // goes through esc, which is safe between tags and inside a quoted attribute.
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -59,6 +63,9 @@ function update(next) {
   wantLater=false;
   theme = next.theme==="sky" || next.theme==="auto" || Object.hasOwn(palettes,next.theme) ? next.theme : "own";
   look = Object.hasOwn(looks,next.look) ? next.look : "editorial";
+  // A host that says it has seen fewer saves than were sent brings an older list.
+  if(next.edits?.save<edits.save)next.entries=entries;
+  if(next.edits?.journal<edits.journal)next.journal=journal;
   data = next;
   journal=Array.isArray(next.journal)?{}:next.journal||{};
   paint();

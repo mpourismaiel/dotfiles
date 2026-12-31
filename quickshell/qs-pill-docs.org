@@ -122,6 +122,16 @@ changed, and a page can only send what is on the list in =webui.py=, with the
 right type for each value. A password for Wi-Fi goes through these pipes and is
 never an argument, a log line or a saved value.
 
+*What the pages save.* Tasks, meetings and memos go the other way: a page sends its
+whole list after each edit. Quickshell gives the saved lists once, when the host
+starts, and writes each new one to =web.json=. The host keeps the newest one for the
+next page and never waits for Quickshell. Each answer to a page says how many saves
+the host has seen. With fewer than the page sent, the page keeps its own list. So an
+older list is never shown, and the next edit can't save it. =web.json= is written
+with =blockWrites=, because two writes in the background can end in the wrong order.
+With =DEMO=true= the lists start empty and nothing is written. =test_saves.py= checks
+all of this without a pause between edits.
+
 *Layout.* =win.webHere= is true on the web pill's monitor. There =OrbitDock= is
 not shown and =win.barBottom= is the lower edge that the host reports, so native
 panes, cards and Ribbon keep their place below whatever is open. A page that

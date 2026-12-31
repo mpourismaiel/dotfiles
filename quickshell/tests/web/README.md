@@ -5,6 +5,7 @@
 ```sh
 OUT=/tmp/pill sh rig.sh test_shell.py              # the real pill: run-pill.sh --web, qs, KWin, PipeWire, Emacs
 OUT=/tmp/pill sh rig.sh test_host.py               # the window alone: pointer, keyboard, limits, crashes
+OUT=/tmp/pill sh rig.sh test_saves.py              # tasks, meetings and memos stay, however fast they are made
 OUT=/tmp/pill OUTPUTS=2 sh rig.sh test_screens.py  # two monitors, and one that goes away
 OUT=/tmp/pill sh rig.sh test_bars.py [notch]       # every bar, open and closed, without or with a camera
 OUT=/tmp/pill sh rig.sh test_looks.py              # every look, and how long Appearance takes

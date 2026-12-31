@@ -94,6 +94,9 @@ Scope {
         stderr: SplitParser { onRead: line => console.info("webhost:", line) }
         onStarted: {
             root.say({ start: store.prefs, screen: root.screenLine() });
+            // Only here: from now on the pages change these. Sent back later, an older
+            // list could replace a newer one, and the next edit would save that.
+            root.say({ set: { entries: root.demo ? [] : store.entries, journal: root.demo ? {} : store.journal } });
             if (root.hidden) root.say({ hide: true });
             late.restart();
         }
@@ -157,6 +160,7 @@ Scope {
         id: file
         path: Quickshell.stateDir + "/web.json"
         blockLoading: true
+        blockWrites: true               // one after the other: of two at once the older can end last
         printErrors: false              // it is missing until something was changed
         onAdapterUpdated: writeAdapter()
         JsonAdapter {
@@ -176,7 +180,7 @@ Scope {
     property var sent: ({})
     function sendState() {
         if (!ready) return;
-        const all = Object.assign({ entries: demo ? [] : store.entries, journal: demo ? {} : store.journal }, windowState, alertState, otherState);
+        const all = Object.assign({}, windowState, alertState, otherState);
         const news = {};
         for (const k in all) {
             const text = JSON.stringify(all[k]);
@@ -476,7 +480,7 @@ Scope {
         const sink = speaker ? speaker.audio : null;
         switch (action) {
         case "save": if (!demo) store.entries = v; break;
-        case "journal": if (!demo) { store.journal = v; soon.start(); } break;
+        case "journal": if (!demo) store.journal = v; break;
         case "native": native(v); break;
         case "settings": native({ wifi: "network", bluetooth: "bluetooth", battery: "battery", sound: "audio" }[v]); break;
         case "accounts": native("accounts"); break;
