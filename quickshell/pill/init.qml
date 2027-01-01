@@ -991,7 +991,7 @@ ShellRoot {
         return null;
     }
     // session-only (non-persisted) order for the *unpinned* taskbar tiles: a list of
-    // their keys ("win:"+class). Dragging an open, unpinned app in the taskbar sets a
+    // their keys ("win:" + the key of the group, see appGroups). Dragging an open, unpinned app in the taskbar sets a
     // temporary order here; it resets on restart. Pinned order lives in settings.pinned.
     property var unpinnedOrder: []
     
@@ -1001,27 +1001,39 @@ ShellRoot {
     // pinned tile. Each tile: { key, icon, entry, wins, desks, onAll, pinned }. A
     // pinned-but-unopened tile has wins: [] (clicking it launches the app).
     readonly property var appGroups: {
-        // ---- 1. group open windows by app class, in open order ----
+        // ---- 1. group open windows by app, in open order ----
         // `windows` already arrives in open order (winbridge sorts by seq), so the
         // first-seen group order is open order — keep it.
+        // An app is its desktop file: the one the window names, else the one its class
+        // leads to. So two apps can share a class, and one app can have two classes.
+        // Without a desktop file the class decides, and without a class the window is alone.
+        // An icon or a title never makes a window part of an app or a pin, and never leads
+        // to an app that could be started or pinned: those can be the same for two apps.
+        const classOf = w => w.cls ? w.cls.toLowerCase() : "";
+        const files = windows.map(w => root.winEntry({ dfile: w.dfile, cls: w.cls }));
+        const appOfClass = Object.create(null);        // class → its one app, "" when several have it
+        windows.forEach((w, i) => {
+            const c = classOf(w), id = files[i] ? files[i].id : "";
+            if (c && id) appOfClass[c] = appOfClass[c] === undefined || appOfClass[c] === id ? id : "";
+        });
         const g = Object.create(null), order = [];
-        for (const w of windows) {
-            const key = (w.cls && w.cls.length) ? w.cls.toLowerCase()
-                      : (w.icon && w.icon.length) ? w.icon.toLowerCase() : w.uuid;
+        windows.forEach((w, i) => {
+            const c = classOf(w), id = files[i] ? files[i].id : c ? appOfClass[c] || "" : "";
+            const key = id ? "app:" + id : c ? "class:" + c : w.uuid;
             if (!g[key]) {
-                const e = root.winEntry(w);
-                // icon: prefer the resolved entry's icon, else the KRunner name, else
-                // the class / desktop file. `entry` is reused by the context menu.
+                // entry is what can be started and pinned. `look` is only for the picture.
+                const e = files[i] || (id && appList.find(a => a.id === id)) || null, look = e || root.winEntry(w);
                 g[key] = {
                     classKey: key,
-                    icon: (e && e.icon) ? e.icon : (w.icon || w.cls || w.dfile || ""),
+                    app: id,
+                    icon: (look && look.icon) ? look.icon : (w.icon || w.cls || w.dfile || ""),
                     entry: e,
                     wins: []
                 };
                 order.push(key);
             }
             g[key].wins.push(w);
-        }
+        });
         // per-group virtual-desktop occupancy (for the right-click Move-to-Desktop
         // marker): `desks` = the unique desktop ids the group's windows sit on,
         // `onAll` = any window is on all desktops. `desk` per window comes from
@@ -1037,7 +1049,7 @@ ShellRoot {
             }
             grp.desks = desks;
             grp.onAll = onAll;
-            if (grp.entry && grp.entry.id) byEntryId[grp.entry.id] = grp;   // for pin merging
+            if (grp.app) byEntryId[grp.app] = grp;     // for pin merging
         }
         // ---- 2. pinned tiles first (settings.pinned order) ----
         const appById = Object.create(null);           // an id can be any word, also "constructor"
@@ -3695,7 +3707,7 @@ ShellRoot {
                             theme: theme
                             group: win.ctxGroup
                             desktops: root.desktops
-                            isPinned: win.ctxGroup ? root.isPinned(win.ctxGroup.entry || DesktopEntries.heuristicLookup(win.ctxGroup.icon)) : false
+                            isPinned: win.ctxGroup ? root.isPinned(win.ctxGroup.entry) : false
                             onLaunchRequested: (s) => {
                                 root.launch(s);
                                 win.ctxGroup = null;
