@@ -33,6 +33,7 @@ Scope {
     required property var clipboard
     required property var brightness
     required property var net
+    required property var usage          // UsageState: pages and controls, when it is on
     required property bool sharing       // the screen is shared or recorded
     required property bool camera
 
@@ -108,6 +109,7 @@ Scope {
         onExited: code => {
             root.ready = false;
             root.page = "idle";
+            root.usage.page("idle", "web");
             late.stop();
             if (code === 4) root.giveUp("It needs webkit2gtk-4.1, gtk-layer-shell and python-gobject.");
             else if (code === 3 || root.starts.length >= 3) root.giveUp("It stopped several times in a row.");
@@ -135,9 +137,10 @@ Scope {
             store.prefs = { look: said.look, theme: said.theme, open: said.open, closed: said.closed,
                             before: said.before, pinned: said.pinned };
             break;
-        case "action": act(said.action, said.value, said.control); break;
+        case "action": usage.action(said.action, said.value); act(said.action, said.value, said.control); break;
+        case "used": usage.action(said.action, said.value); break;
         case "released": if (!handing.running) shell.restoreFocus(); break;
-        case "gone": ready = false; page = "idle"; break;
+        case "gone": ready = false; page = "idle"; usage.page("idle", "web"); break;
         }
     }
     function pageIs(name, edge) {
@@ -145,6 +148,7 @@ Scope {
         if (name === page) return;
         const left = page;
         page = name;
+        usage.page(name, "web");
         if (name !== "idle" && name !== "home") { shell.keepFocus(); opened(); }
         if (name === "tray" || name === "tools") sendDevices();
         if (name === "clipboard") clipboard.refresh();
@@ -492,7 +496,7 @@ Scope {
     function act(action, v, control) {
         const sink = speaker ? speaker.audio : null;
         switch (action) {
-        case "save": if (!demo) store.entries = v; break;
+        case "save": if (!demo) { usage.entries(store.entries, v); store.entries = v; } break;
         case "journal": if (!demo) store.journal = v; break;
         case "native": native(v); break;
         case "settings": native({ wifi: "network", bluetooth: "bluetooth", battery: "battery", sound: "audio" }[v]); break;

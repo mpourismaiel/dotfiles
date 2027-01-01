@@ -670,7 +670,9 @@ settings), as its own pane (=menu 13= in =init.qml=, component =cSettings=). A
 - *Org Agenda* / *Finance* — each a =FeaturePage= (title + blurb, an enable toggle,
   and — once on — a *directory field*). =FeaturePage= is a pure view: it reads
   =featureOn= / =path= in and emits =featureToggled(bool)= / =pathEdited(string)=;
-  =SettingsMenu= persists those to the launcher settings JSON.
+  =SettingsMenu= persists those to the launcher settings JSON. An optional second toggle
+  (=extraLabel= / =extraBlurb= / =extraOn= → =extraToggled=) shows under the folder; the
+  Habit Tracker page uses it for [[*UsageState.qml + usagebridge.py + usage.js + HabitHints.qml][finding habits]].
 - *Productivity* — [[*DoneMenu.qml + DoneState.qml + gitbridge.py + ProductivitySettings.qml][=ProductivitySettings=]]:
   configures the *Done* work-history page. Two multi-item lists (each a =ListEditor=):
   the *project directories* scanned for git activity (a folder picker + per-item delete
@@ -1114,6 +1116,48 @@ Code: [[file:pill/HabitMenu.qml][=pill/HabitMenu.qml=]],
 [[file:pill/AddHabitDialog.qml][=pill/AddHabitDialog.qml=]],
 [[file:pill/HabitField.qml][=pill/HabitField.qml=]],
 [[file:pill/habiqbridge.py][=pill/habiqbridge.py=]]
+
+** UsageState.qml + usagebridge.py + usage.js + HabitHints.qml
+*** Description
+Habits found in how the computer is used. Off by default (=settings.usageRecord=,
+Settings → Habit Tracker), and off whenever the Habit Tracker or =DEMO= says so.
+
+*One finder.* =pill-ui/usage_report.py= reads the record of the Mac Pill and of this
+one. Both write the same rows, so a habit is described once. =usagebridge.py= imports
+it, and =copy-pill.sh= copies it with the pages. Here the rows have no =space=
+(a desktop has no lasting name) and no habit ticks (=habiq= keeps those).
+
+*What may be written.* =usage.js= holds the list of controls and turns an app id into the
+name of its desktop entry. The bridge checks every value again: an action is one word, a
+task has a kind and a distance in days, and any other key is dropped. So a mistake in
+the QML can't put a title in the file. =webhost.py= reports only the names of tools and
+looks that were pressed, and =WebPill.qml= compares the two task lists to see what was
+added or finished. Org tasks are not seen.
+
+*Time.* KWin's active window comes from =winbridge.py=. Two =IdleMonitor= objects say
+when nobody is there: 300 s ends app time, and the bridge takes those 300 s off again,
+60 s holds the card back. Both ignore inhibitors, or a film would count as work. Lock
+comes from =org.freedesktop.ScreenSaver= through =gdbus=. A gap between two looks that
+is much longer than the timer was sleep, and is not counted. A long stay is written in
+pieces, so a crash loses minutes, not the day.
+
+*The card.* The bridge decides, QML draws. The card waits while =blocked= (private, Do
+Not Disturb, share, camera, recording, fullscreen, a meeting), in a call, idle or locked,
+and until =habiq= has given the names it must not repeat. It goes through =postLocal=
+with =keep=, so it has no countdown. =NotificationStack= calls =notifs.drawn= after a
+frame with the card on top, and only then the bridge notes it as shown. A restart before
+an answer brings it back the next day. A private mode or a share takes it down and it
+returns afterwards.
+
+*Where found habits live.* In =HabitMenu=, above the jungle, for both bars: habits are a
+native pane in the web pill too. Nothing goes into the journal by itself. Track opens
+=AddHabitDialog= with the name filled in, and Create habit there is the click that writes.
+*** Code
+Code: [[file:pill/UsageState.qml][=pill/UsageState.qml=]] ·
+[[file:pill/usagebridge.py][=pill/usagebridge.py=]] ·
+[[file:pill/usage.js][=pill/usage.js=]] ·
+[[file:pill/HabitHints.qml][=pill/HabitHints.qml=]] ·
+[[file:pill-ui/usage_report.py][=pill-ui/usage_report.py=]]
 
 ** UpdatesMenu.qml + UpdateState.qml + UpdateLip.qml + updatebridge.py + updatehelper.py
 
@@ -1685,7 +1729,7 @@ listens to cue the [[*NotificationDroplet.qml][water-droplet drop-out]].
 *** Code
 Code: [[file:pill/Notifications.qml][=pill/Notifications.qml=]]
 
-=postLocal= also takes =actions= (extra buttons), =onClick= (the body-click action), =critical= (never auto-expires) and =tag= (a card with the same tag replaces the previous one; =dropLocal(tag)= withdraws it). The system-update cards use all four.
+=postLocal= also takes =actions= (extra buttons), =onClick= (the body-click action), =critical= (never auto-expires) and =tag= (a card with the same tag replaces the previous one; =dropLocal(tag)= withdraws it). The system-update cards use all four. The habit card adds =keep= (stays until answered, without the look of a critical card), =whenShown= (runs once, after the card was on top in a drawn frame) and =whenClosed= (the user closed it, opened it or dismissed all).
 
 ** NotificationView.qml
 *** Description

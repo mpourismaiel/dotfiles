@@ -18,6 +18,7 @@ import Quickshell.Services.SystemTray
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import "ids.js" as Ids
+import "usage.js" as Usage
 
 ShellRoot {
     id: root
@@ -57,6 +58,8 @@ ShellRoot {
     // notice. `entry` selects a logbook entry (a run id; "" = newest). Never toggles
     // shut: these are all "show me" requests. Same screen rule as above.
     signal updatesShortcut(string screen, string entry)
+    // the habit tracker, from the card about found habits
+    signal habitsShortcut(string screen)
     property string updatesEntry: ""
     // a restart asked for from an update notification → the pill's full-screen
     // power confirmation on the active monitor (nothing restarts without the "yes").
@@ -175,6 +178,7 @@ ShellRoot {
             clipboard: clipboard
             brightness: brightness
             net: netState
+            usage: usageState
             sharing: root.screenRecording
             camera: root.cameraInUse
         }
@@ -383,6 +387,31 @@ ShellRoot {
         id: habitState
         enabled: settings.habitsEnabled
         habitsDir: settings.habitsDir
+    }
+    // ---- usage record + the habits found in it (usagebridge.py), off by default ----
+    UsageState {
+        id: usageState
+        enabled: settings.habitsEnabled && settings.usageRecord
+        habits: habitState
+        privateMode: finance.privacy
+        // The name comes from the desktop file or the window class, never from the title.
+        app: {
+            const g = root.activeWindow === "" ? null : root.appGroups.find(g => g.wins.some(w => w.uuid === root.activeWindow));
+            return g ? Usage.appName(g.entry ? g.entry.name : "", g.wins[0].cls) : "";
+        }
+        blocked: finance.privacy || notifs.dnd || root.privacyActive || root.activeFullscreen || root.voiceActive
+            || capture.editing || capture.mode === "recording" || Usage.meetingOn(calEvents.events, sysclock.date.getTime())
+        // One card in the pill's own deck. It stays until someone opens or closes it.
+        onCard: c => notifs.postLocal({
+            appName: "Habits", appIcon: "view-calendar-tasks", tag: "habits", keep: true, summary: c.title, body: c.text,
+            onClick: root.showHabits, actions: [{ text: "View", invoke: root.showHabits }],
+            whenShown: () => usageState.shown(), whenClosed: () => usageState.answered()
+        })
+        onDrop: notifs.dropLocal("habits")
+    }
+    function showHabits() {
+        usageState.answered();
+        root.habitsShortcut(root.activeScreen);
     }
     // ---- Done / work-history state (git via gitbridge.py + org closures via
     //      orgbridge.py + attended meetings from calEvents), shared with DoneMenu ----
@@ -1174,6 +1203,7 @@ ShellRoot {
             property string financeDir: ""             // the hledger finance repo (BASE_DIR override)
             property bool habitsEnabled: false         // enable the habiq habit-tracker menu (jungle)
             property string habitsDir: ""              // habiq journal dir ("" → ~/Documents/habits)
+            property bool usageRecord: false           // record app time and pill pages here, and find habits in it (UsageState)
             // ---- system updates (UpdateState / UpdatesMenu, menu 20) ----
             property bool updatesEnabled: true         // twice-daily check + lip line + Updates page
             property var updateSources: ["pacman", "flatpak"]   // what the Update button installs
@@ -1281,6 +1311,9 @@ ShellRoot {
             readonly property bool restUnderline: (!orgHidden
                 && (orgAgenda.hasDue || calEvents.hasMeetingSoon)) || updates.asking
             property bool dash: open || launcher || focused || ctxMode
+            // what is open here, for the usage record
+            readonly property string usagePage: launcher ? "launcher" : deadlines ? "agenda" : open ? Usage.pane(menu) : "idle"
+            onUsagePageChanged: usageState.page(usagePage, screen ? screen.name : "")
             // The Orbit bar and the existing menu host share a centred position.
             readonly property var orbitKeys: ["windows", "clock", "inbox", "later", "tray", "tools", "pin"]
             property int orbitFocus: 1
@@ -2188,6 +2221,12 @@ ShellRoot {
                         return ;
 
                     win.openUpdates(entry);
+                }
+                function onHabitsShortcut(screen) {
+                    if (win.notMine(screen) || !settings.habitsEnabled || win.open && win.menu === 19)
+                        return ;
+
+                    win.orbitOpen(19);
                 }
                 function onUpdateRestartShortcut(screen, level) {
                     if (win.notMine(screen))
@@ -4027,7 +4066,7 @@ ShellRoot {
     Component { id: cBatt; BatteryMenu   { theme: theme; brightness: brightness } }
     Component { id: cClip; ClipboardMenu { theme: theme; clip: clipboard; memos: memos } }
     Component { id: cFin;  FinanceMenu   { theme: theme; fin: finance; habits: habitState } }
-    Component { id: cHabits; HabitMenu   { theme: theme; habits: habitState } }
+    Component { id: cHabits; HabitMenu   { theme: theme; habits: habitState; usage: usageState } }
     Component { id: cTetris; TetrisMenu   { theme: theme; settings: settings } }
     Component { id: cBlockBlast; BlockBlastMenu { theme: theme; settings: settings } }
     Component { id: cGames; GamesMenu { theme: theme; settings: settings } }

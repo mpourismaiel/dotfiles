@@ -60,6 +60,8 @@ Notes:
 - The habit tracker (19) is feature-gated like finance: `settings.habitsEnabled`
   (Settings → Habit Tracker) hides its openers and blocks the `h` jump when off.
   It sizes via `habitsWidth`/`habitsHeight` (860×580, like Settings).
+  With `settings.usageRecord` on, "Found in your usage" sits above the jungle, and the
+  habit card opens this pane.
 - The Updates page (20) is on by default (`settings.updatesEnabled`, Settings →
   Updates); off hides its status icon, the lip line and stops the watcher. It
   sizes via `updatesWidth`/`updatesHeight` (860×580, like Settings). It is opened

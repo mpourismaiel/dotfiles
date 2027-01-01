@@ -240,7 +240,7 @@ DAY = lambda v: v if isinstance(v, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", v) 
 IDS = fields({"ids": many(either(ID, text(40)), 500)})
 ACTIONS = {
     # for webhost.py itself
-    "ready": nothing, "region": many(many(number(-10000, 20000), 4, 4), 12), "hang": fields({"h": number(0, 200)}), "surface": nothing, "used": nothing,
+    "ready": nothing, "region": many(many(number(-10000, 20000), 4, 4), 12), "hang": fields({"h": number(0, 200)}), "surface": nothing, "used": text(20),
     "open": text(20), "look": text(20), "layout": text(20), "openBar": text(20), "closedBar": text(20), "theme": text(20), "pin": nothing,
     "launcherIcons": many(text(300), 100),
     # for Quickshell

@@ -82,7 +82,8 @@ exact manual steps. Only the user ticks rows.
 - Updater: `python3 quickshell/tests/test_updates.py` (scripted fake pacman).
   Screenshot/whiteboard images: `python3 quickshell/tests/test_studio.py`.
   Web pill: `python3 quickshell/tests/test_web.py`. Favorites and pins:
-  `node quickshell/tests/test_ids.js`. All are offline.
+  `node quickshell/tests/test_ids.js`. Usage record and habit card:
+  `python3 quickshell/tests/test_usage.py` and `node quickshell/tests/test_usage.js`. All are offline.
 - Web pill in a private KWin (bubblewrap, empty home, no network, nothing live):
   `quickshell/tests/web/rig.sh test_shell.py`, see `quickshell/tests/web/README.md`.
   Mac pages: `sh quickshell/pill-mac/tests/static.sh`.
@@ -102,7 +103,7 @@ exact manual steps. Only the user ticks rows.
 ```sh
 ./quickshell/screenshots/check.sh
 ```
-- Renders every known stage (78 pill states + 7 emaqs states) via `shoot.sh` and
+- Renders every known stage (79 pill states + 7 emaqs states) via `shoot.sh` and
   checks that every PNG exists and is non-trivial. Live-safe, but needs a running
   Wayland session. `shoot.sh <name-substring>` renders only matching pill states.
 - **Every new game pane ships with its own harness stage in the same change** —
@@ -186,6 +187,8 @@ init.qml (root, one PanelWindow/screen)
       hledgerbridge.py — hledger queries
       gitbridge.py   — git activity for the Done page
       habiqbridge.py — habit tracker (wraps the external `habiq` CLI)
+      usagebridge.py — opt-in usage record and the habit card (finder: pill-ui/usage_report.py,
+                        shared with the Mac). Never add a title, text, link or amount to it
       aulabridge.py  — AULA F75 Max keyboard (wraps the external `aulactl`)
       studiobridge.py — image work for screenshots and the whiteboard
       worldclock.py  — time zones for the Clock panel

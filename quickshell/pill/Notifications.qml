@@ -115,7 +115,7 @@ QtObject {
             root.dndBeforeShare = root.dnd;
             root.missedDuringShare = 0;
             root.dnd = true;
-            root.dismissAll();
+            root.dismissAll(true);
         } else {
             const n = root.missedDuringShare;
             root.missedDuringShare = 0;
@@ -215,6 +215,10 @@ QtObject {
     //   onClick   — function: the body-click "default" action (instead of openPath)
     //   actions   — [{ text, invoke }]: extra buttons, in order
     //   critical  — true: never auto-expires (stays until dismissed / acted on)
+    //   keep      — true: the same, without the look of an alarm
+    //   whenShown — function: called once, when the card was drawn (only with keep)
+    //   whenClosed — function: a person closed the card. Not for dropLocal or a click
+    //   (not named on…: that is how QML reaches the signals of a real notification)
     //   tag       — a card with the same tag replaces the previous one }
     // Returns the card id. dropLocal(tag) withdraws a tagged card.
     property int _localSeq: 0
@@ -244,6 +248,9 @@ QtObject {
             appName: opts.appName || "",
             appIcon: opts.appIcon || "",
             urgency: opts.critical ? 2 : 1,     // Critical never counts down; Normal does
+            keep: opts.keep === true,
+            whenShown: opts.whenShown || null,
+            whenClosed: opts.whenClosed || null,
             expireTimeout: opts.timeout || -1,  // default cap (5s) via timeoutFor
             image: "",
             hints: opts.imagePath ? { "image-path": opts.imagePath } : ({}),
@@ -260,6 +267,13 @@ QtObject {
         root.popped(n);
         return id;
     }
+    // NotificationStack saw the front card go to the screen.
+    property var _shown: ({})
+    function drawn(n) {
+        if (!n || !n.whenShown || root._shown[n.id]) return;
+        root._shown[n.id] = true;
+        n.whenShown();
+    }
     function dropLocal(tag) {
         if (!tag) return;
         for (const n of root.active.slice())
@@ -273,7 +287,7 @@ QtObject {
         // "should not automatically expire") — they stay until dismissed. The
         // 23:00 finance nag relies on this. 0 = no countdown: the ticker skips
         // t <= 0 entries and progressFor shows no bar.
-        if (n.urgency === NotificationUrgency.Critical) return 0;
+        if (n.urgency === NotificationUrgency.Critical || n.keep) return 0;
         // Everything else is capped at 5s — including an app's "persistent" (0)
         // / "default" (-1) request: honour a *shorter* app-requested timeout,
         // but ignore anything longer or indefinite, so nothing lingers past
@@ -302,14 +316,19 @@ QtObject {
     function closePopup(n) {
         if (!n) return;
         root.drop(n);   // remove from the popup stack; the tracked history copy stays
+        if (n.whenClosed) n.whenClosed();
     }
     function dismiss(n)   { root.closePopup(n); }   // X on a popup
     function expireOne(n) { root.closePopup(n); }   // a countdown elapsed
     // dismiss the whole active popup deck at once (history is kept, like the X)
-    function dismissAll() {
+    // `byShare`: a screen share hides them, nobody closed them.
+    function dismissAll(byShare) {
+        const closed = root.active;
         root.active = [];
         root.remaining = {};
         root.held = false;
+        if (!byShare)
+            for (const n of closed) if (n && n.whenClosed) n.whenClosed();
     }
     function hold(v) {                                // hover: pause + reset every countdown
         root.held = v;

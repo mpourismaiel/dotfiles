@@ -42,6 +42,7 @@ FloatingWindow {
         property string financeDir: "~/Documents/finance"
         property bool habitsEnabled: true
         property string habitsDir: "~/Documents/habits"
+        property bool usageRecord: true
         property bool updatesEnabled: true
         property var updateSources: ["pacman", "flatpak"]
         property string updatesDir: ""
@@ -422,6 +423,7 @@ FloatingWindow {
         { name: "menu-invaders-laser", comp: cInvadersLaser },
         { name: "menu-invaders-vapor", comp: cInvadersVapor },
         { name: "menu-habits",   comp: cHabits },
+        { name: "menu-habits-found", comp: cHabitsFound },
         { name: "menu-habits-dialog", comp: cHabitsDialog },
         { name: "menu-habits-dialog-bool", comp: cHabitsDialogBool },
         { name: "menu-habits-edit", comp: cHabitsEdit },
@@ -922,6 +924,14 @@ FloatingWindow {
     // the freeze dialog. The breeze clock runs live; the grab just catches one
     // sway frame.
     Component { id: cHabits; MenuHost { pillW: 860; pillH: 580; HabitMenu { anchors.fill: parent; theme: theme; habits: mockHabits } } }
+    Component { id: cHabitsFound; MenuHost { pillW: 860; pillH: 580; HabitMenu { anchors.fill: parent; theme: theme; habits: mockHabits
+        usage: QtObject {
+            property bool on: true
+            property bool privateMode: false
+            property var hints: [{ id: "late", name: "Stop by midnight", why: "You were still working after midnight on 5 of the last 7 days" },
+                                 { id: "breaks", name: "Take a break every 90 minutes", why: "On 6 of 7 days you went 90 minutes or more without one" }]
+            function dismiss(id) {}
+        } } } }
     Component { id: cHabitsDialog; MenuHost { pillW: 860; pillH: 580;
         HabitMenu { id: habMenu; anchors.fill: parent; theme: theme; habits: mockHabits }
         Timer { running: true; interval: 60; onTriggered: habMenu.openHabit(mockHabits.report.rows[3]) }

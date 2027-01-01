@@ -13,6 +13,7 @@ stdin   {"start": {prefs}, "screen": {name,x,y,width,height}}   always first
         {"screen": {...}} {"hide": true|false} {"apps": {path: icon}} {"quit": true}
 stdout  {"event": "up", "bar": h} {"event": "page", "page": p, "bottom": y} {"event": "prefs", ...}
         {"event": "action", "action": a, "value": v, "control": c}
+        {"event": "used", "action": a, "value": v}  this process did it itself; for the usage record
         {"event": "released"}      the keyboard is free again, nobody has it
         {"event": "gone", "why": w}  the page's process stopped; it is loaded again
 exit    0 stdin closed or quit · 3 the page keeps stopping · 4 WebKitGTK is missing
@@ -423,11 +424,15 @@ class Host:
             self.pinned = not self.pinned
             self.stay = False
             self.prefs()
+            say("used", action="pin", value=None)
         elif action == "launcherIcons":
             self.call("launcherArt", {p: self.pictures.get(self.apps[p]) for p in value if p in self.apps})
+        elif action == "used":
+            say("used", action="tool", value=value)
         elif self.picked.act(action, value):
             self.prefs()
-        elif action not in ("surface", "used", "look", "layout", "openBar", "closedBar", "theme"):
+            say("used", action=action, value=value)
+        elif action not in ("surface", "look", "layout", "openBar", "closedBar", "theme"):
             say("action", action=action, value=value, control=control)
 
     def prefs(self):

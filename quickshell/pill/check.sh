@@ -8,11 +8,11 @@ cd "$(dirname "$0")"
 fail() { printf '\n\033[31mFAIL\033[0m %s\n' "$1" >&2; exit 1; }
 
 # --- 1. Python: parse every bridge script (no .pyc artifacts left behind) ----
-for f in *.py; do
+for f in *.py ../pill-ui/*.py; do
     python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" \
         || fail "python syntax error in $f"
 done
-echo "ok: python ($(ls *.py | wc -l) files)"
+echo "ok: python ($(ls *.py ../pill-ui/*.py | wc -l) files)"
 
 # --- 2. Shell scripts ---------------------------------------------------------
 for f in *.sh; do

@@ -7,8 +7,9 @@ pragma ComponentBehavior: Bound
 // Unfreeze (both freeze buttons open the freeze dialog) / Today. Hovering a
 // tree shows that habit-week as a tooltip (dot matrix included); clicking a
 // tree or a card opens the habit dialog (log with any date, edit/delete
-// history). All scores/streaks/seeds come from habiq via HabitState — this
-// file only renders and posts commands.
+// history). With "Find habits" on, HabitHints lists what the usage record suggests
+// above the jungle; Track opens the add form with it. All scores/streaks/seeds come from
+// habiq via HabitState — this file only renders and posts commands.
 import QtQuick
 import "treegen.js" as Tg
 
@@ -16,6 +17,7 @@ Item {
     id: root
     required property var theme
     property var habits: null              // HabitState
+    property var usage: null               // UsageState
     signal closeRequested()
 
     readonly property var rep: habits && habits.report ? habits.report : null
@@ -91,6 +93,7 @@ Item {
     property var dialogRow: null           // habit dialog target (a report row)
     property bool freezeOpen: false
     property bool addOpen: false
+    property var trackHint: null           // the found habit the add form was opened for
     property string editHabitId: ""        // definition editor target ("" = closed)
     readonly property bool dialogUp: dialogRow !== null || freezeOpen || addOpen || editHabitId !== ""
 
@@ -274,6 +277,19 @@ Item {
         }
     }
 
+    // ---- habits found in the usage record ----
+    HabitHints {
+        id: found
+        anchors.top: header.bottom
+        anchors.topMargin: 8
+        anchors.left: parent.left
+        anchors.right: parent.right
+        theme: root.theme
+        hints: root.usage && !root.usage.privateMode ? root.usage.hints : []
+        onTracked: hint => { root.trackHint = hint; root.addOpen = true; }
+        onDismissed: id => root.usage.dismiss(id)
+    }
+
     // ---- empty / error state (no journal yet) ----
     Column {
         visible: root.rep === null || (root.rows.length === 0)
@@ -311,7 +327,7 @@ Item {
 
     // ---- body: legend | jungle | habit cards ----
     Item {
-        anchors.top: header.bottom
+        anchors.top: found.visible ? found.bottom : header.bottom
         anchors.topMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
@@ -694,7 +710,10 @@ Item {
             theme: root.theme
             habits: root.habits
             editId: root.editHabitId
+            seedName: root.trackHint ? root.trackHint.name : ""
+            onCreated: if (root.trackHint) root.usage.dismiss(root.trackHint.id)
             onDismissed: {
+                root.trackHint = null;
                 root.addOpen = false;
                 root.editHabitId = "";
             }
