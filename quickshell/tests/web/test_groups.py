@@ -6,7 +6,7 @@ reports them. Everything after that is real, in the web pill and the native one.
 import glob
 from shell import *
 # Three apps with one class and one icon name. Mark is also an icon name that belongs to nobody in particular.
-APPS = {"org.demo.One": "One", "org.demo.Two": "Two", "org.demo.Three": "Three", "mark": "Mark", "solo": "Solo"}
+APPS = {"org.demo.One": "One", "org.demo.Two": "Two", "org.demo.Three": "Three", "mark": "Mark", "solo": "Solo", "org.demo.SameA": "Same", "org.demo.SameB": "Same"}
 for id, name in APPS.items(): put(f"{HOME}/.local/share/applications/{id}.desktop", f"[Desktop Entry]\nType=Application\nName={name}\nExec={HOME}/bin/started {id}\nIcon=shared-icon\n" + ("StartupWMClass=SoloClass\n" if id == "solo" else ""))
 put(PILL + "/winbridge.py", """import json, sys, time
 last = None
@@ -51,12 +51,32 @@ windows(("", "loose", ""), ("", "Loose", ""), ("", "", "")); wait(lambda: len(ti
 windows(ONE, TWO); time.sleep(.3); js("document.querySelectorAll('.windowApps button')[0].click();0"); time.sleep(.2); check("each app shows its own window", js("root.querySelectorAll('.windowRow').length") == 1)
 fi = FakeInput(); r = rect(".windowRow"); fi.click(*r[:2]); check("and a click goes to that one", wait(lambda: "krunner1.Run 0_{w1}" in asked(), 4) and "0_{w0}" not in asked(), asked())
 check("the pins keep their order", json.load(open(path))["pinned"] == PINS)
+# ---- two pins with one name ----
+# Whatever the host sends, the page stays on the pin that was chosen: its frame, its windows and what Return does.
+pins = lambda: json.load(open(path))["pinned"]
+def pin(id, on): js(f"send('pinApp',{{id:'{id}',on:{str(on).lower()}}});0"); return wait(lambda: (id in pins()) == on, 4)
+def open_page():
+    if page() != "windows": ipc("windows"); wait(lambda: page() == "windows"); time.sleep(.8)
+def choose(n): open_page(); js(f"document.querySelectorAll('.windowApps button')[{n}].click();0"); time.sleep(.2)
+def shown(): return js("""(()=>{const b=[...root.querySelectorAll('.windowApps button')],on=b.filter(x=>x.classList.contains('picked'));return [on.map(x=>b.indexOf(x)),b.filter(x=>x.getAttribute('aria-pressed')==='true').map(x=>b.indexOf(x)),root.querySelectorAll('.windowRow').length,on[0]?.title,!!root.querySelector('[data-action=launch]')]})()""")
+def stays(name, n, count, says): want = [[n], [n], count, "Same · " + says, count == 0]; time.sleep(.5); got = shown(); check("one name: " + name, got == want, [got, want])
+def went(name, want): put(OUT + "gdbus.log", ""); open_page(); fi.key(ENTER); check("one name: " + name, wait(lambda: f"krunner1.Run {want}" in asked(), 4) and asked().count("krunner1.Run") == 1, asked())
+def ran(): return open(OUT + "started.log").read().split() if os.path.exists(OUT + "started.log") else []
+A, B = (("org.demo.Same" + n, "Same" + n, "shared-icon") for n in "AB")
+put(OUT + "started.log", ""); open_page(); check("both pins are added", pin("org.demo.SameA", True) and pin("org.demo.SameB", True)); windows(A, B); wait(lambda: len(tiles()) == 6, 4)
+choose(5); stays("the second of two open ones is chosen", 5, 1, "1 window"); windows(A, B, ONE); stays("it stays when another app opens a window", 5, 1, "1 window"); went("Return goes to its window", "0_{w1}")
+choose(5); windows(A, B, B); stays("and when it gets a window, which makes the page higher", 5, 2, "2 windows"); js("fitMark='';refitWindows();0"); stays("and when the page is measured again", 5, 2, "2 windows")
+js("send('fit',{w:600,h:400});0"); stays("and when the host changes the size", 5, 2, "2 windows"); fi.key(DOWN); time.sleep(.2); went("Return goes to its second window", "0_{w2}")
+choose(5); windows(A, active=0); stays("its last window closes, the first stays open", 5, 0, "no open window"); windows(A, A); stays("the first gets a window", 5, 0, "no open window"); shot("05-one-name", (460, 0, 1460, 500)); fi.key(ENTER); check("one name: Return starts the second, not the first", wait(ran, 4) and ran() == ["org.demo.SameB"], ran())
+choose(5); windows(A, A, ONE); time.sleep(.5); r = rect("[data-action=launch]"); r and fi.click(*r[:2]); check("one name: so does a click", wait(lambda: len(ran()) == 2, 4) and ran()[1] == "org.demo.SameB", ran())
+windows(B); choose(4); stays("the first is closed, the second open", 4, 0, "no open window"); windows(B, B); stays("the first stays chosen", 4, 0, "no open window"); choose(5); windows(B); stays("and so does the second", 5, 1, "1 window, in use")
+pin("org.demo.SameA", False); time.sleep(.5); check("one name: it moves up when the first is unpinned", shown()[:3] == [[4], [4], 1], shown())
+pin("org.demo.SameB", False); check("one name: the other pins are as they were", pins() == PINS, pins()); os.path.exists(OUT + "started.log") and os.remove(OUT + "started.log")
 # ---- the native bar reads the same groups ----
 os.killpg(shell.pid, signal.SIGTERM); wait(lambda: not procs("qs -p") and not procs("probe.py"), 8); start(); time.sleep(3); windows(ONE, THREE, TWO); ipc("windows"); time.sleep(1.5); shot("02-native", (460, 0, 1460, 500))
 for x, want, name in ((888, "0_{w2}", "first pin"), (1090, "0_{w1}", "app that is not pinned")):  # Two, and Three after the line; each has one window
     put(OUT + "gdbus.log", ""); ipc("windows") if x != 888 else None; time.sleep(1); fi.click(x, 105); check(f"native: a click on the {name} goes to its window", wait(lambda: f"krunner1.Run {want}" in asked(), 4), [l for l in asked().splitlines() if "Run" in l])
 # The buttons above the windows. They are at the same place for both, so the known app shows that a click there counts.
-pins = lambda: json.load(open(path))["pinned"]
 def press(x, y): ipc("windows"); time.sleep(1); fi.click(x, y); time.sleep(.8); fi.key(ESC); fi.key(ESC); time.sleep(.6)
 NEW, PIN = 1148, 1233
 for name, row in (("anonymous", ("", "", "mark")), ("with an unknown class", ("", "unknown", "mark"))):
