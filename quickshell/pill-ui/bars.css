@@ -53,8 +53,8 @@ main.leaving{position:fixed;margin:0!important;z-index:-1}
 #dock#dock.satellites .sats svg{width:18px;height:18px}
 #dock#dock.satellites .sats b{font:19px/1 DM,serif}
 #dock#dock.satellites .sats em{min-width:0;padding:0;background:none!important;border-radius:0}
-#dock#dock.satellites .sats :is([data-value=later] svg,.on svg){color:var(--amber)}
-#dock#dock.satellites .sats [data-value=later] em{color:var(--amber)!important}
+#dock#dock.satellites :is(.night [data-value=later],.sats .on) svg{color:var(--amber)}
+#dock#dock.satellites .night [data-value=later] em{color:var(--amber)!important} /* only readable on the dark pill, and Later can move */
 #dock#dock.satellites .sats .pin{width:33px;padding:0}
 #dock#dock.satellites .sats .pin:not(.on) svg{rotate:35deg}
 #dock#dock.satellites .who{display:flex;gap:2px}
