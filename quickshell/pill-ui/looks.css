@@ -164,6 +164,7 @@ html.recolored[data-theme=orbit]{--cap:color-mix(in srgb,var(--ink) 92%,var(--re
 [data-theme=system84] #dock b{font-size:15px}
 [data-theme=system84].capsules main{border-top:1.5px solid #000}
 [data-theme=system84] .windowApps .mark{background:currentColor} /* black on black otherwise */
+[data-theme=watch] .windowRow small{color:#3c4832} /* dim is too light on a row: 4.3 to 1 */
 /* The small words of a window follow its title where the row gets darker. Dim ones would fade into it. */
 :is([data-theme=system84],[data-theme=watch]) .windows button:is(.picked,:hover) small{color:inherit}
 [data-theme=system84] .pageTitle{font:14px Chicago;background:#fff;padding:2px 9px}

@@ -2,11 +2,11 @@
 """Can the number and the desktop of each window be read? Measured on the drawn pixels, in every state of a row.
 
 The host alone with made-up windows. Name looks to try only those, or "all". Without a name: the three that once failed.
-Colour of the words against each pixel behind them: 90% must give 4.5:1. The quiet grey-green of Watch on a row
-that is neither selected nor pointed at is its own design and gives 4.3. SCALE=2 gives sharper pictures."""
+Colour of the words against each pixel behind them: 90% must give 4.5:1, in every look and state.
+SCALE=2 gives sharper pictures."""
 import sys
 from kwin import *
-LEAST = 4.5; QUIET = {"watch": 4.3}; fi = FakeInput(); fi.move(200, 500); other = desk("--full"); p = Pill(); W, H = state()["area"]; scale = shot().size[0] / W
+LEAST = 4.5; fi = FakeInput(); fi.move(200, 500); other = desk("--full"); p = Pill(); W, H = state()["area"]; scale = shot().size[0] / W
 looks = sys.argv[1:] or ["system84", "watch", "phosphor"]; looks = js("Object.keys(looks)") if looks == ["all"] else looks
 WINS = [("Front page", 1, False), ("Reading list", 2, False), ("Recipes", 3, True), ("Weather", 2, False)]  # The first is in use, the third is minimized.
 p.send(set={"apps": ["Fox", "Terminal"], "icons": ["", ""], "running": [0, 0], "extras": [], "desktops": [{"id": i, "regular": True} for i in (1, 2, 3)], "spaces": [1, 2, 3], "focused": 1,
@@ -44,7 +44,7 @@ for look in looks:
             if picked in (0, 2) and over in (None, picked + 1):
                 r = js("(()=>{const r=root.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]})()"); shot(f"{look}-{picked + 1}{'' if over is None else '-pointer'}", tuple(round(v * scale) for v in (r[0] - 8, 0, r[2] + 8, r[3] + 8)))
     report[look] = {"states": {k: min(v) for k, v in seen.items()}, "rows": [[r["height"], r["underline"], [l["box"] for l in r["labels"]]] for r in found]}
-    check(f"{look}: every state of a row was seen", len(seen) == 12, sorted(seen)); bad = {k: min(v) for k, v in seen.items() if min(v)[0] < (QUIET.get(look, LEAST) if k.startswith('ordinary') and 'pointer' not in k else LEAST)}
+    check(f"{look}: every state of a row was seen", len(seen) == 12, sorted(seen)); bad = {k: min(v) for k, v in seen.items() if min(v)[0] < LEAST}
     check(f"{look}: the number and the desktop can be read in each state", not bad, bad or min(min(v) for v in seen.values()))
     check(f"{look}: the selected row keeps its line", "inset" in next(r["underline"] for r in found if r["picked"]) and all(r["height"] == 40 for r in found), found[picked]["underline"])
     p.show("launcher", .8); fi.type("2+2"); time.sleep(.4); found = measure(); labels = [l for r in found for l in r["labels"]]; shot(f"{look}-launcher", tuple(round(v * scale) for v in (W / 2 - 480, 0, W / 2 + 480, 560)))

@@ -174,8 +174,9 @@ name. =test_windows.py=, =test_window_apps.py= and =test_groups.py= check all of
 *Small words on a selected row.* A theme that fills a selected line with its strong colour
 turns the small words on it around, but only in the launcher (=.launcher .picked small= in
 =looks.css=). A row in Windows gets the quieter =--wash=. There the small words stay dim,
-or take the colour of the title where dim is too close: System 84 and Watch. =test_contrast.py=
-measures them on the drawn pixels.
+or take the colour of the title where dim is too close: System 84 and Watch. On its other
+rows Watch has a slightly darker grey-green of its own, since its dim gave 4.3 to 1 there.
+=test_contrast.py= measures them on the drawn pixels and asks 4.5 in every theme and state.
 
 *One Tools page.* The web Tools page holds every tool, and each tool leads back to it.
 =orbitClose= does the same for a native pane: =webReturns= opens the web page that led
