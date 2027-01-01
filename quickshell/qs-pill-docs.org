@@ -170,6 +170,12 @@ clicks even where it is clear, so =init.lua= makes the window itself smaller. An
 window has a dot, and the one in use a line, as in =OrbitWindows=. What is looked at has a
 frame instead. =test_windows.py= and =test_window_apps.py= check all of this.
 
+*Small words on a selected row.* A theme that fills a selected line with its strong colour
+turns the small words on it around, but only in the launcher (=.launcher .picked small= in
+=looks.css=). A row in Windows gets the quieter =--wash=. There the small words stay dim,
+or take the colour of the title where dim is too close: System 84 and Watch. =test_contrast.py=
+measures them on the drawn pixels.
+
 *One Tools page.* The web Tools page holds every tool, and each tool leads back to it.
 =orbitClose= does the same for a native pane: =webReturns= opens the web page that led
 there, unless the native parent pane itself was open. The launcher tile and button go
