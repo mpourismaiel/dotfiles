@@ -32,9 +32,10 @@ done
 if [ -n "$luac" ]; then for file in hammerspoon/*.lua tests/*.lua; do "$luac" -p "$file"; done
 else skipped=", but SKIPPED Lua syntax: brew install lua@5.4"; fi
 lua=$(printf %s "$luac" | sed 's/luac/lua/')
-if [ -n "$luac" ]; then "$lua" tests/reminders.lua; "$lua" tests/usage.lua; "$lua" tests/habits.lua; "$lua" tests/connect.lua; "$lua" tests/visible.lua; "$lua" tests/bars.lua; "$lua" tests/geometry.lua; LUA="$lua" sh tests/yield.sh; fi
+if [ -n "$luac" ]; then "$lua" tests/reminders.lua; "$lua" tests/usage.lua; "$lua" tests/habits.lua; "$lua" tests/suggest.lua; "$lua" tests/connect.lua; "$lua" tests/visible.lua; "$lua" tests/bars.lua; "$lua" tests/geometry.lua; LUA="$lua" sh tests/yield.sh; fi
 python3 -B tests/activity.py
 python3 -B tests/usage_report.py
-for name in untrusted sky launcher agenda links; do node "tests/$name.js"; done
+python3 -B tests/suggestions.py
+for name in untrusted suggest sky launcher agenda links; do node "tests/$name.js"; done
 sh tests/install.sh
 echo "PASS static checks$skipped"

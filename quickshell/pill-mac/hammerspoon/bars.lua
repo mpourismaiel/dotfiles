@@ -33,5 +33,10 @@ return function(bars,objectLooks,saved)
         else return false end
         return true
     end
+    -- Set what was saved before: look, before (false for none), open and closed.
+    function M.put(t)
+        if t.look then M.look,M.before=t.look,t.before or nil end
+        M.open,M.closed=openName(t.open) or M.open,barName(t.closed) or M.closed
+    end
     return M
 end

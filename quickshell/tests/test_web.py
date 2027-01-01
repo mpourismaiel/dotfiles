@@ -28,7 +28,7 @@ def ask(action, value=True, **more):
 
 class Messages(unittest.TestCase):
     def test_good(self):
-        for action, value in [("open", "calendar"), ("launchPath", "a.desktop"), ("connect", {"do": "join", "name": "Café \"5G\" <b>", "password": "p"}),
+        for action, value in [("open", "calendar"), ("used", "Memos"), ("launchPath", "a.desktop"), ("connect", {"do": "join", "name": "Café \"5G\" <b>", "password": "p"}),
                               ("join", {"link": "https://meet.example.com/a?b=c"}), ("space", 2), ("window", 41), ("brightness", .5), ("volume", -5),
                               ("dismiss", {"ids": ["1", 2]}), ("dismiss", {"scope": "All"}), ("save", [{"title": "x"}]), ("journal", {"memos": []}),
                               ("windowAction", {"id": 4, "verb": "move", "destination": 2}), ("focusMode", {"kind": "quiet", "minutes": 25}),
@@ -39,7 +39,7 @@ class Messages(unittest.TestCase):
         self.assertEqual(ask("quick", "sound", control="mute"), ("quick", "sound", "mute"))
 
     def test_bad(self):
-        for action, value in [("eval", "1"), ("run", "ls"), ("native", "terminal"), ("connect", {"do": "exec", "name": "x"}), ("connect", {"do": "join", "name": 5}),
+        for action, value in [("eval", "1"), ("used", None), ("used", {"title": "x"}), ("used", "x" * 21), ("run", "ls"), ("native", "terminal"), ("connect", {"do": "exec", "name": "x"}), ("connect", {"do": "join", "name": 5}),
                               ("connect", {"do": "join", "name": "x" * 201}), ("join", {"link": "file:///etc/passwd"}), ("join", {"link": "javascript:alert(1)"}),
                               ("join", {"link": "https://a.example/\nb"}), ("join", {"link": "https://user@a.example/"}), ("join", {"link": "https://a.example/' ; ls"}), ("space", 0), ("space", True), ("space", "1"), ("window", -1),
                               ("windowAction", {"id": 1, "verb": "close"}), ("brightness", 2), ("volume", 1000), ("region", [[1, 2, 3]]), ("region", "x"), ("fit", {"w": 669}), ("fit", {"w": "1", "h": 300}), ("fit", {"w": 9e9, "h": 300}),

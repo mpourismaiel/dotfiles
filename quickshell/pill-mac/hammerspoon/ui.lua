@@ -22,6 +22,10 @@ return function(dir,decode,encode)
     M.sizes,M.camera,M.hover=ui.sizes,ui.camera,ui.hover
     M.bars=decode(themes:match("\nconst bars=(%b{})"))
     M.objectLooks=decode(themes:match("\nconst objectLooks=(%b{})"))
+    -- The name of every theme, and the tiles of Tools: {name, action, value}.
+    M.lookNames={}
+    for id,name in themes:match("\nconst looks = (%b{})"):gmatch('\n  (%w+):%["([^"]+)"') do M.lookNames[id]=name end
+    M.tiles=decode(M.read("dock.js"):match("const toolTiles=HOST%.tiles||(%b[])"))
     -- Themes with scenery get a clear strip under each page.
     M.worlds,M.stage={},tonumber(themes:match("const stageHeight=(%d+)"))
     for id in themes:match("const worldLooks=%[(.-)%]"):gmatch('"(%w+)"') do M.worlds[id]=true end

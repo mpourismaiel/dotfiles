@@ -3,6 +3,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Widgets
 
@@ -34,6 +35,12 @@ Item {
         NumberAnimation { duration: stack.theme.orbitAnimation; easing.type: Easing.OutCubic }
     }
     HoverHandler { id: hover }
+
+    // A card that stays counts as shown after the window put a picture with it on the screen.
+    Connections {
+        target: stack.visible && stack.newest?.whenShown && !stack.masked && stack.height > 0 ? stack.Window.window : null
+        function onFrameSwapped() { stack.notifs.drawn(stack.newest); }
+    }
 
     // Every new arrival becomes the only face above the two visible edges.
     Item {

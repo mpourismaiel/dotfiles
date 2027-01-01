@@ -23,5 +23,6 @@ return function(hs,flag)
         return false
     end)
     pill.liveTap=tap:start()
+    pill.testing=flag -- The usage record waits while this file is there.
     print(tap:isEnabled() and "watching" or "blind")
 end

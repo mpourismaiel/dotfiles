@@ -1,0 +1,48 @@
+/* Small pictures of now and after, for suggestions. The card on the Mac is a page of its own
+   and takes this file too, so nothing here leans on other styles. */
+.mock{display:flex;gap:8px;margin:0;color:var(--ink)}
+.mock.tall{flex-direction:column;gap:5px}
+.mockSide{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mock.tall .mockSide{flex-direction:row;align-items:center;gap:8px}
+.mockName{font:10.5px/14px var(--sans);color:var(--dim);white-space:nowrap}
+.mock.tall .mockName{width:30px;flex:none}
+.mock svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mockKey{display:grid;place-items:center;height:20px;color:var(--dim);background:var(--tile);border-radius:calc(6px*var(--round))}
+.mockKey.on{color:var(--bg);background:var(--red)}
+.mockGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:6px;border-radius:calc(10px*var(--round));box-shadow:inset 0 0 0 1px var(--rule)}
+.mockGap{grid-column:1/-1;height:0;margin:1px 2px;border-top:2px dotted var(--rule)}
+.mockBar{flex:1;display:flex;justify-content:center;gap:5px;height:22px}
+.mockWing{display:flex;gap:2px;flex:1}
+.mockWing:first-child{justify-content:flex-end}
+.mockWing .mockKey{width:27px;height:22px}
+.mockCamera{width:44px;height:16px;background:#000;border-radius:0 0 6px 6px}
+.mockCamera.none{width:3px;background:none}
+.mockMonth{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;padding:6px;border-radius:calc(10px*var(--round));box-shadow:inset 0 0 0 1px var(--rule)}
+.mockMonth span{grid-column:1/-1;font:11.5px/16px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mockMonth i{font:10.5px/17px var(--sans);font-style:normal;text-align:center;color:var(--dim);border-radius:calc(6px*var(--round))}
+.mockMonth .on{color:var(--bg);background:var(--red)}
+.mockChips{flex:1;min-width:0;display:flex;gap:3px;overflow:hidden}
+.mockChips span{padding:0 8px;font:11px/20px var(--sans);color:var(--dim);background:var(--tile);border-radius:calc(7px*var(--round));white-space:nowrap}
+.mockChips .on{color:var(--bg);background:var(--red)}
+.mockLook{display:flex;flex-direction:column;justify-content:space-between;height:58px;padding:6px 9px;overflow:hidden;color:var(--ink);
+  background:linear-gradient(115deg,var(--bg) 45%,var(--glow));border-radius:calc(10px*var(--round));box-shadow:inset 0 0 0 1px var(--rule)}
+.mockLook b{font:19px/22px var(--display);color:var(--ink)}
+.mockLook span{font:11.5px/15px var(--sans);color:var(--red);white-space:nowrap}
+.mockShape{display:flex;flex-direction:column;gap:3px;padding:6px;border-radius:calc(10px*var(--round));box-shadow:inset 0 0 0 1px var(--rule)}
+.mockShape span{font:11.5px/15px var(--sans)}
+.mock .mockShape .barSketch{display:block;width:100%;height:24px;margin:0;fill:var(--red);stroke:none;background:color-mix(in srgb,var(--ink) 9%,transparent);border-radius:4px}
+.mock .mockShape .barSketch .camera{fill:#000}
+.mock .mockShape .barSketch.real{fill:#000;background:none}
+.mock span:is(.mockKey,.mockLook,.mockGrid){animation:none}
+/* Appearance > For you */
+.forYou p{margin:4px 2px 8px;font:12.5px/1.45 var(--sans);color:var(--dim)}
+.suggestion{display:block;max-width:460px;padding:13px 14px}
+.suggestion>*{--tile:color-mix(in srgb,var(--ink) 12%,var(--bg))}
+.suggestion strong,.madeChange strong{display:block;font:600 13.5px/1.35 var(--sans);color:var(--ink)}
+.suggestion p{margin:3px 0 10px}
+.answers{display:flex;justify-content:flex-end;gap:6px;margin-top:11px}
+.answers button,.forYou .madeChange button{flex:none;padding:7px 15px;font:600 12.5px var(--sans)}
+.forYou .madeChange{display:flex;align-items:center;gap:12px;padding:8px 2px;border:0;border-bottom:1px solid var(--rule)}
+.forYou .madeChange span{flex:1;min-width:0}
+.forYou .madeChange small{display:block;margin:1px 0 0;font:12px/1.4 var(--sans)!important;letter-spacing:0!important;text-transform:none!important;color:var(--dim)}
+.forYou .quietNote{margin-top:14px;font-size:12px}

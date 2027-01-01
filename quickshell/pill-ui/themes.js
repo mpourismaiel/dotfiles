@@ -113,9 +113,10 @@ function validPalette(colors){
 // The words for a screen without a camera leave the notch out.
 const barWords=id=>HOST.camera===false&&bars[id].bare?.about||bars[id].about;
 const lookWords=id=>HOST.camera===false?looks[id][4].replace("the notch","the bar"):looks[id][4];
-// A small drawing of the top of a screen with this bar on it.
+// A small drawing of the top of a screen with this bar on it. A canvas has its shape from
+// the start, so the list does not jump when it is painted.
 function barSketch(id,form){
-  if(objects[id])return Forge.ready()?'<canvas class="barSketch real" data-bar="'+id+'" data-form="'+form+'"></canvas>':objectSketch(id);
+  if(objects[id])return Forge.ready()?'<canvas class="barSketch real" '+(form==="open"?'width="940" height="37"':'width="640" height="'+(37+Math.min(60,objects[id].deep||0))+'"')+' data-bar="'+id+'" data-form="'+form+'"></canvas>':objectSketch(id);
   const r=(x,y,w,h,round=2)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+round+'"/>', c=(x,y,n)=>'<circle cx="'+x+'" cy="'+y+'" r="'+n+'"/>';
   const faint=(...a)=>'<g opacity=".5">'+r(...a)+'</g>';
   const both=(x,y,w,h,round)=>r(60-x-w,y,w,h,round)+r(60+x,y,w,h,round);
@@ -141,12 +142,13 @@ function lookTile(id){
 // One tap on a theme changes its pages, and for an object theme the bar too.
 function appearance(){
   const groups=lookGroups(), inGroup=g=>Object.keys(looks).filter(id=>looks[id][2]===g);
-  if(!["All","Colours","Bar",...groups].includes(lookShelf))lookShelf="All";
+  if(!["All","Colours","Bar","For you",...groups].includes(lookShelf))lookShelf="All";
   const tab=(id,label,count)=>btn("<span>"+label+"</span>"+(count?"<em>"+count+"</em>":""),"browse",id,lookShelf===id?"active":"");
-  const settings='<hr>'+tab("Colours","Colours")+tab("Bar","Bar");
+  const settings='<hr>'+tab("Colours","Colours")+tab("Bar","Bar")+tab("For you","For you",data.suggest?.next&&!data.private?1:"");
   const nav='<nav>'+tab("All","All themes",Object.keys(looks).length)+groups.map(g=>tab(g,g,inGroup(g).length)).join("")+settings+'</nav>';
   if(lookShelf==="Colours")return nav+'<div class="shelf"><h4>Colours</h4>'+colourChoices()+'</div>';
   if(lookShelf==="Bar")return nav+barChoices();
+  if(lookShelf==="For you")return nav+suggestPage();
   const shown=groups.filter(g=>lookShelf==="All"||lookShelf===g), [name,,,,,riddle]=looks[look], does=lookWords(look);
   const lists=shown.map(g=>'<h4>'+g+(g===groups[0]?" · the bar changes too":"")+'</h4><div class="looks">'+inGroup(g).map(lookTile).join("")+'</div>').join("");
   // Satellites is a bar, so it goes with every theme. One tap picks it, from the first page.
@@ -207,7 +209,9 @@ function nextThumb(){
   if(thumbTimer||!thumbQueue.length)return;
   thumbTimer=setTimeout(()=>{
     thumbTimer=0;
-    const c=thumbQueue.shift(), bar=c.dataset.bar||objectLooks[c.dataset.value||c.parentElement.dataset.value];
+    const c=thumbQueue.shift();
+    if(!c)return; // The page was drawn again and starts its own list.
+    const bar=c.dataset.bar||objectLooks[c.dataset.value||c.parentElement.dataset.value];
     if(bar&&!Forge.warm(["bar:"+forgeId(bar),...(c.dataset.bar?[]:["page:"+({sword:"dragonslayer"}[bar]||bar)])])){
       if(root.contains(c))thumbQueue.push(c); // The others can go first while this one is made.
       return nextThumb();

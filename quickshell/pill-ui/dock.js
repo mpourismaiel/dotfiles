@@ -47,13 +47,17 @@ function dockKeys(n){
   const key=(id,glyph,label,count="",title=label,cls="")=>
     '<button data-action="dock" data-value="'+id+'" class="'+(current===id?"on ":"")+cls+'" title="'+title+'" aria-label="'+title+(count?", "+count:"")+'">'+
     glyph+(label?'<span>'+label+'</span>':"")+(count?'<em>'+count+'</em>':"")+'</button>';
-  return {key,
-    apps:key("launcher",icon("Search"),"Apps","","Launcher"), windows:key("windows",icon("Windows"),"Windows"),
+  const bar=data.bar||"capsules", small=["island","beads","fan"].includes(bar);
+  const keys={
+    launcher:key("launcher",icon("Search"),"Apps","","Launcher"), windows:key("windows",icon("Windows"),"Windows"),
     clock:key("clock","<b>"+clock()+"</b>",n.soon!=null?(n.soon?"in "+n.soon+"m":"now"):fmt(new Date(),false,{weekday:"short"}),"","Clock and agenda","clock"),
-    agenda:key("clock",icon("Agenda"),"Today","","Clock and agenda"),
+    today:key("clock",icon("Agenda"),"Today","","Clock and agenda"),
     inbox:key("inbox",icon(data.focus?.kind?"Focus":data.private?"Shield":"Mail"),"Inbox",alerts.length||""), later:key("later",icon("Later"),"Later",n.later||""),
     tray:key("tray",icon("Tray"),"Tray"), menu:key("menu",icon("Launcher"),"Tools"),
     pin:'<button data-action="pin" class="pin'+(data.pinned?" on":"")+'" aria-pressed="'+!!data.pinned+'" title="'+(data.pinned?"Unpin":"Keep open")+'">'+icon("Pin")+'</button>'};
+  // Each place on the bar shows the key that belongs there now. See dockSides.
+  const at=dockOrder(), put=place=>keys[at[place]==="clock"&&small?"today":at[place]];
+  return {key,apps:put("launcher"),windows:put("windows"),clock:put("clock"),inbox:put("inbox"),later:put("later"),tray:put("tray"),menu:put("menu"),time:keys.clock,mail:keys.inbox,pin:keys.pin};
 }
 const capsule=(html,cls="")=>'<div class="capsule '+cls+'">'+html+'</div>';
 const openBars={
@@ -62,18 +66,18 @@ const openBars={
   satellites:k=>{
     const sats=(html,cls="")=>'<div class="sats '+cls+'">'+html+'</div>';
     const faces=data.private||data.focus?.kind?[]:[...new Set(alerts.map(a=>pic(data.alertIcons?.[a.app])))].filter(Boolean).slice(0,3);
-    const inbox=faces.length?k.key("inbox",'<span class="who">'+faces.map(f=>'<img alt="" src="'+f+'">').join("")+'</span>',"Inbox",alerts.length):k.inbox;
-    return wings(sats(k.apps+k.windows+k.clock),sats(inbox+k.later,"night")+sats(k.tray+k.menu+k.pin));
+    const inbox=faces.length?k.key("inbox",'<span class="who">'+faces.map(f=>'<img alt="" src="'+f+'">').join("")+'</span>',"Inbox",alerts.length):k.mail;
+    return wings(sats(k.apps+k.windows+k.clock),sats(k.inbox+k.later,"night")+sats(k.tray+k.menu+k.pin)).replace(k.mail,()=>inbox);
   },
   side:k=>wings("",capsule(k.clock+k.apps+k.windows+k.inbox+k.later+k.tray+k.menu+k.pin)),
   line:(k,n)=>{
     const next=data.private?null:synced().filter(e=>!e.allDay&&e.start>Date.now()&&e.start<new Date().setHours(24,0,0,0)).sort((a,b)=>a.start-b.start)[0];
     return wings(k.apps+k.windows+k.clock+'<i></i>'+(next?go('<span class="next">'+esc(next.title)+' · '+new Date(next.start).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})+(next.room?" · "+esc(next.room):"")+'</span>',"agenda"):""),
       k.inbox+k.later+'<i></i>'+k.tray+k.menu+k.pin)},
-  island:(k,n)=>data.page==="home"?wings(k.clock,openKeyless(n)+k.pin)+'<div class="keys">'+k.apps+k.windows+k.agenda+k.inbox+k.later+k.tray+k.menu+'</div>':
-    wings(k.apps+k.windows+k.agenda,k.inbox+k.later+k.tray+k.menu),
-  beads:k=>wings(k.apps+k.windows+k.agenda,k.inbox+k.later+k.tray+k.menu+k.pin),
-  fan:(k,n)=>data.page==="home"?[k.apps,k.windows,k.agenda,k.inbox,k.later,k.tray,k.menu].map((html,i)=>{
+  island:(k,n)=>data.page==="home"?wings(k.time,openKeyless(n)+k.pin)+'<div class="keys">'+k.apps+k.windows+k.clock+k.inbox+k.later+k.tray+k.menu+'</div>':
+    wings(k.apps+k.windows+k.clock,k.inbox+k.later+k.tray+k.menu),
+  beads:k=>wings(k.apps+k.windows+k.clock,k.inbox+k.later+k.tray+k.menu+k.pin),
+  fan:(k,n)=>data.page==="home"?[k.apps,k.windows,k.clock,k.inbox,k.later,k.tray,k.menu].map((html,i)=>{
       const a=Math.PI*(i+.42)/6.84;return '<div class="petal" style="--i:'+i+';--x:'+Math.round(-Math.cos(a)*196)+'px;--y:'+Math.round(Math.sin(a)*112)+'px">'+html+'</div>'}).join("")+
     '<div class="heart"><b>'+clock()+'</b><span>'+n.text+'</span></div>':closedBars.fan(n)
 };
@@ -236,7 +240,7 @@ const toolTiles=HOST.tiles||[["Calendar","open","calendar"],["Agenda","open","ag
   ["Habits","toolOpen","Habits"],["Games","toolOpen","Games"],["Clocks","toolOpen","Clocks"],["Devices","toolOpen","Devices"],
   ["Shelf","toolOpen","Shelf"],["Activity","toolOpen","Activity"],["Storage","toolOpen","Storage"],["Updates","toolOpen","Updates"],["Appearance","open","appearance"]];
 function menuPage(){
-  return '<div class="menuGrid">'+toolTiles.filter(([name])=>shown(name)).map(([name,a,v,glyph=name])=>btn(icon(glyph)+"<span>"+name+"</span>",a,v)).join("")+'</div>';
+  return '<div class="menuGrid">'+orderedTiles().map(([name,a,v,glyph=name])=>btn(icon(glyph)+"<span>"+name+"</span>",a,v)).join("")+'</div>';
 }
 toolIcon("Habits"); // registers the shared tool icons once
 dock.onclick=e=>root.onclick(e);
