@@ -213,13 +213,13 @@ Scope {
             for (const w of g.wins) {
                 const n = root.deskNumber(w.desk);
                 wins.push({ id: root.numberOf(w.uuid), app: i + 1, title: w.title, desktop: w.desk === "all" ? "All desktops" : n ? "Desktop " + n : "",
-                            spaces: n ? [n] : [], minimized: !!w.min, restore: !!w.max });
+                            spaces: n ? [n] : [], minimized: !!w.min, restore: !!w.max, active: w.uuid === shell.activeWindow });
             }
         });
         return {
             apps: pinned.map(title), icons: pinned.map(g => g.icon),
             running: pinned.map(g => !g.wins.length ? 0 : g.wins.some(w => w.uuid === shell.activeWindow) ? 2 : 1),
-            extras: open.map(g => ({ name: title(g), icon: g.icon })),
+            extras: open.map(g => ({ name: title(g), icon: g.icon, key: g.key })),
             windows: wins, desktops: shell.desktops.map((d, i) => ({ id: i + 1, regular: true })),
             spaces: shell.desktops.map((d, i) => i + 1), focused: root.deskNumber(shell.currentDesktop)
         };

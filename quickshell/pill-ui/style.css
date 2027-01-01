@@ -602,6 +602,20 @@ form input[type=time] {width:108px;font:12px var(--sans)}
 .windowRow {display:flex;gap:12px;align-items:center;width:100%;margin:6px 0;height:40px;text-align:left}
 .windowRow span {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .windows .picked {background:var(--wash);box-shadow:inset 0 -2px var(--red)}
+/* What is looked at has a frame. The mark below the picture says open, and a line says in use. */
+.windows .windowApps .picked {box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--red) 70%,transparent)}
+.windowApps .mark {position:absolute;left:50%;bottom:6px;width:5px;height:5px;margin:0;border:0;border-radius:3px;background:currentColor;transform:translateX(-50%)}
+.windowApps .mark.active {width:20px;height:4px;background:var(--red)}
+/* fitWindows in windows.js asks how wide the page would like to be. Long titles count up to a
+   point, and the open actions not at all. */
+main.measuring {width:max-content!important}
+.measuring section {overflow-y:scroll!important} /* room for the scroll bar, so it never changes the width */
+.measuring .widest span {max-width:320px}
+.measuring :is(.windowLine,.winActions,h4) {width:0}
+.measuring .workspaceViews {width:846px} /* tabs and mail side by side */
+.widest {height:0;overflow:hidden;visibility:hidden}
+.widest div {display:flex;gap:12px;padding:0 64px 0 10px}
+.widest span {white-space:nowrap;overflow:hidden}
 .contexts {display:flex;gap:6px;justify-content:center;margin:2px 0 14px;flex-wrap:wrap}
 .contexts .picked {background:var(--wash);color:var(--red)}
 
@@ -615,7 +629,7 @@ form input[type=time] {width:108px;font:12px var(--sans)}
 .winActions small {margin:0 8px}
 .desktopList {justify-content:center;flex-wrap:wrap;margin-bottom:12px}
 .desktopList button {font-size:12px}
-.windowApps {justify-content:safe center;overflow-x:auto;padding:3px}
+.windowApps {justify-content:center;flex-wrap:wrap;padding:3px}
 .windowApps button {flex:none;position:relative}
 .windowApps sup {position:absolute;right:5px;top:6px}
 .entry .orgTitle{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}main i.complete{background:#83be94}

@@ -1,6 +1,6 @@
 // Opens every page once and shows it in every Theme, then looks for controls
 // that overflow or run into the camera.
-const pages=["idle","home","launcher","launcher&q=calen","launcher&q=12*(3%2B4)","clock","tray","menu","appearance","inbox","windows",
+const pages=["idle","home","launcher","launcher&q=calen","launcher&q=12*(3%2B4)","clock","tray","menu","appearance","inbox","windows","windows&app=4","windows&bar=original",
   "weather","agenda","emoji","done","finance","calendar","clipboard","tools&tool=Habits","tools&tool=Games","tools&tool=Clocks",
   "tray&net=wifi&ask=1","tray&net=bluetooth","tray&net=bluetooth&deny=1","tools&tool=Capture","tools&tool=Capture&rec=1","tools&tool=Voice","idle&rec=1","tools&tool=Devices","home&bar=original","idle&bar=original","home&short=1",
   ...["satellites","island","line","side","beads","fan"].flatMap(b=>["idle","home","tray"].map(p=>p+"&bar="+b)),...["sword","lightblade","racer","koobideh","slinger","ink","blackhole","blast","katana","nichirin"].flatMap(b=>["idle","home","tray","home&short=1"].map(p=>p+"&bar="+b)),"home&bar=line&short=1","home&bar=side&short=1","home&bar=satellites&short=1"];
@@ -29,6 +29,10 @@ const fits=["tray","menu","launcher"];
       const s=d.querySelector("section");
       if(s&&s.scrollWidth>s.clientWidth+1)say("section is too wide "+s.scrollWidth+"/"+s.clientWidth);
       if(s&&fits.includes(page)&&s.scrollHeight>s.clientHeight+1)say("section is too tall "+s.scrollHeight+"/"+s.clientHeight);
+      if(s&&page.startsWith("windows")){ // As high as what is on it, and no higher.
+        const end=Math.max(...[...s.querySelectorAll("button")].map(b=>b.getBoundingClientRect().bottom)),spare=d.querySelector("main").getBoundingClientRect().bottom-(f.contentWindow.eval("data.look&&worldLooks.includes(look)?stageHeight:0"))-end;
+        if(spare>60||s.scrollHeight>s.clientHeight+1)say("windows does not fit: "+Math.round(spare)+" px left, "+s.scrollHeight+"/"+s.clientHeight);
+      }
       const home=d.querySelector("main.home");
       if(home&&page.includes("original")&&home.scrollHeight>home.clientHeight+1)say("dashboard is too tall "+home.scrollHeight+"/"+home.clientHeight);
       d.querySelectorAll("section button,section small,section h2").forEach(b=>{

@@ -56,7 +56,7 @@ const names = {home:"Dashboard",clock:"Clock & agenda",tray:"Tray",menu:"Tools",
 function update(next) {
   let changed = data.page !== next.page;
   const previous = data;
-  if(changed && next.page==="windows"){actionTarget=null;group=next.selectedApp||1;rowIndex=0}
+  if(changed && next.page==="windows"){actionTarget=null;group=next.selectedApp||1;rowIndex=0;fitMark=""}
   if(changed&&next.page!=="tray"){trayView="";netAsk=""}
   if(changed){previewHour=null;barFocus=false}
   if(changed&&next.page==="inbox"){laterView=wantLater;inboxScope="All";focusOpen=false;unfolded.clear()}
@@ -67,6 +67,7 @@ function update(next) {
   if(next.edits?.save<edits.save)next.entries=entries;
   if(next.edits?.journal<edits.journal)next.journal=journal;
   data = next;
+  if(!changed && next.page==="windows")keepGroup(previous);
   journal=Array.isArray(next.journal)?{}:next.journal||{};
   paint();
   entries = list(data.entries);
@@ -109,12 +110,13 @@ function paintRange(slider){
 // unless it now shows something else, such as another day.
 let drawn="",asked="",toolFresh=false;
 function render(){
-  const view=[data.page,data.private,selected,tool,laterView,inboxScope].join(), again=view===drawn;
+  const view=[data.page,data.private,selected,tool,laterView,inboxScope,data.page==="windows"&&group].join(), again=view===drawn;
   const boxes=()=>[...root.querySelectorAll("section,section aside")], lists=()=>[...root.querySelectorAll("section details")];
   const name=d=>d.querySelector("summary")?.textContent;
-  const places=again?boxes().map(b=>b.scrollTop):[], open=again?lists().filter(d=>d.open).map(name):[];
+  const stays=root.className===data.page, places=again?boxes().map(b=>b.scrollTop):[], open=again?lists().filter(d=>d.open).map(name):[];
   drawn=view;
   draw();
+  if(stays)refitWindows();
   if(!again)return;
   lists().forEach(d=>{if(open.includes(name(d)))d.open=true});
   boxes().forEach((b,i)=>{if(places[i])b.scrollTo({top:places[i],behavior:"instant"})});

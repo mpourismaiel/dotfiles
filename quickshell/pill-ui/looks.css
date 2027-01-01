@@ -163,6 +163,7 @@ html.recolored[data-theme=orbit]{--cap:color-mix(in srgb,var(--ink) 92%,var(--re
 [data-theme=system84] #dock button:is(.on,:hover) em{color:#000!important;background:#fff}
 [data-theme=system84] #dock b{font-size:15px}
 [data-theme=system84].capsules main{border-top:1.5px solid #000}
+[data-theme=system84] .windowApps .mark{background:currentColor} /* black on black otherwise */
 [data-theme=system84] .pageTitle{font:14px Chicago;background:#fff;padding:2px 9px}
 [data-theme=system84] .launchField{background:#fff;border:1px solid #000}
 [data-theme=system84] :is(.launchGrid button,.launchList button){border:0!important}

@@ -33,7 +33,7 @@ class Messages(unittest.TestCase):
                               ("dismiss", {"ids": ["1", 2]}), ("dismiss", {"scope": "All"}), ("save", [{"title": "x"}]), ("journal", {"memos": []}),
                               ("windowAction", {"id": 4, "verb": "move", "destination": 2}), ("focusMode", {"kind": "quiet", "minutes": 25}),
                               ("clip", {"do": "copy", "id": "7"}), ("favorite", {"id": "odd name (é) & co", "on": False}), ("pinApp", {"id": "a.b", "on": True}),
-                              ("favoriteMove", {"id": "a", "by": -4}), ("appAction", {"id": "a", "action": "new-window"}), ("native", "games"), ("city", "3"), ("calendarView", {"day": "2026-01-02", "from": "2026-01-01", "to": "2026-02-01"})]:
+                              ("favoriteMove", {"id": "a", "by": -4}), ("appAction", {"id": "a", "action": "new-window"}), ("native", "games"), ("fit", {"w": 669, "h": 288}), ("city", "3"), ("calendarView", {"day": "2026-01-02", "from": "2026-01-01", "to": "2026-02-01"})]:
             self.assertIsNotNone(ask(action, value), action)
         self.assertEqual(ask("quick", "sound", control=40), ("quick", "sound", 40))
         self.assertEqual(ask("quick", "sound", control="mute"), ("quick", "sound", "mute"))
@@ -42,7 +42,7 @@ class Messages(unittest.TestCase):
         for action, value in [("eval", "1"), ("run", "ls"), ("native", "terminal"), ("connect", {"do": "exec", "name": "x"}), ("connect", {"do": "join", "name": 5}),
                               ("connect", {"do": "join", "name": "x" * 201}), ("join", {"link": "file:///etc/passwd"}), ("join", {"link": "javascript:alert(1)"}),
                               ("join", {"link": "https://a.example/\nb"}), ("join", {"link": "https://user@a.example/"}), ("join", {"link": "https://a.example/' ; ls"}), ("space", 0), ("space", True), ("space", "1"), ("window", -1),
-                              ("windowAction", {"id": 1, "verb": "close"}), ("brightness", 2), ("volume", 1000), ("region", [[1, 2, 3]]), ("region", "x"),
+                              ("windowAction", {"id": 1, "verb": "close"}), ("brightness", 2), ("volume", 1000), ("region", [[1, 2, 3]]), ("region", "x"), ("fit", {"w": 669}), ("fit", {"w": "1", "h": 300}), ("fit", {"w": 9e9, "h": 300}),
                               ("save", {"a": 1}), ("journal", []), ("journal", "x"), ("journal", {"a": "x" * 4_000_001}), ("dismiss", {"ids": [None]}),
                               ("launchPath", ""), ("launchPath", "a\0b"), ("favorite", "a"), ("favorite", {"id": "a"}), ("favorite", {"id": "a", "on": 1}), ("favorite", {"id": "", "on": True}),
                               ("pinApp", {"id": ["a"], "on": True}), ("pinApp", {"id": "x" * 301, "on": True}), ("favoriteMove", {"id": "a", "by": "1"}), ("favoriteMove", {"id": "a", "by": .5}),
@@ -65,7 +65,9 @@ class Pages(unittest.TestCase):
         cases = json.loads(ui.read("geometry.json"))
         self.assertGreater(len(cases), 150)
         for c in cases:
-            g = ui.geometry(c["page"], c["bar"], c["look"], c["screen"], c["height"], c["camera"])
+            g = ui.geometry(c["page"], c["bar"], c["look"], c["screen"], c["height"], c["camera"], c.get("fit"))
+            if "room" in c:
+                self.assertEqual([g["room"]["w"], g["room"]["h"]], c["room"], c)
             d, p = g.get("dock") or {}, g.get("panel") or {}
             got = [g["width"], g["height"], g["shift"], d.get("w"), d.get("h"), d.get("x"), p.get("w"), p.get("h")]
             for a, b in zip([x for x in got if x is not None], c["is"], strict=True):

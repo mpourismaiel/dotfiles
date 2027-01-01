@@ -19,9 +19,9 @@ lines = webhost.Lines()
 if "notch" in sys.argv:  # As on a MacBook, to see that the shared pages still go around a camera.
     webhost.BAR = 37
 
-    def around(self):
+    def around(self, fit=None):
         bar = self.picked.closed if self.page == "idle" else self.picked.open
-        return bar, self.across(self.ui.geometry(self.page, bar, self.picked.look, self.area, 37, self.ui.camera))
+        return bar, self.across(self.ui.geometry(self.page, bar, self.picked.look, self.area, 37, self.ui.camera, fit))
     webhost.Host.geometry = around
 
 

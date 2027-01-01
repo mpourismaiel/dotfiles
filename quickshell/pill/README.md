@@ -69,6 +69,9 @@ times within five minutes, the native bar comes back by itself and a card says w
   under your theme. The Bar tab has it too, and can mix it with another bar. It works with
   every theme and keeps its own colours. At rest it shows the next meeting, the time, alerts
   and saved ones, and a shared screen or camera. The gaps let clicks through.
+- **Windows** is as large as its contents. A dot under an app says it has a window, a line
+  says that window is in use, and a number counts from two. No mark: the app is not open.
+  The frame is only the app you are looking at.
 - **Tools** is one page with every tool. ‹ Tools leads back to it from each of them, and so
   does Back in a native pane that it opened. The launcher finds the shared tools by name.
 - **Native panes, below the web bar:** settings, finance, habits, games, emoji, updates,

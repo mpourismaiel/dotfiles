@@ -77,8 +77,9 @@ class Ui:
                 + POLICY.format(nonce=nonce) + '"><title>Pill</title><style>' + self.styles() + '</style><main></main><script nonce="' + nonce + '">const HOST='
                 + json.dumps(host).replace("<", "\\u003c") + ";\n" + "\n".join(body) + '\nsend("ready");send("weather",zoneName());</script>')
 
-    def geometry(self, page, bar, look, screen, height, camera):
-        """Where the bar and the page go: the sums of geometry in ui.lua."""
+    def geometry(self, page, bar, look, screen, height, camera, fit=None):
+        """Where the bar and the page go: the sums of geometry in ui.lua. fit is the size that the
+        page itself asked for, and room in the answer the most it may have."""
         w, h = self.sizes[page]
         sw, sh = screen
         if page not in ("idle", "home") and look in self.worlds:
@@ -87,9 +88,13 @@ class Ui:
             w, h = 760, 248
         rest = page == "idle"
         if bar == "original":
-            return {"mode": "dashboard", "shift": 0, "width": min(sw, (camera + 176 if rest else w) + (24 if rest else 68)), "height": height if rest else min(sh, h)}
+            room = {"w": min(sw, w + 68) - 68, "h": min(sh, h)}
+            if fit:
+                w, h = min(room["w"], fit["w"]), min(room["h"], fit["h"])
+            return {"mode": "dashboard", "shift": 0, "width": min(sw, (camera + 176 if rest else w) + (24 if rest else 68)), "height": height if rest else min(sh, h), "room": room}
         shape = self.bars[bar]
-        labels, panel = sw >= 1180, {"w": min(sw, w)}
+        labels, most = sw >= 1180, min(sw, w)
+        panel = {"w": min(most, fit["w"]) if fit else most}
         kind = "closed" if rest else "open" if page == "home" else "page"
         # Without a camera some bars need another form, and none is beside anything.
         form = camera == 0 and shape.get("bare", {}).get(kind) or shape[kind]
@@ -101,13 +106,14 @@ class Ui:
         dh = height if form[1] == 0 else height - form[1] if form[1] < 0 else height + 2 if 30 < form[1] < height else form[1]
         left = -camera / 2 if right else -dw / 2
         gap = shape.get("gap", 0)
-        panel["h"] = min(sh - dh - 12, h)
+        room = {"w": most, "h": min(sh - dh - 12, h)}
+        panel["h"] = min(room["h"], fit["h"]) if fit else room["h"]
         shift = 0
         if page in ("idle", "home"):
             width, high, shift = dw, dh, left + dw / 2
         else:
             width, high = min(sw, max(2 * (dw - camera / 2) if right else dw, panel["w"])), dh + gap + panel["h"]
-        return {"mode": "capsules", "shift": shift, "width": width, "height": high, "panel": panel,
+        return {"mode": "capsules", "shift": shift, "width": width, "height": high, "panel": panel, "room": room,
                 "dock": {"h": dh, "camera": camera, "labels": labels, "w": dw, "left": left, "gap": gap, "x": width / 2 - shift + left}}
 
 
@@ -240,7 +246,7 @@ DAY = lambda v: v if isinstance(v, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", v) 
 IDS = fields({"ids": many(either(ID, text(40)), 500)})
 ACTIONS = {
     # for webhost.py itself
-    "ready": nothing, "region": many(many(number(-10000, 20000), 4, 4), 12), "hang": fields({"h": number(0, 200)}), "surface": nothing, "used": nothing,
+    "ready": nothing, "region": many(many(number(-10000, 20000), 4, 4), 12), "hang": fields({"h": number(0, 200)}), "fit": fields({"w": number(100, 20000), "h": number(60, 20000)}), "surface": nothing, "used": nothing,
     "open": text(20), "look": text(20), "layout": text(20), "openBar": text(20), "closedBar": text(20), "theme": text(20), "pin": nothing,
     "launcherIcons": many(text(300), 100),
     # for Quickshell

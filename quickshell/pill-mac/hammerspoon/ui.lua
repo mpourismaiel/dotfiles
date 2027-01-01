@@ -41,6 +41,7 @@ return function(dir,decode,encode)
     end
     -- Where the bar and the page go. o: page, bar (its id), look, screen {w,h}, height
     -- of the menu bar and camera, the width to keep clear in the middle (0 for none).
+    -- fit is the size the page asked for itself, and room in the answer the most it may have.
     -- shift moves the window sideways, for a bar that is not in the middle.
     -- pill/webui.py does the same sums, and pill-ui/geometry.json holds both to them.
     function M.geometry(o)
@@ -48,12 +49,16 @@ return function(dir,decode,encode)
         local size={M.sizes[name][1],M.sizes[name][2]}
         if name~="idle" and name~="home" and M.worlds[o.look] then size[2]=size[2]+M.stage end
         if name=="home" and o.look=="classic" then size={760,248} end
-        local g={mode=o.bar=="original" and "dashboard" or "capsules",shift=0,
+        local most,fit=math.min(o.screen.w,size[1]+68)-68,o.fit
+        local room={w=most,h=math.min(o.screen.h,size[2])}
+        if o.bar=="original" and fit then size={math.min(room.w,fit.w),math.min(room.h,fit.h)} end
+        local g={room=room,mode=o.bar=="original" and "dashboard" or "capsules",shift=0,
             width=math.min(o.screen.w,(name=="idle" and camera+176 or size[1])+(name=="idle" and 24 or 68)),
             height=name=="idle" and bar or math.min(o.screen.h,size[2])}
         if g.mode=="dashboard" then return g end
         local labels=o.screen.w>=1180
-        local panel={w=math.min(o.screen.w,size[1])}
+        room.w=math.min(o.screen.w,size[1])
+        local panel={w=fit and math.min(room.w,fit.w) or room.w}
         local kind=name=="idle" and "closed" or name=="home" and "open" or "page"
         -- Without a camera some bars need another form, and none is beside anything.
         local form=camera==0 and shape.bare and shape.bare[kind] or shape[kind]
@@ -63,7 +68,8 @@ return function(dir,decode,encode)
         local w=reach=="screen" and o.screen.w or reach=="panel" and panel.w or math.min(o.screen.w,camera+reach*(shape.right and 1 or 2))
         local h=form[2]==0 and bar or form[2]<0 and bar-form[2] or form[2]<bar and form[2]>30 and bar+2 or form[2]
         local dock={h=h,camera=camera,labels=labels,w=w,left=right and -camera/2 or -w/2,gap=shape.gap or 0}
-        panel.h=math.min(o.screen.h-h-12,size[2])
+        room.h=math.min(o.screen.h-h-12,size[2])
+        panel.h=fit and math.min(room.h,fit.h) or room.h
         if name=="idle" or name=="home" then
             g.width,g.height=w,h
             g.shift=dock.left+w/2

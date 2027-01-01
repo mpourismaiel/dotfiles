@@ -249,17 +249,19 @@ function dropPage(next,prev,width,height){
     return;
   }
   // From page to page the card stays and grows. Only what is on it changes.
-  const dx=Math.max(0,(width-(prev.panel?.w??width))/2), dy=Math.max(0,height-(prev.panel?.h??height)), style=getComputedStyle(root);
+  const dx=Math.max(0,(width-(prev.panel?.w??width))/2), dy=Math.max(0,height-(prev.panel?.h??height));
   if(shownNow<1)root.animate([{opacity:shownNow},{opacity:1}],{duration:160,easing:ease,id:"resize"});
-  if((dx||dy)&&style.clipPath==="none"){
-    const round=" round "+style.borderBottomLeftRadius+")";
-    root.animate([{clipPath:"inset(0 "+dx+"px "+dy+"px"+round},{clipPath:"inset(0 0px 0px"+round}],{duration:220,easing:ease,id:"resize"});
-  }
+  if(dx||dy)growPage(dx,dy,220);
   for(const part of root.children)if(part.tagName!=="CANVAS")part.animate([{opacity:0},{opacity:1}],{duration:160,easing:"ease-out"});
 }
+function growPage(dx,dy,duration){
+  const style=getComputedStyle(root), round=" round "+style.borderBottomLeftRadius+")";
+  if(style.clipPath==="none")root.animate([{clipPath:"inset(0 "+dx+"px "+dy+"px"+round},{clipPath:"inset(0 0px 0px"+round}],{duration,easing:"cubic-bezier(.22,.7,.2,1)",id:"resize"});
+}
 function movePanel(next,prev){
-  const width=next.panel?.w??next.width-(next.page==="idle"?24:68), height=next.panel?.h??next.height;
   const oldWidth=parseFloat(root.style.width);
+  if(next.page!==prev.page)fitWindows();
+  const width=next.panel?.w??next.width-(next.page==="idle"?24:68), height=next.panel?.h??next.height;
   root.style.width=width+"px";
   root.style.height=height+"px";
   if(next.layout==="capsules"){

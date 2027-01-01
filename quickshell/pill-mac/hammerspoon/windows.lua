@@ -7,6 +7,8 @@ return function(hs,ids)
         for i,id in ipairs(ids) do groups[id]=i end
         if not hs.accessibilityState() then return rows,extras end
         local spaces=hs.spaces.spacesForScreen(hs.screen.primaryScreen()) or {}
+        local front=hs.window.focusedWindow and hs.window.focusedWindow()
+        local used=front and front:id()
         for _,win in ipairs(hs.window.filter.default:getWindows()) do
             local app,id=win:application(),win:id()
             local bundle=app and app:bundleID()
@@ -27,7 +29,7 @@ return function(hs,ids)
                 if #memberships>1 then desktop="All desktops" end
                 targets[id]={pid=app:pid(),bundle=bundle}
                 rows[#rows+1]={id=id,app=groups[bundle],title=win:title() or "",desktop=desktop,
-                    spaces=memberships,minimized=win:isMinimized(),restore=original[id]~=nil}
+                    spaces=memberships,minimized=win:isMinimized(),active=id==used,restore=original[id]~=nil}
             end
         end
         for id,old in pairs(original) do
