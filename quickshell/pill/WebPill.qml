@@ -217,7 +217,7 @@ Scope {
             }
         });
         return {
-            apps: pinned.map(title), icons: pinned.map(g => g.icon),
+            apps: pinned.map(title), appKeys: pinned.map(g => g.key), icons: pinned.map(g => g.icon),
             running: pinned.map(g => !g.wins.length ? 0 : g.wins.some(w => w.uuid === shell.activeWindow) ? 2 : 1),
             extras: open.map(g => ({ name: title(g), icon: g.icon, key: g.key })),
             windows: wins, desktops: shell.desktops.map((d, i) => ({ id: i + 1, regular: true })),

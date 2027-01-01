@@ -1,10 +1,15 @@
 let group=1, rowIndex=0;
 function groupRows(){return list(data.windows).filter(w=>w.app===group)}
-// An app by name instead of by number, so the page stays on it when one before it goes away.
-const appKey=(d,n)=>n<=list(d.apps).length?"pin "+list(d.apps)[n-1]:(a=>a&&"app "+(a.key||a.bundle||a.name))(list(d.extras)[n-list(d.apps).length-1]);
+// Who each app is, in the order of the page, so the page stays on one when others come and go.
+// A name is not enough: two apps can share it. Those without a key of the host are told apart by their order.
+function appKeys(d){
+ const seen=new Map(), keys=list(d.appKeys);
+ return list(d.apps).map((name,i)=>"pin "+(keys[i]||"named "+name)).concat(list(d.extras).map(a=>"app "+(a.key||a.bundle||"named "+a.name)))
+   .map(key=>{const n=(seen.get(key)||0)+1;seen.set(key,n);return key+" "+n});
+}
 function keepGroup(prev){
- const was=appKey(prev,group), n=windowApps().findIndex((_,i)=>appKey(data,i+1)===was);
- if(was&&n>=0)group=n+1;
+ const was=appKeys(prev)[group-1], n=was?appKeys(data).indexOf(was):-1;
+ if(n>=0)group=n+1;
 }
 function contextButtons(){
  const contexts=list(data.contexts);

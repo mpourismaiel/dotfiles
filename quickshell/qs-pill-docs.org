@@ -168,7 +168,8 @@ measuring, so host and page can't chase each other. =webhost.py= keeps its own w
 the largest size and only the places that take clicks get smaller. A Mac web view blocks
 clicks even where it is clear, so =init.lua= makes the window itself smaller. An app with a
 window has a dot, and the one in use a line, as in =OrbitWindows=. What is looked at has a
-frame instead. =test_windows.py= and =test_window_apps.py= check all of this.
+frame instead, and the page stays on it by the id in =appKeys=, since two pins can have one
+name. =test_windows.py=, =test_window_apps.py= and =test_groups.py= check all of this.
 
 *One Tools page.* The web Tools page holds every tool, and each tool leads back to it.
 =orbitClose= does the same for a native pane: =webReturns= opens the web page that led
