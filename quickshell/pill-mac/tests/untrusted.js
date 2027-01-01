@@ -2,46 +2,10 @@
 // people. This draws every page twice, with plain names and with names full of
 // quotes and brackets. Both must give the same elements and the same attributes,
 // and each name must come back unchanged. It runs in Node with a pretend page.
-const fs=require("fs"),vm=require("vm"),assert=require("assert/strict");
-const {order,script}=require("./bundle.js");
+const assert=require("assert/strict");
+const {order}=require("./bundle.js"),{page}=require("./page.js");
 let on={platform:"mac"};
 
-// A pretend element: it keeps what is written to it and swallows the rest.
-function element(){
-  const kept={},children={};
-  return new Proxy(function(){},{
-    get(_,k){
-      if(k in kept)return kept[k];
-      if(k===Symbol.toPrimitive)return()=>"";
-      if(k===Symbol.iterator)return function*(){};
-      if(k==="querySelectorAll"||k==="getAnimations")return()=>[];
-      if(k==="closest"||k==="then")return k==="then"?undefined:()=>null;
-      if(k==="getContext")return kind=>kind==="2d"?element():null;
-      if(k==="matches"||k==="contains")return()=>false;
-      if(k==="querySelector")return s=>children[s]??=element();
-      if(["clientWidth","clientHeight","width","height"].includes(k))return 0;
-      return children[k]??=element();
-    },
-    set(_,k,v){kept[k]=v;return true},
-    apply:()=>element(),construct:()=>element()
-  });
-}
-function page(){
-  const parts={},document=element();
-  document.querySelector=s=>parts[s]??=element();
-  document.querySelectorAll=()=>[];
-  document.createElement=()=>element();
-  document.fonts={ready:{then(){}},load:()=>({then(){}})};
-  const box={console,document,sent:[],Intl,URL,CSS:{escape:s=>s},
-    matchMedia:()=>({matches:true,addEventListener(){}}),setInterval(){},setTimeout(){},clearTimeout(){},
-    requestAnimationFrame(){},cancelAnimationFrame(){},addEventListener(){},getComputedStyle:()=>({getPropertyValue:()=>"#101010"}),
-    devicePixelRatio:1,innerWidth:1600,Image:element(),Path2D:element(),OffscreenCanvas:element(),ImageData:element(),
-    MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},IntersectionObserver:class{observe(){}unobserve(){}disconnect(){}},FormData:class{}};
-  box.window=box.self=box;
-  box.webkit={messageHandlers:{pill:{postMessage:m=>box.sent.push(m)}}};
-  vm.createContext(box);vm.runInContext(script(on),box,{filename:"joined Pill scripts"});
-  return {box,run:code=>vm.runInContext(code,box)};
-}
 // What a browser would build: each tag with its attributes, and the text between.
 const plain=s=>s.replace(/&(amp|lt|gt|quot|#39);/g,(_,e)=>({amp:"&",lt:"<",gt:">",quot:'"',"#39":"'"})[e]);
 function read(html){
@@ -63,9 +27,9 @@ function read(html){
 }
 
 const pages=["idle","home","clock","tray","menu","launcher","windows","weather","appearance","calendar","meeting","finance","agenda","inbox","clipboard","emoji","done",
-  "tools:Habits","tools:Clocks","tools:Memos","tools:Devices","tools:Shelf","tools:Capture","tools:Voice","tools:Activity","tray:wifi","tray:ask","tray:bluetooth"];
+  "tools:Habits","tools:Clocks","tools:Memos","tools:Devices","tools:Shelf","tools:Capture","tools:Voice","tools:Activity","tray:wifi","tray:ask","tray:bluetooth","appearance:tools","appearance:inbox","appearance:look","appearance:bar"];
 function draw(word){
-  const {box,run}=page(),out={};
+  const {box,run}=page(on),out={};
   box.x=name=>name+word;
   // Everything a host can send that holds text from somewhere else.
   run(`var now=new Date();now.setHours(12,0,0,0);var today=key(now),T=+now;
@@ -97,6 +61,8 @@ function draw(word){
     box.next=[p,layout];
     run(`trayView="";netAsk="";launchQuery=${JSON.stringify(p==="launcher"?"e"+word:"")};viewedMeeting=synced()[0];`);
     if(p==="tools")run(`tool="${more}"`);
+    if(p==="appearance")run(`lookShelf=${JSON.stringify(more?"For you":"Themes")};state.suggest={on:true,record:true,changes:[{id:x("old"),kind:"tools",name:x("Gone"),before:x("No"),title:x("Changed"),why:x("Reason")}],
+      next:{id:x("new"),title:x("Title"),why:x("Because"),...${JSON.stringify({tools:{kind:"tools",name:"Habits",before:"Calendar"},inbox:{kind:"view",page:"inbox"},look:{kind:"look",part:"evening",value:"orbit"},bar:{kind:"bar",part:"morning",value:"line"}}[more]||{})}${more==="inbox"?',value:x("Work")':""}}}`);
     run(`update({...state,page:next[0],layout:next[1]});`);
     if(p==="tray"&&more)run(`trayView="${more==="ask"?"wifi":more}";netAsk=${more==="ask"?'x("Network")':'""'};render()`);
     if(p==="clipboard")run(`historyRows({rows:[{id:x("c"),text:x("Copied"),app:x("Editor"),at:T/1000,count:2,pin:"b"},{id:"d",text:"i",image:x("data:image/png;base64,AA"),size:x("4 × 4"),at:T/1000}]})`);

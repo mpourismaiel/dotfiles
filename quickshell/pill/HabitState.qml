@@ -18,6 +18,7 @@ QtObject {
     // ---- data (shapes documented in habiqbridge.py / habiq README) ----
     property var report: null             // `weeks` — rows[].weeks[] + weekTotals[]
     property var habits: []               // `habit list` — definitions
+    property bool known: false            // habiq has given that list at least once
     property var freezes: []              // `freeze list` — freeze dialog rows
     property var history: []              // last `history HABIT` result
     property string historyHabit: ""      // which habit `history` belongs to
@@ -153,7 +154,11 @@ QtObject {
     property Process habitsProc: Process {
         stdout: StdioCollector {
             onStreamFinished: {
-                try { root.habits = JSON.parse(text) || []; } catch (e) { root.habits = []; }
+                try {
+                    var list = JSON.parse(text);
+                    root.habits = list || [];
+                    if (Array.isArray(list)) root.known = true;
+                } catch (e) { root.habits = []; }
             }
         }
     }

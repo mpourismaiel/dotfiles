@@ -1,7 +1,7 @@
 {
-  "scripts": ["host", "sky", "themes", "windows", "accounts", "panels", "tools", "studio", "pill", "clipboard", "quick", "forest", "games", "launcher", "forge", "objects", "dock", "connect", "scenes", "worlds", "anime", "relics", "regions"],
+  "scripts": ["host", "sky", "themes", "windows", "accounts", "panels", "tools", "studio", "suggest", "pill", "clipboard", "quick", "forest", "games", "launcher", "forge", "objects", "dock", "connect", "scenes", "worlds", "anime", "relics", "regions"],
   "part": {"accounts": ["function conferenceLink", "function eventLink"]},
-  "styles": ["tokens", "style", "looks", "worlds", "bars", "motion"],
+  "styles": ["tokens", "style", "looks", "worlds", "bars", "suggest", "motion"],
   "camera": 185,
   "hover": {"open": 0.12, "close": 0.3},
   "sizes": {

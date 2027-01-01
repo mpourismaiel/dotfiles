@@ -1,8 +1,10 @@
 pragma ComponentBehavior: Bound
 // FeaturePage.qml — one Settings content page for an optional feature (Org Agenda,
 // Finance). A title + blurb, an enable toggle, and — once enabled — a directory
-// field. Purely a view: it reads featureOn/path in and emits featureToggled(bool) /
-// pathEdited(string) so the host (SettingsMenu) can persist to the settings JSON.
+// field. A page can have a second toggle (`extraLabel`), which needs the first one.
+// Purely a view: it reads featureOn/path/extraOn in and emits featureToggled(bool) /
+// pathEdited(string) / extraToggled(bool) so the host (SettingsMenu) can persist to the
+// settings JSON.
 import QtQuick
 
 Item {
@@ -15,7 +17,11 @@ Item {
     property string pathPlaceholder: ""
     property bool featureOn: false             // current persisted enable state
     property string path: ""                   // current persisted directory
+    property string extraLabel: ""             // a second toggle; "" = none
+    property string extraBlurb: ""
+    property bool extraOn: false
     signal featureToggled(bool value)
+    signal extraToggled(bool value)
     signal pathEdited(string value)
 
     // seed the field once from `path`, then let the user drive it (no binding, so
@@ -131,6 +137,45 @@ Item {
                     font.family: root.theme.family
                     font.italic: true
                     font.pixelSize: root.theme.fsSmall - 1
+                }
+            }
+
+            // second toggle — only meaningful once the feature is on
+            Column {
+                visible: root.extraLabel !== ""
+                width: col.width
+                spacing: 6
+                opacity: root.featureOn ? 1 : 0.4
+                enabled: root.featureOn
+                Behavior on opacity { NumberAnimation { duration: root.theme.animFast } }
+
+                Rectangle { width: parent.width; height: 1; color: root.theme.divider }
+                Item {
+                    width: parent.width
+                    height: 40
+                    Text {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.extraLabel
+                        color: root.theme.text
+                        font.family: root.theme.family
+                        font.pixelSize: root.theme.fsNormal
+                    }
+                    PillToggle {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        theme: root.theme
+                        checked: root.extraOn
+                        onToggled: (v) => root.extraToggled(v)
+                    }
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: root.extraBlurb
+                    color: root.theme.textDim
+                    font.family: root.theme.family
+                    font.pixelSize: root.theme.fsSmall
                 }
             }
         }

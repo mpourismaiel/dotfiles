@@ -3,7 +3,7 @@
 | Command | Needs | Use |
 | --- | --- | --- |
 | `sh tests/static.sh` | Node, Python 3, `lua@5.4` | After any change. |
-| `sh tests/layout.sh` | Node, Chrome | After any change to a page, theme or style. Under a minute. Checks overflow, then contrast |
+| `sh tests/layout.sh` | Node, Chrome | After any change to a page, theme or style. Under a minute. Checks overflow and the habit card, then contrast |
 | `sh tests/check.sh` | The Pill running | Before a commit. Runs both of the above first |
 | `sh tests/integration.sh` | The Pill running | Before a commit. A hidden copy with temporary data |
 | `sh tests/seen.sh` | The Pill running, Mac unlocked | After a reload or restart. Fails when the Pill's window is missing from the screen or blank. Only looks, so it does not wait for a free Mac |
@@ -21,7 +21,7 @@ Live tests and `check.sh` call `live <seconds>` from the same file. It waits unt
 
 ## Run by the commands above
 
-- `static.sh`: `bundle.js` (scripts join into one page), `untrusted.js` (names from other people stay text on every page, and Linux pages never speak of a Mac), `sky.js`, `launcher.js`, `agenda.js`, `links.js`, `reminders.lua`, `habits.lua` (habit hints once a day, told once), `connect.lua` (Wi-Fi and Bluetooth lists with pretend devices), `visible.lua` (a blank window restarts the Pill once), `geometry.lua` (`ui.lua` against the sums the Linux Pill is held to, and the whole page; `json.lua` reads JSON for it), `bars.lua` (which bars a theme, a layout or a hand-picked bar leaves you with), `usage.lua` (app time, idle, habits and tasks without titles), `activity.py`, `usage_report.py`, `yield.sh` (a live test stops for you, with a pretend `hs`), `install.sh` (into a temporary home)
+- `static.sh`: `bundle.js` (scripts join into one page), `untrusted.js` (names from other people stay text on every page, and Linux pages never speak of a Mac; `page.js` opens the page for it), `suggest.js` (what an accepted suggestion does to Tools, the bars and the pages, also when a button is gone or new), `sky.js`, `launcher.js`, `agenda.js`, `links.js`, `reminders.lua`, `habits.lua` (the habit card waits until you are at the Mac, stays, and comes back once a day until answered), `suggest.lua` (the suggestion card, Try it, No, Undo, off, and a theme for part of the day), `connect.lua` (Wi-Fi and Bluetooth lists with pretend devices), `visible.lua` (a blank window restarts the Pill once), `geometry.lua` (`ui.lua` against the sums the Linux Pill is held to, and the whole page; `json.lua` reads JSON for it), `bars.lua` (which bars a theme, a layout or a hand-picked bar leaves you with), `usage.lua` (app time, idle, habits and tasks without titles), `activity.py`, `usage_report.py` (the finder in `../pill-ui`: the usage day, and each habit just above and just below its limit), `suggestions.py` (the same for each suggestion, with ties, busy days and refused ones), `yield.sh` (a live test stops for you, with a pretend `hs`), `install.sh` (into a temporary home)
 - `check.sh`: `smoke.lua`, `clips.lua`, `windows.lua`, `accounts.lua`, `focus.lua`, `shelf.lua`, `utilities.lua`, `webmail.lua`
 - `integration.sh`: `integration.lua`
 - Shared: `lib.sh`, `live.lua`, `README.md`

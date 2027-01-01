@@ -7,7 +7,10 @@ pragma ComponentBehavior: Bound
 // cycle chips; target uses the chosen type's own value syntax (6:00, 20,
 // 0:30:00). New habits start scoring today — no retroactive misses, no trees
 // for prior weeks.
+// With `seedName` a habit found in the usage record fills in the form. Nothing is written
+// before Create is pressed.
 import QtQuick
+import "usage.js" as Usage
 
 Rectangle {
     id: root
@@ -15,6 +18,8 @@ Rectangle {
     property var habits: null
     property string editId: ""             // "" = add mode; else edit this habit
     readonly property bool editMode: editId !== ""
+    property string seedName: ""           // add mode: the name to start with
+    signal created()                       // habiq took the new habit
     signal dismissed()
 
     // Prefill in edit mode. The definition comes from HabitState.habits, which
@@ -57,6 +62,10 @@ Rectangle {
     }
     Component.onCompleted: {
         _prefill();
+        if (!editMode && seedName) {
+            fId.text = Usage.slug(seedName);
+            fName.text = seedName;
+        }
         // if the list hasn't arrived yet, ask for a fresh load so it will
         if (editMode && !_filled && habits) habits.reload();
     }
@@ -86,7 +95,9 @@ Rectangle {
         target: root.habits
         function onWriteDone(ok, err) {
             root.error = ok ? "" : err;
-            if (ok) root.dismissed();
+            if (!ok) return;
+            if (!root.editMode) root.created();
+            root.dismissed();
         }
     }
 

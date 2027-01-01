@@ -70,6 +70,14 @@ return function(store,notify,lead)
         end
         return current,coming
     end
+    -- A meeting you can join is on now. Something that fills the whole day is not a call.
+    function api.on(now,entries)
+        for _,m in ipairs(all(entries)) do
+            local finish=m.finish or m.start+3600
+            if m.link and m.start<=now and now<finish and finish-m.start<28800 then return true end
+        end
+        return false
+    end
     -- The latest reminder time that has passed today, or nil once it was used.
     function api.slot(now,times,used)
         local day,clock,latest=os.date("%Y-%m-%d",now),os.date("%H:%M",now),nil

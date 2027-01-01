@@ -191,6 +191,13 @@ Item {
             pathPlaceholder: "e.g. ~/Documents/habits"
             featureOn: root.settings ? root.settings.habitsEnabled : false
             path: root.settings ? root.settings.habitsDir : ""
+            extraLabel: "Find habits in how I use this computer"
+            extraBlurb: "Keeps a local record of which app is in front and for how long, "
+                 + "which pill pages and controls you use, and when tasks are added or finished. "
+                 + "Never titles, text, links or amounts, and nothing leaves this computer. "
+                 + "After four days of use a card suggests habits; you choose which ones to track."
+            extraOn: root.settings ? root.settings.usageRecord === true : false
+            onExtraToggled: (v) => { if (root.settings) root.settings.usageRecord = v; }
             onFeatureToggled: (v) => { if (root.settings) root.settings.habitsEnabled = v; }
             onPathEdited: (v) => { if (root.settings) root.settings.habitsDir = v; }
         }

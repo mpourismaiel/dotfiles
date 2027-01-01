@@ -10,10 +10,10 @@ window.sent=[];window.webkit={messageHandlers:{pill:{postMessage(m){sent.push(m)
 fs.writeFileSync(path.join(out,"pill.html"),'<!doctype html><meta charset=utf-8><style>'+css+
   '\nhtml{background:#7d8894 linear-gradient(160deg,#93a5b5,#5f6b78)}</style><body><main></main><script>'+
   fake+scripts+"\n"+fs.readFileSync(__dirname+"/sample.js","utf8")+"</script>");
-const fonts=styles(["tokens"]);
+const fonts=styles(["tokens"]),card=styles(["tokens","suggest"]);
 fs.writeFileSync(path.join(out,"deck.html"),r("desktopbar.html").replace("@tokens",()=>fonts).replace("<script>","<script>window.sent=[];window.webkit={messageHandlers:{desktops:{postMessage(m){sent.push(m)}}}};")
   .replace("</"+"script>",()=>fs.readFileSync(__dirname+"/deck.js","utf8")+"</"+"script>"));
-fs.writeFileSync(path.join(out,"alerts.html"),r("overlay.html").replace("@tokens",()=>fonts).replace("<script>","<script>window.webkit={messageHandlers:{overlay:{postMessage(){}}}};")
+fs.writeFileSync(path.join(out,"alerts.html"),r("overlay.html").replace("@tokens",()=>card).replace("<script>","<script>window.webkit={messageHandlers:{overlay:{postMessage(m){(window.sent??=[]).push(m)}}}};")
   .replace("</"+"script>",()=>fs.readFileSync(__dirname+"/alerts.js","utf8")+"</"+"script>"));
 for(const n of ["measure","contrast"])fs.writeFileSync(path.join(out,n+".html"),"<!doctype html><meta charset=utf-8><body><script>"+fs.readFileSync(__dirname+"/"+n+".js","utf8")+"</script>");
 fs.writeFileSync(path.join(out,"sheet.html"),`<!doctype html><meta charset=utf-8><style>body{margin:0;background:#444;display:grid;gap:6px;font:12px sans-serif;color:#fff}iframe{border:0;width:100%;display:block}</style><body><script>

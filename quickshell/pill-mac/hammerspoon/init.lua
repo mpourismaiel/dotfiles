@@ -47,6 +47,9 @@ if not config.headless then hs.fs.mkdir(support) end
 local usage=config.usage and not config.headless and dofile(root.."usage.lua")(hs,support.."/usage.jsonl",function()
     local context=config.contexts and workspace.context(hs.spaces.focusedSpace())
     return context and context.account
+end,function()
+    local since=pill and pill.testing and hs.fs.attributes(pill.testing,"modification")
+    return since and os.time()-since<3600
 end)
 local editor=config.emacs and not config.headless and dofile(root.."editor.lua")(root,jobs)
 -- The same names go to emacs/setup.sh. A project belongs to one workspace.
@@ -80,6 +83,7 @@ local function take(from,ids)
     for i=#from,1,-1 do if wanted[from[i].id] then table.insert(taken,1,table.remove(from,i)) end end
     return taken
 end
+local function inInbox(id) for _,a in ipairs(alerts) do if a.id==id then return true end end end
 local function visibleAlerts(filter)
     local rows={}
     if private then return rows end
@@ -141,7 +145,7 @@ end
 local function updateBattery()
     if page=="home" or page=="tray" then emit("paintBattery",batteryState()) end
 end
-local habitHints
+local habitHints,suggest
 local journal=not config.headless and hs.settings.get("pill.journal") or {}
 local function refresh()
     local running, active = {}, hs.application.frontmostApplication()
@@ -165,7 +169,7 @@ local function refresh()
         for i,id in ipairs(spaces) do desktops[i]={id=id,regular=hs.spaces.spaceType(id)=="user",account=(workspace.context(id) or {}).name} end
     end
     for _,a in ipairs(later) do a.opens=a.link and "Join" or opens(a) end
-    emit("update", {hints=habitHints and page=="tools" and not private and habitHints.list() or {},journal=not private and journal or {},page=page, width=width,height=height,theme=hs.settings.get("pill.theme") or "own",look=picked.look,layout=geometry.mode,bar=geometry.bar,openBar=picked.open,closedBar=picked.closed,greet=geometry.greet,pinned=pinned,dock=geometry.dock,panel=geometry.panel,room=geometry.room, spaces=spaces, focused=focused, entries=state,hasPR=config.githubOwner~=nil,orgEnabled=editor and orgs or false, apps=apps, appKeys=ids, running=running,
+    emit("update", {suggest=suggest and suggest.page(private),hints=habitHints and page=="tools" and not private and habitHints.list() or {},journal=not private and journal or {},page=page, width=width,height=height,theme=hs.settings.get("pill.theme") or "own",look=picked.look,layout=geometry.mode,bar=geometry.bar,openBar=picked.open,closedBar=picked.closed,greet=geometry.greet,pinned=pinned,dock=geometry.dock,panel=geometry.panel,room=geometry.room, spaces=spaces, focused=focused, entries=state,hasPR=config.githubOwner~=nil,orgEnabled=editor and orgs or false, apps=apps, appKeys=ids, running=running,
         tabs=not private and (page=="windows" or page=="inbox") and workspace.tabs or {},tabStatus=workspace.status,private=private,manualMove=hs.host.operatingSystemVersion().major>=27,contexts=config.contexts,meetingZone=config.meetingZone,context=activeContext,windows=rows,extras=extras,desktops=desktops,selectedApp=selectedApp,
         icons=(page=="home" or page=="windows") and icons or {}, alertIcons=alertIcons(),focus=focus and focus.state() or {},alerts=visibleAlerts("All"),later=not private and later or {},routes=routes, battery=batteryState(),
         volume=output and output:volume() or 0,
@@ -282,9 +286,16 @@ end
 local openAlert
 if not config.headless then
     local function surfacePage(file)
-        return (read(file):gsub("@tokens",function() return ui.styles("tokens") end))
+        return (read(file):gsub("@tokens",function() return ui.styles("tokens","suggest") end))
     end
-    overlay=dofile(root.."overlay.lua")(hs,surfacePage("overlay.html"),function(...) openAlert(...) end)
+    overlay=dofile(root.."overlay.lua")(hs,surfacePage("overlay.html"),function(...) openAlert(...) end,function(what,id)
+        if id=="suggest" and suggest then
+            if what=="shown" then suggest.shown() elseif what=="no" then suggest.act("no") end
+            return
+        end
+        if id~="habits" or not habitHints then return end
+        if what=="shown" then habitHints.shown() else habitHints.answered() end
+    end)
     -- Short messages from every part use the Pill's own strip, not Hammerspoon's box.
     local box=hs.alert.show
     hs.alert.show=function(text,...)
@@ -294,8 +305,8 @@ if not config.headless then
     end
     focus=dofile(root.."focus.lua")(hs,overlay,appIcon)
 end
--- more: kind, label, button, page, link, key and stay. An alert with the key of an
--- earlier one replaces it.
+-- more: kind, label, button, page, link, key, stay and keep, which has no time limit.
+-- An alert with the key of an earlier one replaces it.
 local function notify(title,text,app,id,account,origin,more)
     -- WhatsApp's name starts with an invisible direction mark, so nothing would find it.
     app=app and app:gsub("\226\128[\142\143\170-\174]",""):gsub("\226\129[\166-\169]","") or "Pill"
@@ -320,11 +331,41 @@ local function notify(title,text,app,id,account,origin,more)
     end
 end
 local ownChange
+-- Asleep, recording, or a meeting is on. Filled in once those parts exist.
+local habitsWait=function() return true end
 habitHints=config.usage and not config.headless and dofile(root.."habits.lua")(hs,root,notify,function()
     local out={}
     for _,h in ipairs(journal and journal.habits or {}) do out[#out+1]=h.name end
     return out
-end)
+end,{
+    blocked=function() return private or habitsWait() or suggest and suggest.up() end,
+    allowed=function(item) return focus.allowed(item,nil,activeContext and activeContext.account) end,
+    visible=function() return focus.visible() end,
+})
+suggest=not config.headless and dofile(root.."suggest.lua")(hs,{
+    script=assets.."suggestions.py",record=habitHints and true,
+    state=function()
+        local names={}
+        for id,bar in pairs(bars) do names[id]=bar.name end
+        -- Original has its own dashboard, and One side has nothing left of the notch.
+        return {tiles=ui.tiles,dock=picked.open~="original" and picked.open~="side",look=picked.look,bar=picked.open,looks=ui.lookNames,bars=names}
+    end,
+    now=function() return {look=picked.look,theme=hs.settings.get("pill.theme") or "own",open=picked.open,closed=picked.closed,before=picked.before} end,
+    put=function(t) picked.put(t);if t.look then hs.settings.set("pill.look",t.look);hs.settings.set("pill.theme",t.theme) end saveBar() end,
+    act=function(a,v)
+        if not picked.act(a,v) then return end
+        if a=="look" then hs.settings.set("pill.look",v);hs.settings.set("pill.theme","own") end
+        saveBar()
+    end,
+    draw=function(s) emit("suggestDraw",s) end,
+    show=function(card) focus.show(card,height) end,
+    drop=function() overlay.drop("suggest") end,
+    changed=function() show(page) end,
+    blocked=function() return private or habitsWait() end,
+    allowed=function(item) return focus.allowed(item,nil,activeContext and activeContext.account) end,
+    visible=function() return focus.visible() end,
+    here=function() return habitHints and habitHints.here() end,
+}) or nil
 -- The app that was in front when something was copied.
 local function frontApp()
     local app=hs.application.frontmostApplication()
@@ -417,8 +458,19 @@ end
 -- and a circle in a list of tasks finishes that one.
 function openAlert(id,act,finished)
     local item,index
+    if id=="suggest" and suggest then
+        if not act then suggest.opened();emit("openShelf","For you");show("appearance") return end
+        local s=suggest.act("try")
+        if s then overlay.change({kind="note",text=s.title..". Undo it in Appearance, For you."}) end
+        return
+    end
+    if id=="habits" and habitHints then habitHints.answered() end
     for i,a in ipairs(alerts) do if a.id==id then item,index=a,i end end
-    if not item then if not finished then show("inbox") end return end
+    if not item then
+        -- The habits card stays on the screen after the Inbox was cleared.
+        if id=="habits" then emit("openTool","Habits");show("tools") elseif not finished then show("inbox") end
+        return
+    end
     if usage then usage.action("alert",finished and "done" or act and "button" or "open") end
     if finished then
         if item.due and item.due[finished] then finishTask(item.due[finished]) end
@@ -490,6 +542,9 @@ local function record(v)
         jobs.record=hs.timer.doAfter(.65,function() if not recorder.start(v) then show("tools") end end)
     end
 end
+habitsWait=function()
+    return asleep or recorder and recorder.on() or reminders.on(os.time(),state)
+end
 -- While another app captures the screen the Pill goes private by itself. The button still wins.
 local hiddenByShare=false
 local function sharing(on)
@@ -505,7 +560,7 @@ end
 local function message(m)
     if type(m)~="table" then return end
     local a,v = m.action,m.value
-    if usage and type(a)=="string" and not private then usage.action(a=="used" and "tool" or a,v) end
+    if usage and type(a)=="string" and not private then usage.action(a=="used" and "tool" or a,v,m.control) end
     if a=="ready" then
         ready=true
         -- First, so nothing that fails below can leave the Mac without its Pill.
@@ -624,6 +679,8 @@ local function message(m)
         show("idle")
         editor({action="buffer",ws=v.ws,name=v.name},function() end)
     elseif (a=="hintTaken" or a=="hintGone") and habitHints and type(v)=="string" then habitHints.dismiss(v); if usage then usage.action("hint",a=="hintTaken" and "track" or "no") end; refresh()
+    elseif a=="suggestDrawn" and suggest then suggest.drawn(v)
+    elseif a=="suggest" and suggest and not private and type(v)=="table" then suggest.act(v["do"],v.id)
     elseif a=="journal" and not private then
         if usage then usage.habits(journal,v) end
         journal=v
@@ -673,7 +730,10 @@ local function message(m)
         refresh()
     elseif a=="saveAlert" and not private and page=="inbox" then
         local moved=take(alerts,v.ids)
-        for i=#moved,1,-1 do table.insert(later,1,moved[i]) end
+        for i=#moved,1,-1 do
+            table.insert(later,1,moved[i])
+            if habitHints and moved[i].id=="habits" then habitHints.answered() end
+        end
         hs.settings.set("pill.later",later);refresh()
     elseif a=="forgetAlert" and not private and page=="inbox" then
         take(later,v.ids)
@@ -684,11 +744,13 @@ local function message(m)
         if #read==0 then read=take(later,v.ids);hs.settings.set("pill.later",later) end
         if read[1] then table.insert(alerts,1,read[1]);openAlert(read[1].id,true) end
     elseif a=="dismiss" then
+        local waiting=inInbox("habits")
         if type(v)=="table" and v.ids then take(alerts,v.ids)
         else
             local rows=visibleAlerts(type(v)=="table" and v.scope or "All")
             for i=#rows,1,-1 do table.remove(alerts,rows[i].index) end
         end
+        if habitHints and not inInbox("habits") and waiting then habitHints.answered() end
         refresh()
     elseif a=="save" then if usage then usage.entries(state,v) end;state=v; hs.settings.set("pill.entries",state); refresh()
     elseif a=="summary" and activity and page=="done" and not private then activity(v)
@@ -708,7 +770,7 @@ local function message(m)
 end
 port:setCallback(function(m) message(m.body or m) end)
 view:html(ui.page(picked.look,'{"platform":"mac"}'))
-pill = {findHabits=function() if habitHints then habitHints.find(true) end end,hang=hang,focus=focus,overlay=overlay,launcher=launcher,view=view, show=show, notify=notify, port=port, jobs=jobs, usage=usage and usage.summary, reminders=reminders, join=function(m) openAlert(m,true) end}
+pill = {findSuggestions=function() if suggest then suggest.find(true) end end,findHabits=function() if habitHints then habitHints.find(true) end end,hang=hang,focus=focus,overlay=overlay,launcher=launcher,view=view, show=show, notify=notify, port=port, jobs=jobs, usage=usage and usage.summary, reminders=reminders, join=function(m) openAlert(m,true) end}
 if not config.headless and hs.accessibilityState() and config.desktopBar~=false then
     local html=read("desktopbar.html"):gsub("@tokens",function() return ui.styles("tokens") end)
     bottom=dofile(root.."desktopbar.lua")(html,apps,scanWindows,focusWindow,switchDesktop,function()return private end,editor,workspace,icons,openAccount)
@@ -821,7 +883,8 @@ local polling=false
 pill.timer=hs.timer.doEvery(30,function()
     keepVisible()
     checkDrawn()
-    if habitHints then habitHints.find() end
+    if habitHints then habitHints.tick() end
+    if suggest then suggest.tick() end
     if editor and not private and not polling and hs.application.get("Emacs") then
         polling=true
         editor({action="activity",passive=true},function(snapshot)

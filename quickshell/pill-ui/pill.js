@@ -61,6 +61,7 @@ function update(next) {
   if(changed){previewHour=null;barFocus=false}
   if(changed&&next.page==="inbox"){laterView=wantLater;inboxScope="All";focusOpen=false;unfolded.clear()}
   wantLater=false;
+  if(changed&&!previous.private&&!next.private)viewLeft(previous.page);
   theme = next.theme==="sky" || next.theme==="auto" || Object.hasOwn(palettes,next.theme) ? next.theme : "own";
   look = Object.hasOwn(looks,next.look) ? next.look : "editorial";
   // A host that says it has seen fewer saves than were sent brings an older list.
@@ -72,7 +73,7 @@ function update(next) {
   paint();
   entries = list(data.entries);
   alerts = list(data.alerts);
-  if (changed) clipOpened();
+  if (changed) { viewOpened(data.page); clipOpened(); }
   const words=changed?"":root.textContent;
   if(changed&&!reduced.matches&&next.layout==="capsules"&&previous.layout==="capsules"&&(previous.private||!next.private))leavePage();
   // The launcher draws its own rows. Drawing its page again would end a search or a menu.
@@ -780,7 +781,7 @@ root.onclick = (e) => {
   if(a==="open"&&v==="home"&&data.page==="idle"&&recordTime()){pendingTool="Capture";v="tools"}
   if(dateAction(a,v))return;
   if(a.startsWith("plan"))return planAction(a,v);
-  if(toolAction(a,v))return;
+  if(toolAction(a,v)||suggestAction(a,v))return;
   if(a==="orgAdd"){
     const form=root.querySelector("form"), f=form.elements;
     const title=f.title.value.trim();

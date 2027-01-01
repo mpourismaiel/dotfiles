@@ -203,7 +203,7 @@ Rectangle {
             OrbitButton {
                 id: save
                 theme: root.theme
-                visible: root.showSave && !!root.notifs.settings && !!root.notification
+                visible: root.showSave && !!root.notifs.settings && !!root.notification && !root.notification.keep
                 anchors.right: closeBox.left
                 anchors.rightMargin: root.theme.orbitInset
                 anchors.verticalCenter: parent.verticalCenter
