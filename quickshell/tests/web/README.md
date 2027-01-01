@@ -12,6 +12,8 @@ OUT=/tmp/pill sh rig.sh test_window_apps.py        # which apps are called open,
 OUT=/tmp/pill sh rig.sh test_groups.py             # which windows make one app: shared classes, missing ones, icons, two pins with one name
 OUT=/tmp/pill sh rig.sh test_satellites.py [notch] # the Satellites bar: picking it, each pill, open gaps, pin, privacy
 OUT=/tmp/pill sh rig.sh test_motion.py [film]      # opening, folding, turning back, page to page, less motion
+OUT=/tmp/pill sh rig.sh test_notices.py [all]     # Inbox and Later: every button, its edges, hover, press, news and keys
+OUT=/tmp/pill sh rig.sh test_notices_native.py     # the same for the native panel behind "Replies and actions"
 OUT=/tmp/pill sh rig.sh test_tools.py              # the one Tools page, and Back from the native panes behind it
 OUT=/tmp/pill sh rig.sh test_native.py             # the native launcher alone: quick changes to favorites and pins stay
 OUT=/tmp/pill OUTPUTS=2 sh rig.sh test_screens.py  # two monitors, and one that goes away

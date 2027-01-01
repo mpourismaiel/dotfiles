@@ -152,6 +152,16 @@ panes, cards and Ribbon keep their place below whatever is open. A page that
 opens dismisses the native pane, and the reverse. =webHidden= hides the bar for
 capture, the voice recorder, the power question and fullscreen.
 
+*Buttons on notification cards.* The time of a card and its Later and × share one place, and
+under the pointer the time fades. What is faded takes no pointer: the time once lay unseen on
+top of × and took its presses. These buttons are 30 px high, have their hover and press colours
+after the themes, and do not shrink while pressed, since a button that shrinks away from the
+pointer at its edge loses the press. The Inbox is drawn again only when it changed, and
+keeps the keyboard on its button. News waits while a button on a card is pressed, as it holds
+the ids it is for. Dismiss all clears whatever the host has, so news during that press is drawn
+at once and cancels it: nothing goes that was not seen.
+=tests/web/test_notices.py= presses each of them in nine places.
+
 *Satellites.* The loose pills of =OrbitRest= and =OrbitDock= are a bar in =pill-ui=, not a
 theme, so they go with every theme and mix with every bar. Their colours are fixed,
 as in the native bar. The page sends one place for each pill, so a click in a gap
@@ -1807,6 +1817,10 @@ card. =Escape= steps back one level (focused action/reply → card, then card/no
 close the pane). Selection state is pushed down to each [[*NotificationView.qml][=NotificationView=]]
 delegate (=selected=/=focusedAction=/=replyActive=), which renders the accent ring and
 focuses the reply field; a mouse click on a card syncs the selection (=cardClicked=).
+In this panel the buttons of a card are as high as the panel's other buttons
+(=buttonSize=), dim while they are pressed, and the gaps between them take the press
+without opening the card. A popup keeps its 26 px buttons, which its countdown ring is
+drawn for.
 The =clearNotifications= IPC verb wipes the whole history without opening the pane.
 *** Code
 Code: [[file:pill/NotificationHistory.qml][=pill/NotificationHistory.qml=]]

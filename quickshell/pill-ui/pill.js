@@ -76,7 +76,8 @@ function update(next) {
   const words=changed?"":root.textContent;
   if(changed&&!reduced.matches&&next.layout==="capsules"&&previous.layout==="capsules"&&(previous.private||!next.private))leavePage();
   // The launcher draws its own rows. Drawing its page again would end a search or a menu.
-  if (changed || next.page!=="launcher" && !root.querySelector("input:focus")) render();
+  if(!changed && next.page==="inbox" && pressing && next.private===previous.private)waiting=true;
+  else if (changed || next.page!=="launcher" && !root.querySelector("input:focus")) render();
   if(changed && previous.page==="meeting" && !data.private){
     if(next.page==="calendar")root.querySelector("aside").scrollTop=calendarScroll;
     viewedMeeting=null;
@@ -106,16 +107,31 @@ function paintRange(slider){
   const fraction=max>min?(slider.valueAsNumber-min)/(max-min):0;
   slider.style.setProperty("--level",Math.round(100000*Math.max(0,Math.min(1,fraction)))/1000+"%");
 }
+// A press on a card in the Inbox ends on the button it began on, so news waits until after the
+// click. Those buttons hold the ids of their alerts: what was pressed is what is sent. Dismiss all
+// holds none and clears what the host has, so there news is drawn at once and ends the press.
+let pressing=false,waiting=false;
+function released(){
+  if(!pressing)return;
+  pressing=false;
+  if(waiting)setTimeout(()=>{if(!pressing){waiting=false;render()}});
+}
+root.addEventListener("pointerdown",e=>{pressing=!!e.target.closest(".notice")});
+for(const end of ["pointerup","pointercancel","blur"])addEventListener(end,released);
+addEventListener("pointermove",e=>{if(!e.buttons)released()});
 // Drawing again replaces the whole page. Stay at the same place and keep lists open,
 // unless it now shows something else, such as another day.
-let drawn="",asked="",toolFresh=false;
+let drawn="",asked="",toolFresh=false,inboxDrawn={};
 function render(){
   const view=[data.page,data.private,selected,tool,laterView,inboxScope,data.page==="windows"&&group].join(), again=view===drawn;
   const boxes=()=>[...root.querySelectorAll("section,section aside")], lists=()=>[...root.querySelectorAll("section details")];
   const name=d=>d.querySelector("summary")?.textContent;
   const stays=root.className===data.page, places=again?boxes().map(b=>b.scrollTop):[], open=again?lists().filter(d=>d.open).map(name):[];
+  const at=again&&data.page==="inbox"&&root.querySelector("button:focus-visible")?.dataset;
   drawn=view;
   draw();
+  // The keys stay on their button.
+  if(at&&!root.contains(document.activeElement))[...root.querySelectorAll("button")].find(b=>b.dataset.action===at.action&&b.dataset.value===at.value)?.focus({preventScroll:true});
   if(stays)refitWindows();
   if(!again)return;
   lists().forEach(d=>{if(open.includes(name(d)))d.open=true});
@@ -147,11 +163,16 @@ function draw() {
       );
   } else if (p === "home") look==="classic"?classicHome():dashboard();
   else {
-    root.innerHTML =
+    const head =
       "<header>" +
       (data.layout==="capsules"&&p!=="meeting"?(menuPages.includes(p)?go("‹ Tools","menu"):'<span class="pageTitle">'+(p==="inbox"?(laterView?"Later":"Inbox"):names[p])+'</span>'):p==="meeting"?go("‹ "+names[meetingOrigin],meetingOrigin):p==="tools"?go("‹ Tools","menu"):go("‹ " + clock(), "home", "Back")) +
       btn((data.layout==="capsules"&&!menuPages.includes(p)&&p!=="meeting"?"":title+"　")+"×", "open", "idle","","Close") +
-      "</header><section></section>";
+      "</header>";
+    // The same Inbox again, as when a window only changed its title, stays as it is: its buttons
+    // keep the pointer and the keys.
+    const body=p==="inbox"&&!data.private?notificationPanel()+accountsPanel("mail"):"";
+    if(body&&inboxDrawn.html===head+body&&inboxDrawn.section.isConnected)return;
+    root.innerHTML=head+"<section></section>";
     const section = root.querySelector("section");
     if(data.private && !["appearance","emoji","menu","tray","launcher"].includes(p)){
       section.innerHTML='<div class="privacySheet">'+icon("Shield")+'<h2>Presentation privacy</h2>Details hidden while sharing.<br>'+go("Back to dashboard","home")+'</div>';
@@ -172,7 +193,7 @@ function draw() {
     if (p === "weather") section.innerHTML = weatherPage();
     if(p==="appearance"){section.innerHTML=appearance();const shelf=root.querySelector(".shelfList");if(shelf){shelf.scrollTop=shelfTop;shelf.onscroll=()=>shelfTop=shelf.scrollTop}paintThumbs()}
     if (p === "agenda"){section.innerHTML=agenda();updateMeetingStates();}
-    if(p==="inbox")section.innerHTML=notificationPanel()+accountsPanel("mail");
+    if(p==="inbox"){section.innerHTML=body;inboxDrawn={html:head+body,section}}
     if (p === "clipboard"){section.innerHTML=clipboardPage();clipDraw()}
     if (p === "emoji") section.innerHTML = emoji();
     if (p === "done") summary(section);

@@ -25,6 +25,10 @@ Rectangle {
     property bool inHistory: false          // X forgets instead of dismissing
     property bool showSave: true
     property bool surface: true             // draw own bg/border
+    // The buttons of a card in the panel are as high as the panel's other buttons.
+    // A popup keeps the size that its countdown ring is drawn for.
+    readonly property int buttonSize: inHistory ? theme.orbitControl : 26
+    readonly property real pressedFade: 0.6
 
     // ---- keyboard-selection state (driven by NotificationHistory) ----
     property bool selected: false           // this card is the pane's selection (highlight)
@@ -179,7 +183,9 @@ Rectangle {
         // row 1: summary (left) + close X & countdown (right)
         Item {
             width: parent.width
-            height: 26
+            height: root.buttonSize
+            // A press beside a button must not open the card in the panel.
+            MouseArea { enabled: root.inHistory; anchors { top: parent.top; bottom: parent.bottom; right: parent.right; left: save.visible ? save.left : closeBox.left; leftMargin: -root.theme.orbitInset } }
             Text {
                 anchors.left: parent.left
                 anchors.right: save.visible ? save.left : closeBox.left
@@ -201,7 +207,8 @@ Rectangle {
                 anchors.right: closeBox.left
                 anchors.rightMargin: root.theme.orbitInset
                 anchors.verticalCenter: parent.verticalCenter
-                height: root.theme.orbitControl - root.theme.orbitInset
+                height: root.inHistory ? root.buttonSize : root.theme.orbitControl - root.theme.orbitInset
+                opacity: pressed ? root.pressedFade : 1
                 icon: "bookmark"
                 quiet: true
                 checked: visible && root.notifs.isSaved(root.notification)
@@ -215,7 +222,8 @@ Rectangle {
                 id: closeBox
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: 26; height: 26
+                width: root.buttonSize; height: root.buttonSize
+                opacity: closeMa.pressed ? root.pressedFade : 1
 
                 Rectangle {                          // hover fill
                     anchors.fill: parent
@@ -292,6 +300,7 @@ Rectangle {
                 font.family: root.theme.family
                 font.pixelSize: root.theme.fsSmall
             }
+            MouseArea { enabled: root.inHistory; anchors.fill: actionRow; anchors.margins: -root.theme.orbitInset }
             Row {
                 id: actionRow
                 anchors.right: parent.right
@@ -308,7 +317,8 @@ Rectangle {
                         // keyboard-focused action: an accent ring (Left/Right nav)
                         readonly property bool focused: root.focusedAction === index
                         width: actLabel.implicitWidth + 24
-                        height: 26; radius: root.theme.radiusBtn
+                        height: root.buttonSize; radius: root.theme.radiusBtn
+                        opacity: actMa.pressed ? root.pressedFade : 1
                         color: primary ? (actMa.containsMouse ? root.theme.danger : root.theme.accent)
                                        : (actMa.containsMouse ? root.theme.rowHi : root.theme.row)
                         border.color: focused ? root.theme.accent : root.theme.border
@@ -396,7 +406,8 @@ Rectangle {
         // ---- header: equalizer + status label (left) | copy + close (right) ----
         Item {
             width: parent.width
-            height: 24
+            height: Math.max(24, root.inHistory ? root.buttonSize : 0)
+            MouseArea { enabled: root.inHistory; anchors.fill: tBtns; anchors.margins: -root.theme.orbitInset }
 
             Row {
                 id: eqRow                               // little equalizer signature
@@ -440,7 +451,8 @@ Rectangle {
                 // copy the transcript + close (only when there is text to copy)
                 Item {
                     visible: root.copyText.length > 0
-                    width: 26; height: 26
+                    width: root.buttonSize; height: root.buttonSize
+                    opacity: copyMa.pressed ? root.pressedFade : 1
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2
@@ -463,7 +475,8 @@ Rectangle {
 
                 // close — same 26px circle + countdown ring as the generic card
                 Item {
-                    width: 26; height: 26
+                    width: root.buttonSize; height: root.buttonSize
+                    opacity: tCloseMa.pressed ? root.pressedFade : 1
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2

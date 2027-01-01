@@ -13,6 +13,7 @@ Rectangle {
     property bool quiet: false
     property bool kbFocused: false
     readonly property bool kbFocusable: visible && enabled
+    readonly property alias pressed: tap.pressed
     signal triggered()
     function keyClick() { triggered(); }
 
@@ -53,6 +54,6 @@ Rectangle {
         }
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.triggered() }
+    TapHandler { id: tap; onTapped: root.triggered() }
     Behavior on color { ColorAnimation { duration: root.theme.orbitHover } }
 }

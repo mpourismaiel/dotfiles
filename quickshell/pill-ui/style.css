@@ -698,12 +698,12 @@ footer .batteryGauge {width:25px;height:21px}
 :is(.tools,.done,.inbox) section button{font:11px var(--sans);padding:6px 9px;border-radius:calc(9px*var(--round))}
 :is(.tools,.inbox) strong{font:500 13px var(--sans);margin:0}
 .inbox .notice{border-radius:calc(16px*var(--round));padding:9px 7px 7px 13px;margin:7px 0}
-.notice .app{display:flex;align-items:center;gap:8px;height:24px;margin-bottom:3px}
+.notice .app{display:flex;align-items:center;gap:8px;height:30px}
 .notice .app small{margin:0}.notice .app i{flex:1;border:0;height:0}
 .notice .source{display:grid;place-items:center;width:22px;height:22px;color:var(--gold);font:15px var(--display)}
 .source img{width:22px;height:22px}.source svg{width:17px;height:17px}
 .notice small,.city small,.metrics small{display:block;font:10px var(--mono);letter-spacing:1.2px;color:var(--dim);text-transform:uppercase;margin:0 0 3px}
-.notice .line{display:flex;align-items:center;gap:8px;min-height:30px;border-radius:calc(9px*var(--round));transition:background .15s}
+.notice .line{display:flex;align-items:center;gap:8px;min-height:32px;border-radius:calc(9px*var(--round));transition:background .15s}
 .notice .line:is(:hover,:focus-within){background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .inbox .notice .words{flex:1;min-width:0;display:block;float:none;background:none;border:0;box-shadow:none;color:inherit;text-align:left;font:12px/1.45 var(--sans);padding:4px 0 4px 30px}
 .notice .past{padding-left:30px}.notice .past .message{flex:1;min-width:0;padding:3px 0}
@@ -712,15 +712,26 @@ footer .batteryGauge {width:25px;height:21px}
 .notice .message{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-align:left;unicode-bidi:plaintext}
 .notice .past .message{-webkit-line-clamp:6}
 .inbox .notice .count{flex:none;float:none;font:10px var(--mono);color:var(--dim);padding:2px 7px;border-radius:9px;background:color-mix(in srgb,var(--ink) 10%,transparent);border:0;box-shadow:none}
-.inbox .notice .more{float:none;background:none;border:0;box-shadow:none;color:var(--dim);margin-left:30px;padding:5px 0}
-/* The time gives its place to Later and × under the pointer. */
+.inbox .notice button.count{min-width:34px;height:30px;border-radius:calc(9px*var(--round))}
+.inbox .notice .more{float:none;background:none;border:0;box-shadow:none;color:var(--dim);margin-left:20px;height:30px;padding:0 10px}
+/* The time gives its place to Later and × under the pointer or the keys. What cannot be
+   seen takes no pointer: a faded time still lies on top of the buttons. */
 .notice .end{display:grid;align-items:center;justify-items:end;flex:none}
 .notice .end>*{grid-area:1/1;transition:opacity .15s}
-.notice time{font:10px var(--mono);color:var(--dim);padding-right:6px}
-.notice .triage{opacity:0}
-.notice :is(.app,.line):is(:hover,:focus-within) .triage{opacity:1}
-.notice .line:is(:hover,:focus-within) time{opacity:0}
-.triage{display:flex;gap:4px;transition:opacity .15s}.inbox .triage button{float:none;color:var(--dim);padding:4px 7px}
+.notice time{font:10px var(--mono);color:var(--dim);padding-right:6px;pointer-events:none}
+.notice .triage{opacity:0;pointer-events:none}
+.notice :is(.app,.line):is(:hover,:has(:focus-visible)) .triage{opacity:1;pointer-events:auto}
+.notice .line:is(:hover,:has(:focus-visible)) time{opacity:0}
+.triage{display:flex;gap:6px;transition:opacity .15s}.inbox .triage button{float:none;color:var(--dim);height:30px;min-width:32px;padding:0 10px}
+.inbox .triage button:last-child{font-size:15px;line-height:1;padding:0}
+.inbox .notice .opens,.inbox .row>button,.inbox .noticeNav button,.inbox section>.quiet{min-height:30px}
+/* After the themes, so each of them answers the pointer. A press changes the colour and not the
+   size: a button that shrinks away from the pointer at its edge loses the press. */
+.inbox .notice button:not(.words):hover{background:var(--wash);color:var(--red)}
+.inbox .notice button:not(.words):active{background:var(--red)!important;color:var(--bg)!important}
+[data-theme=system84] .inbox .notice button:not(.words):active{background:#fff!important;color:#000!important}
+.inbox .notice .line:has(.words:active){background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.inbox section button:active{transform:none!important}
 .inbox summary{cursor:pointer;font:11px var(--mono);color:var(--dim);margin:12px 0}
 .inbox details .row{padding:6px;border-bottom:1px solid var(--rule)}
 .tools section{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;padding-top:14px}
