@@ -160,6 +160,23 @@ under a pointer that lies still. That one gap counts as part of the bar until th
 pointer moves, or the bar would fold and open for ever. =Apps= is an extra key: the
 native bar has the launcher only in Tools.
 
+*Windows.* The page is as large as what is on it. =fitWindows= in =windows.js= measures it
+after each drawing and sends =fit=. The size in =ui.json= is the most it may have, and a
+long list scrolls inside that. The width counts the windows of all apps, so it stays the
+same from app to app and only the height follows. The result never goes back into the
+measuring, so host and page can't chase each other. =webhost.py= keeps its own window at
+the largest size and only the places that take clicks get smaller. A Mac web view blocks
+clicks even where it is clear, so =init.lua= makes the window itself smaller. An app with a
+window has a dot, and the one in use a line, as in =OrbitWindows=. What is looked at has a
+frame instead, and the page stays on it by the id in =appKeys=, since two pins can have one
+name. =test_windows.py=, =test_window_apps.py= and =test_groups.py= check all of this.
+
+*Small words on a selected row.* A theme that fills a selected line with its strong colour
+turns the small words on it around, but only in the launcher (=.launcher .picked small= in
+=looks.css=). A row in Windows gets the quieter =--wash=. There the small words stay dim,
+or take the colour of the title where dim is too close: System 84 and Watch. =test_contrast.py=
+measures them on the drawn pixels.
+
 *One Tools page.* The web Tools page holds every tool, and each tool leads back to it.
 =orbitClose= does the same for a native pane: =webReturns= opens the web page that led
 there, unless the native parent pane itself was open. The launcher tile and button go
@@ -2468,7 +2485,7 @@ name (chevron backs out), then — *only for a grouped app (>1 window)* — one 
 *submenu per window* (a split row: click the title to *focus* that window, click its
 chevron to expand the same actions as a single-app menu, targeting just that window)
 plus a separator, the app's own launcher actions (New Window, … from
-=DesktopEntries.heuristicLookup(icon).actions=) + separator, an "All windows" section,
+=group.entry.actions=) + separator, an "All windows" section,
 then the KWin window actions — *Move to Desktop* (an inline accordion listing
 =desktops=), *Minimize*, *Maximize*, *Keep Above/Below Others* — then a *Pin/Unpin to
 taskbar* row, a separator, and a *Close* row (these act on the whole group). The
@@ -2694,10 +2711,14 @@ reading. Speaker mute and unmute use the volume slot. Microphone mute has a
 separate slot so the two states can appear together.
 
 *Taskbar.* =appGroups= builds the taskbar model: *pinned* apps first (in
-=settings.pinned= order, running or not), then the remaining *open* apps grouped by
-*app class* and ordered by *open time* (winbridge stamps each window with a stable
+=settings.pinned= order, running or not), then the remaining *open* apps, ordered by *open time* (winbridge stamps each window with a stable
 open-order =seq=). A pinned app that's also open merges its windows into its pinned
-tile. Each tile carries ={ key, icon, entry, wins, pinned }=; a count badge for ≥2
+tile. An app is its *desktop file*: the one the window names, else the one its class leads
+to. So two apps that share a class keep their own tiles, and one app with two classes (an
+app id and the =StartupWMClass= of its file) has one. A window with only a class goes to
+the one open app with that class, or stays apart when several have it. A window without
+either is alone. An icon or a title never joins two windows, never lights a pin and never
+gives the menu or *New window* an app to start. =test_groups.py= has each case. Each tile carries ={ key, icon, entry, wins, pinned }=; a count badge for ≥2
 windows and an underline that shows only while the app is *running* (accent when a
 window is active). A *pinned-but-unopened* tile has no windows, reads dimmed, and
 left-clicking it *launches* the app (=taskbarActivate=: launch if not running, else
@@ -2710,7 +2731,7 @@ can't pin/unpin); on release =taskbarReorder= persists the pinned order to
 (Pin/Unpin to taskbar, alongside the favourite toggle) and, for open apps, the
 taskbar's own menu. Right-click opens the [[*AppContextMenu.qml][=AppContextMenu=]]
 *inside the pill* (like the control-panel menus, not a floating popup): the app name,
-its =DesktopEntries.heuristicLookup(icon).actions=, then the KWin window actions (Move
+its =group.entry.actions=, then the KWin window actions (Move
 to Desktop / Minimize / Maximize / Keep Above/Below), a *Pin/Unpin to taskbar* row,
 and Close (a not-running pinned app shows only the Pin row). Selecting a window action
 calls =root.windowAction(group, verb)=, which asks =winbridge='s =org.kde.pill Action=

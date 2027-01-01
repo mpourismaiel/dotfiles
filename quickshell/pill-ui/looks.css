@@ -163,6 +163,9 @@ html.recolored[data-theme=orbit]{--cap:color-mix(in srgb,var(--ink) 92%,var(--re
 [data-theme=system84] #dock button:is(.on,:hover) em{color:#000!important;background:#fff}
 [data-theme=system84] #dock b{font-size:15px}
 [data-theme=system84].capsules main{border-top:1.5px solid #000}
+[data-theme=system84] .windowApps .mark{background:currentColor} /* black on black otherwise */
+/* The small words of a window follow its title where the row gets darker. Dim ones would fade into it. */
+:is([data-theme=system84],[data-theme=watch]) .windows button:is(.picked,:hover) small{color:inherit}
 [data-theme=system84] .pageTitle{font:14px Chicago;background:#fff;padding:2px 9px}
 [data-theme=system84] .launchField{background:#fff;border:1px solid #000}
 [data-theme=system84] :is(.launchGrid button,.launchList button){border:0!important}
@@ -184,7 +187,7 @@ html.recolored[data-theme=orbit]{--cap:color-mix(in srgb,var(--ink) 92%,var(--re
 [data-theme=phosphor] .cities b{font-size:32px}
 [data-theme=phosphor] .daylight b{font-size:52px}
 [data-theme=phosphor] .launcher .picked,[data-theme=phosphor] main.launcher .picked{background:var(--red);color:var(--bg);text-shadow:none}
-[data-theme=phosphor] .picked small{color:var(--bg)}
+[data-theme=phosphor] .launcher .picked small{color:var(--bg)}
 [data-theme=robot]{--cap:linear-gradient(color-mix(in srgb,var(--ink) 14%,var(--bg)),color-mix(in srgb,var(--ink) 4%,var(--bg)));--deep:#0d1214;--deep-ink:var(--gold)}
 [data-theme=robot] #dock .capsule{box-shadow:inset 0 1px #68727c,inset 0 -1px #171a1d}
 [data-theme=robot] #dock .deep,[data-theme=robot] #dock.rest .capsule{box-shadow:inset 0 1px 4px #000,inset 0 0 0 1px #454d56}
@@ -206,7 +209,7 @@ html.recolored[data-theme=orbit]{--cap:color-mix(in srgb,var(--ink) 92%,var(--re
 [data-theme=watch] .daylight b{font-size:31px;line-height:38px}
 [data-theme=watch] .skypanel{background:none}
 [data-theme=watch] :is(.trayTile.on,.launcher .picked){background:var(--ink)!important;color:#c9d3bc!important}
-[data-theme=watch] :is(.trayTile.on,.picked) small{color:#c9d3bc!important}
+[data-theme=watch] :is(.trayTile.on,.launcher .picked) small{color:#c9d3bc!important}
 
 /* Theme tiles always show their own theme, whichever one is active. */
 main .looks b{font-family:var(--display)!important;font-weight:400!important;text-shadow:none!important;color:var(--ink)!important;background:none!important;box-shadow:none!important;padding:0!important}

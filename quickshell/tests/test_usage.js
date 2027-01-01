@@ -26,7 +26,7 @@ same([6,22,19,25,11,13,99].map(U.pane),["calendar","clock","habits","menu","game
 same(U.action("quick","sound",40),{action:"quick",detail:"sound"});
 same(U.action("quick","wifi","on"),{action:"quick",detail:"wifi"});
 // The page asks for these by itself when the Tray opens. That is not use.
-for(const [a,v,c] of [["quick","sound"],["quick","wifi",null],["utility","Devices"],["summary",{period:"Week"}],["suggestDrawn",{id:"x"}]])assert.equal(U.action(a,v,c),null,a);
+for(const [a,v,c] of [["quick","sound"],["quick","wifi",null],["utility","Devices"],["summary",{period:"Week"}],["fit",{w:600,h:300}],["suggestDrawn",{id:"x"}]])assert.equal(U.action(a,v,c),null,a);
 same(U.action("viewed","calendar:persian"),{action:"viewed",detail:"calendar:persian"});
 same(U.action("viewed","done:All time"),{action:"viewed",detail:"done:All time"});
 for(const v of ["agenda:x","calendar:https://SECRET","calendar:",null,{a:1}])assert.equal(U.action("viewed",v),null);

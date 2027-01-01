@@ -113,6 +113,7 @@ class Host:
         self.hovering = self.stay = self.stilled = False
         self.pointer = self.rested = self.bridge = None  # where it is, where it lies still, the gap it lies in
         self.hang, self.surface, self.crashed = 0, 0, []
+        self.fit = None  # the size that Windows asked for, kept for the next time it opens
         self.timers, self.told = {}, None
         self.window()
         self.screen(start.get("screen"))
@@ -333,10 +334,15 @@ class Host:
             self.view.evaluate_javascript(f"{name}({json.dumps(data)})", -1, None, None, None, None)
 
     # ---- pages ----
-    def geometry(self):
+    def geometry(self, fit=None):
         rest = self.page == "idle"
         bar = self.picked.closed if rest else self.picked.open
-        return bar, self.across(self.ui.geometry(self.page, bar, self.picked.look, self.area, BAR, 0))
+        return bar, self.across(self.ui.geometry(self.page, bar, self.picked.look, self.area, BAR, 0, fit))
+
+    def fitted(self):
+        """The same with the size that the page asked for. The window keeps room for the largest
+        page, so it never has to change under one that grows; the clicks beside it pass anyway."""
+        return self.geometry(self.fit if self.page == "windows" else None)
 
     def across(self, g):
         """This window is as wide as the screen, so the bar's left edge counts from there."""
@@ -360,7 +366,7 @@ class Host:
         # KWin gives an ON_DEMAND surface the keyboard at once, so a hover must not ask for it.
         had = self.win.is_active()
         self.keys(name != "idle" and keys and not self.hovering and not (name == "home" and self.pinned and old == "idle"))
-        self.tell(int(g["height"]))
+        self.tell(int(self.fitted()[1]["height"]))
         if old != name and name == "idle" and had:
             self.after("released", 60, lambda: self.page == "idle" and say("released"))
         self.refresh()
@@ -386,11 +392,11 @@ class Host:
             self.after("refresh", 0, self.update)
 
     def update(self):
-        bar, g = self.geometry()
+        bar, g = self.fitted()
         s, p = self.state, self.picked
         self.call("update", {
             **s, "edits": self.edits, "page": self.page, "width": g["width"], "height": g["height"], "layout": g["mode"], "bar": bar,
-            "dock": g.get("dock"), "panel": g.get("panel"), "look": p.look, "theme": p.theme, "openBar": p.open,
+            "dock": g.get("dock"), "panel": g.get("panel"), "room": g["room"], "look": p.look, "theme": p.theme, "openBar": p.open,
             "closedBar": p.closed, "pinned": self.pinned, "suggest": self.suggest.page(s.get("private") is True),
             "icons": [self.pictures.get(n) for n in s.get("icons") or []],
             "extras": [{**e, "icon": self.pictures.get(e.get("icon"))} for e in s.get("extras") or []],
@@ -417,6 +423,11 @@ class Host:
             say("up", bar=BAR)
         elif action == "region":
             self.region(value)
+        elif action == "fit":
+            if self.page == "windows" and value != self.fit:
+                self.fit = value
+                self.tell(int(self.fitted()[1]["height"]))
+                self.refresh()
         elif action == "hang":
             if value["h"] != self.hang:
                 self.hang = value["h"]

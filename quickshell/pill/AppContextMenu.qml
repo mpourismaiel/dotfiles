@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 // (like the control-panel menus). MenuHeader shows the app name; below it: for a
 // grouped app (>1 window) a split-row submenu per window (click body=activateRequested
 // to focus, click chevron=expand that window's ActionBlock) + separator, the app's
-// launcher actions (DesktopEntries.heuristicLookup(icon).actions) + separator, an "All
+// launcher actions (group.entry.actions) + separator, an "All
 // windows" ActionBlock — Move to Desktop (inline accordion over `desktops`), Minimize,
 // Maximize, Keep Above/Below, Close. launchRequested(execString) runs a launcher
 // action; windowAction(verb, uuids) drives KWin against those uuids; the host
@@ -28,10 +28,10 @@ Item {
     signal pinToggled(var entry)         // the Pin/Unpin row was clicked (resolved entry)
     signal closeRequested()
 
-    // the host (init.qml appGroups) already resolved the best DesktopEntry; fall
-    // back to a heuristic lookup on the icon name for safety.
+    // the host (init.qml appGroups) resolved the DesktopEntry. Without one there is
+    // nothing to pin or launch: an icon name may belong to another app.
     readonly property var entry: root.group
-        ? (root.group.entry || DesktopEntries.heuristicLookup(root.group.icon))
+        ? (root.group.entry || null)
         : null
     readonly property var actions: root.entry && root.entry.actions ? root.entry.actions : []
     // all window uuids in the group (the whole-group action targets), and whether
@@ -194,7 +194,7 @@ Item {
         MenuHeader {
             id: header
             theme: root.theme
-            title: root.entry ? root.entry.name : (root.group ? root.group.icon : "")
+            title: root.entry ? root.entry.name : (root.group ? (root.group.wins[0]?.cls || root.group.wins[0]?.title || "") : "")
             onBack: root.closeRequested()
         }
 

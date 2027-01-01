@@ -16,7 +16,7 @@ return function(hs,path,space,paused)
     local api={}
     local named={look=true,theme=true,layout=true,closedBar=true,quick=true,tool=true,alert=true,clip=true,join=true,key=true,focusMode=true,org=true,viewed=true,suggest=true}
     -- These are the page talking to itself, not the person using it.
-    local quiet={ready=true,surface=true,launcherIcons=true,weather=true,sync=true,connect=true,open=true,meetings=true,hang=true,hangMove=true,journal=true,summary=true,suggestDrawn=true}
+    local quiet={ready=true,surface=true,fit=true,launcherIcons=true,weather=true,sync=true,connect=true,open=true,meetings=true,hang=true,hangMove=true,journal=true,summary=true,suggestDrawn=true}
     local AWAY,PIECE,SHORTEST,STEP=300,300,2,15
     local opened
     local function write(row)

@@ -95,7 +95,7 @@ function drawDock(){
   const form=bar+(rest?" rest":data.page==="home"?" open":" open paged")+(size.labels?"":" short"), was=dock.dataset.form;
   // Movement belongs to a bar that takes another shape. A page below the same bar, or
   // news on it, only changes what the keys say.
-  const shape=[bar,rest,size.w,size.h].join(), moves=!!was&&shape!==barShape, from=moves&&!reduced.matches?leaveBar():0;
+  const shape=dockShape(), moves=!!was&&shape!==barShape, from=moves&&!reduced.matches?leaveBar():0;
   barShape=shape;
   doc.dataset.bar=bar;doc.dataset.camera=size.camera?"":"none";
   dock.style.cssText="--camera:"+size.camera+"px;--unit:"+size.h/37+";width:"+size.w+"px;height:"+size.h+"px;"+(bar==="side"?"left:"+size.x+"px;transform:none":"");
@@ -125,6 +125,7 @@ function drawDock(){
 // The old form of the bar fades out below the new one and takes no clicks. When it turns
 // back halfway, the new form starts as visible as it still was. Objects draw their own way.
 let oldBar=null, barShape="";
+const dockShape=()=>[data.bar||"capsules",data.page==="idle",data.dock.w,data.dock.h].join();
 function leaveBar(){
   const back=clear(oldBar), now=clear(dock);
   oldBar?.remove();oldBar=null;

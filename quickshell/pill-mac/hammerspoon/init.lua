@@ -123,6 +123,7 @@ local function alertIcons()
     return result
 end
 local width,height,resizeTimer
+local fit -- the size that the open page asked for, see fitWindows in windows.js
 
 local function emit(fn, data)
     if fn=="accountUpdate" then workspace.mail=data.mail end
@@ -168,7 +169,7 @@ local function refresh()
         for i,id in ipairs(spaces) do desktops[i]={id=id,regular=hs.spaces.spaceType(id)=="user",account=(workspace.context(id) or {}).name} end
     end
     for _,a in ipairs(later) do a.opens=a.link and "Join" or opens(a) end
-    emit("update", {suggest=suggest and suggest.page(private),hints=habitHints and page=="tools" and not private and habitHints.list() or {},journal=not private and journal or {},page=page, width=width,height=height,theme=hs.settings.get("pill.theme") or "own",look=picked.look,layout=geometry.mode,bar=geometry.bar,openBar=picked.open,closedBar=picked.closed,greet=geometry.greet,pinned=pinned,dock=geometry.dock,panel=geometry.panel, spaces=spaces, focused=focused, entries=state,hasPR=config.githubOwner~=nil,orgEnabled=editor and orgs or false, apps=apps, running=running,
+    emit("update", {suggest=suggest and suggest.page(private),hints=habitHints and page=="tools" and not private and habitHints.list() or {},journal=not private and journal or {},page=page, width=width,height=height,theme=hs.settings.get("pill.theme") or "own",look=picked.look,layout=geometry.mode,bar=geometry.bar,openBar=picked.open,closedBar=picked.closed,greet=geometry.greet,pinned=pinned,dock=geometry.dock,panel=geometry.panel,room=geometry.room, spaces=spaces, focused=focused, entries=state,hasPR=config.githubOwner~=nil,orgEnabled=editor and orgs or false, apps=apps, appKeys=ids, running=running,
         tabs=not private and (page=="windows" or page=="inbox") and workspace.tabs or {},tabStatus=workspace.status,private=private,manualMove=hs.host.operatingSystemVersion().major>=27,contexts=config.contexts,meetingZone=config.meetingZone,context=activeContext,windows=rows,extras=extras,desktops=desktops,selectedApp=selectedApp,
         icons=(page=="home" or page=="windows") and icons or {}, alertIcons=alertIcons(),focus=focus and focus.state() or {},alerts=visibleAlerts("All"),later=not private and later or {},routes=routes, battery=batteryState(),
         volume=output and output:volume() or 0,
@@ -211,6 +212,37 @@ local function takeKeyboard()
     local window=view:hswindow()
     if window then window:focus() end
 end
+-- Put the window where the page that is open goes.
+local function arrange()
+    local screen = hs.screen.primaryScreen()
+    local f = screen:fullFrame()
+    local bar = config.barHeight or math.max(24, math.min(38, screen:frame().y-f.y))
+    -- Only the built-in display has a camera to keep clear.
+    local id=page=="idle" and picked.closed or picked.open
+    local shape=bars[id]
+    local camera = config.cameraWidth or ((screen:name() or ""):find("Built%-in") or id~="capsules" and id~="satellites") and ui.camera or 12
+    geometry=ui.geometry({page=page,bar=id,look=picked.look,screen=f,height=bar,camera=camera,fit=fit})
+    geometry.bar,geometry.center=id,f.x+f.w/2
+    width,height=geometry.width,geometry.height
+    local shift=geometry.shift
+    if greet and page~="idle" and page~="launcher" and not (page=="home" and geometry.mode=="capsules") then
+        geometry.greet,greet=true,false
+        hs.settings.set("pill.greeted",boot)
+    end
+    if hang then hang.place(page=="idle" and shape.hang and id or nil,f.x+f.w/2,f.y+height) end
+    if focus then focus.place(height) end
+    -- Reserve room for the whole animation. Release the transparent margins
+    -- after a collapse so the desktop remains clickable.
+    if resizeTimer then resizeTimer:stop(); resizeTimer=nil end
+    local old=view:frame()
+    local function place(w,h)
+        view:frame({x=f.x+(f.w-w)/2+shift, y=f.y,w=w,h=h})
+    end
+    if shift==0 and (old.w>width or old.h>height) then
+        place(math.max(old.w,width),math.max(old.h,height))
+        resizeTimer=hs.timer.doAfter(.53,function() place(width,height) end)
+    else place(width,height) end
+end
 function show(name)
     if not ui.sizes[name] then return end
     if name=="idle" and pinned and picked.open~="original" and picked.open~="fan" then name="home" end
@@ -229,39 +261,13 @@ function show(name)
         jobs.focusBack=hs.timer.doAfter(.05,function() back:activate() end)
     end
     if usage then usage.page(name,wasHover and "hover" or nil) end
+    if name~=page then fit=nil end
     page = name
     if page=="home" or (picked.open~="original" and not config.headless) then
         lastX,lastY=nil,nil
         pointer:start()
     else pointer:stop() end
-    local screen = hs.screen.primaryScreen()
-    local f = screen:fullFrame()
-    local bar = config.barHeight or math.max(24, math.min(38, screen:frame().y-f.y))
-    -- Only the built-in display has a camera to keep clear.
-    local id=name=="idle" and picked.closed or picked.open
-    local shape=bars[id]
-    local camera = config.cameraWidth or ((screen:name() or ""):find("Built%-in") or id~="capsules" and id~="satellites") and ui.camera or 12
-    geometry=ui.geometry({page=name,bar=id,look=picked.look,screen=f,height=bar,camera=camera})
-    geometry.bar,geometry.center=id,f.x+f.w/2
-    width,height=geometry.width,geometry.height
-    local shift=geometry.shift
-    if greet and name~="idle" and name~="launcher" and not (name=="home" and geometry.mode=="capsules") then
-        geometry.greet,greet=true,false
-        hs.settings.set("pill.greeted",boot)
-    end
-    if hang then hang.place(name=="idle" and shape.hang and id or nil,f.x+f.w/2,f.y+height) end
-    if focus then focus.place(height) end
-    -- Reserve room for the whole animation. Release the transparent margins
-    -- after a collapse so the desktop remains clickable.
-    if resizeTimer then resizeTimer:stop(); resizeTimer=nil end
-    local old=view:frame()
-    local function place(w,h)
-        view:frame({x=f.x+(f.w-w)/2+shift, y=f.y,w=w,h=h})
-    end
-    if shift==0 and (old.w>width or old.h>height) then
-        place(math.max(old.w,width),math.max(old.h,height))
-        resizeTimer=hs.timer.doAfter(.53,function() place(width,height) end)
-    else place(width,height) end
+    arrange()
     refresh()
     if name=="launcher" and launcher then
         launcher.open()
@@ -593,6 +599,12 @@ local function message(m)
         end
         saveBar();show(page)
     elseif a=="hang" and type(v)=="table" then if hang then hang.receive(v) end
+    elseif a=="fit" and page=="windows" and type(v)=="table" and tonumber(v.w) and tonumber(v.h) then
+        -- The page already has this size. Only a new width moves what the page places itself.
+        local before=width
+        fit={w=math.max(100,v.w),h=math.max(60,v.h)}
+        arrange()
+        if width~=before then refresh() end
     elseif a=="hangMove" then if hang then hang.move(13) end
     elseif a=="pin" and picked.open~="original" then
         pinned=not pinned

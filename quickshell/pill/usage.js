@@ -27,7 +27,7 @@ const panes = ["network", "audio", "bluetooth", "battery", "inbox", "clipboard",
 function pane(menu) { return panes[menu] || "other"; }
 
 // These are the page talking to itself, not the person using it.
-const quiet = ["ready", "region", "surface", "hang", "launcherIcons", "weather", "findCity", "forecast", "city", "sync", "calendarView", "connect", "open", "save", "journal",
+const quiet = ["ready", "region", "surface", "fit", "hang", "launcherIcons", "weather", "findCity", "forecast", "city", "sync", "calendarView", "connect", "open", "save", "journal",
                "summary", "utility", "suggestDrawn"];
 // Only these say more than their name, and only one word out of a fixed few.
 const named = ["look", "theme", "layout", "openBar", "closedBar", "quick", "tool", "native", "settings", "clip", "focusMode", "org", "windowAction", "suggest"];

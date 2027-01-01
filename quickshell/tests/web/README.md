@@ -7,6 +7,9 @@ OUT=/tmp/pill sh rig.sh test_shell.py              # the real pill: run-pill.sh 
 OUT=/tmp/pill sh rig.sh test_host.py               # the window alone: pointer, keyboard, limits, crashes
 OUT=/tmp/pill sh rig.sh test_saves.py              # tasks, meetings and memos stay, however fast they are made
 OUT=/tmp/pill sh rig.sh test_launcher.py [satellites]  # favorites, pins and the app menu, with made-up apps
+OUT=/tmp/pill sh rig.sh test_windows.py [satellites] [notch] [looks]  # Windows: its size, marks, clicks beside it, keys
+OUT=/tmp/pill sh rig.sh test_window_apps.py        # which apps are called open, with made-up apps in the real pill
+OUT=/tmp/pill sh rig.sh test_groups.py             # which windows make one app: shared classes, missing ones, icons, two pins with one name
 OUT=/tmp/pill sh rig.sh test_satellites.py [notch] # the Satellites bar: picking it, each pill, open gaps, pin, privacy
 OUT=/tmp/pill sh rig.sh test_motion.py [film]      # opening, folding, turning back, page to page, less motion
 OUT=/tmp/pill sh rig.sh test_tools.py              # the one Tools page, and Back from the native panes behind it
@@ -14,6 +17,7 @@ OUT=/tmp/pill sh rig.sh test_native.py             # the native launcher alone: 
 OUT=/tmp/pill OUTPUTS=2 sh rig.sh test_screens.py  # two monitors, and one that goes away
 OUT=/tmp/pill sh rig.sh test_bars.py [notch]       # every bar, open and closed, without or with a camera
 OUT=/tmp/pill sh rig.sh test_looks.py              # every look, and how long Appearance takes
+OUT=/tmp/pill sh rig.sh test_contrast.py [all]     # Windows: can the number and the desktop be read in every state of a row
 OUT=/tmp/pill sh rig.sh test_memory.py 200         # memory, idle CPU and frames over many rounds
 OUT=/tmp/pill sh rig.sh test_screenshots.py        # ../../screenshots/check.sh, away from the running desktop
 ```

@@ -145,7 +145,7 @@ usage.action("quick","volume",40);assert(last().detail=="volume")
 -- The page asks for these by itself when it opens. That is not someone using a control.
 before=count()
 for _,name in ipairs({"sound","wifi","bluetooth"}) do usage.action("quick",name) end
-usage.action("utility","Devices");usage.action("utility","Activity");usage.action("summary");usage.action("suggestDrawn",{id="x",html="x"});usage.action("shelf",{action="refresh"})
+usage.action("utility","Devices");usage.action("utility","Activity");usage.action("summary");usage.action("fit",{w=600,h=300});usage.action("suggestDrawn",{id="x",html="x"});usage.action("shelf",{action="refresh"})
 assert(count()==before,"the page talking to itself was written")
 usage.action("quick","wifi",false);r=last();assert(count()==before+1 and r.detail=="wifi",show(r))
 usage.action("viewed","calendar:persian");r=last();assert(r.action=="viewed" and r.detail=="calendar:persian",show(r))
