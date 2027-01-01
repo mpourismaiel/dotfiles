@@ -80,6 +80,7 @@ local function take(from,ids)
     for i=#from,1,-1 do if wanted[from[i].id] then table.insert(taken,1,table.remove(from,i)) end end
     return taken
 end
+local function inInbox(id) for _,a in ipairs(alerts) do if a.id==id then return true end end end
 local function visibleAlerts(filter)
     local rows={}
     if private then return rows end
@@ -278,7 +279,10 @@ if not config.headless then
     local function surfacePage(file)
         return (read(file):gsub("@tokens",function() return ui.styles("tokens") end))
     end
-    overlay=dofile(root.."overlay.lua")(hs,surfacePage("overlay.html"),function(...) openAlert(...) end)
+    overlay=dofile(root.."overlay.lua")(hs,surfacePage("overlay.html"),function(...) openAlert(...) end,function(what,id)
+        if id~="habits" or not habitHints then return end
+        if what=="shown" then habitHints.shown() else habitHints.answered() end
+    end)
     -- Short messages from every part use the Pill's own strip, not Hammerspoon's box.
     local box=hs.alert.show
     hs.alert.show=function(text,...)
@@ -288,8 +292,8 @@ if not config.headless then
     end
     focus=dofile(root.."focus.lua")(hs,overlay,appIcon)
 end
--- more: kind, label, button, page, link, key and stay. An alert with the key of an
--- earlier one replaces it.
+-- more: kind, label, button, page, link, key, stay and keep, which has no time limit.
+-- An alert with the key of an earlier one replaces it.
 local function notify(title,text,app,id,account,origin,more)
     -- WhatsApp's name starts with an invisible direction mark, so nothing would find it.
     app=app and app:gsub("\226\128[\142\143\170-\174]",""):gsub("\226\129[\166-\169]","") or "Pill"
@@ -314,11 +318,17 @@ local function notify(title,text,app,id,account,origin,more)
     end
 end
 local ownChange
+-- Asleep, recording, or a meeting is on. Filled in once those parts exist.
+local habitsWait=function() return true end
 habitHints=config.usage and not config.headless and dofile(root.."habits.lua")(hs,root,notify,function()
     local out={}
     for _,h in ipairs(journal and journal.habits or {}) do out[#out+1]=h.name end
     return out
-end)
+end,{
+    blocked=function() return private or habitsWait() end,
+    allowed=function(item) return focus.allowed(item,nil,activeContext and activeContext.account) end,
+    visible=function() return focus.visible() end,
+})
 -- The app that was in front when something was copied.
 local function frontApp()
     local app=hs.application.frontmostApplication()
@@ -411,8 +421,13 @@ end
 -- and a circle in a list of tasks finishes that one.
 function openAlert(id,act,finished)
     local item,index
+    if id=="habits" and habitHints then habitHints.answered() end
     for i,a in ipairs(alerts) do if a.id==id then item,index=a,i end end
-    if not item then if not finished then show("inbox") end return end
+    if not item then
+        -- The habits card stays on the screen after the Inbox was cleared.
+        if id=="habits" then emit("openTool","Habits");show("tools") elseif not finished then show("inbox") end
+        return
+    end
     if usage then usage.action("alert",finished and "done" or act and "button" or "open") end
     if finished then
         if item.due and item.due[finished] then finishTask(item.due[finished]) end
@@ -483,6 +498,9 @@ local function record(v)
         -- The Pill folds first, so it is not in the way.
         jobs.record=hs.timer.doAfter(.65,function() if not recorder.start(v) then show("tools") end end)
     end
+end
+habitsWait=function()
+    return asleep or recorder and recorder.on() or reminders.on(os.time(),state)
 end
 -- While another app captures the screen the Pill goes private by itself. The button still wins.
 local hiddenByShare=false
@@ -661,7 +679,10 @@ local function message(m)
         refresh()
     elseif a=="saveAlert" and not private and page=="inbox" then
         local moved=take(alerts,v.ids)
-        for i=#moved,1,-1 do table.insert(later,1,moved[i]) end
+        for i=#moved,1,-1 do
+            table.insert(later,1,moved[i])
+            if habitHints and moved[i].id=="habits" then habitHints.answered() end
+        end
         hs.settings.set("pill.later",later);refresh()
     elseif a=="forgetAlert" and not private and page=="inbox" then
         take(later,v.ids)
@@ -672,11 +693,13 @@ local function message(m)
         if #read==0 then read=take(later,v.ids);hs.settings.set("pill.later",later) end
         if read[1] then table.insert(alerts,1,read[1]);openAlert(read[1].id,true) end
     elseif a=="dismiss" then
+        local waiting=inInbox("habits")
         if type(v)=="table" and v.ids then take(alerts,v.ids)
         else
             local rows=visibleAlerts(type(v)=="table" and v.scope or "All")
             for i=#rows,1,-1 do table.remove(alerts,rows[i].index) end
         end
+        if habitHints and not inInbox("habits") and waiting then habitHints.answered() end
         refresh()
     elseif a=="save" then if usage then usage.entries(state,v) end;state=v; hs.settings.set("pill.entries",state); refresh()
     elseif a=="summary" and activity and page=="done" and not private then activity(v)
@@ -809,7 +832,7 @@ local polling=false
 pill.timer=hs.timer.doEvery(30,function()
     keepVisible()
     checkDrawn()
-    if habitHints then habitHints.find() end
+    if habitHints then habitHints.tick() end
     if editor and not private and not polling and hs.application.get("Emacs") then
         polling=true
         editor({action="activity",passive=true},function(snapshot)

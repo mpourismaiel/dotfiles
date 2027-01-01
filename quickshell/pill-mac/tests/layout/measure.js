@@ -91,5 +91,26 @@ const fits=["tray","menu","launcher"];
     if(Math.abs(at()-from)>2)say("jumped after an Org tick: "+from+" to "+at());
     f.remove();
   }
+  // The habit card says when it is drawn, outlives other alerts and its own time, and tells when it is closed.
+  for(const look of looksList)for(const q of ["habit","habits"]){
+    const f=document.createElement("iframe");
+    f.style="width:400px;height:400px";f.src="alerts.html?alerts="+q+"&look="+look;document.body.append(f);
+    await new Promise(r=>f.onload=r);await f.contentDocument.fonts.ready;count++;
+    const w=f.contentWindow,d=f.contentDocument,card=d.querySelector(".keep"),say=m=>{bad++;console.log("BAD "+look+" card "+q+" "+m)};
+    const sent=a=>(w.sent||[]).filter(m=>m.action===a&&m.value==="habits").length;
+    d.querySelectorAll(".keep :is(strong,p)").forEach(b=>{if(b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1)say("cut off: "+b.textContent)});
+    if(sent("shown")!==1)say("did not say it was shown");
+    if(look===looksList[0]){
+      for(let i=0;i<4;i++)w.eval('addAlert({id:"t'+i+'",title:"Test '+i+'",text:"x"})');
+      card.onmouseleave?.();
+      await new Promise(r=>setTimeout(r,500));
+      if(d.querySelectorAll(".alert").length!==3)say("not three cards: "+d.querySelectorAll(".alert").length);
+      await new Promise(r=>setTimeout(r,20000));
+      if(!card.isConnected||d.querySelectorAll(".alert").length!==1)say("the card must stay and the others leave");
+    }
+    if(q==="habit"){card.querySelector(".shut").click();if(sent("shut")!==1||sent("open"))say("closing it must not open it")}
+    else{card.click();if(sent("open")!==1||sent("shut"))say("a click must open it")}
+    f.remove();
+  }
   console.log("DONE "+count+" bad "+bad);
 })();

@@ -54,6 +54,8 @@ _Avoid_: ribbon, HUD
 
 **Alert stack** — Up to three cards shown together under the Pill.
 
+**Habit card** — The alert for new habit hints. It waits until you are at the Mac and stays until you open or close it.
+
 **App group** — The Inbox card that holds all alerts from one app.
 
 **Chat** — One row in an app group: the alerts with the same title, which is a person, a channel or a group.
@@ -67,6 +69,9 @@ _Avoid_: notification, banner (those are macOS's own)
 **Room** — The floor and name of a meeting room, such as F9.Maple, taken from the end of the event's place.
 
 **Voice note** — Speech turned into text on this Mac and kept as a task, a memo or a note on a meeting.
+
+**Usage day** — The day your use counts for. It runs from 06:00 to 06:00, so work past midnight belongs to the day before.
+_Avoid_: calendar day
 
 **Habit hint** — A habit the Pill suggests after finding it in your usage record. You can rename it, track it as a habit, or dismiss it for good.
 

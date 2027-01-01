@@ -34,7 +34,7 @@ return function(hs,overlay,icon)
     function api.show(item,height)
         overlay.place(height)
         local shown={icon=item.app~="Pill" and icon(item.app) or nil}
-        for _,k in ipairs({"id","app","kind","title","text","button","stay","key","start","lead","tasks","more"}) do shown[k]=item[k] end
+        for _,k in ipairs({"id","app","kind","title","text","button","stay","keep","key","start","lead","tasks","more"}) do shown[k]=item[k] end
         overlay.alert(shown)
     end
     return api

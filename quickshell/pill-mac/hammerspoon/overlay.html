@@ -22,6 +22,7 @@ body{margin:0;overflow:hidden;background:none;user-select:none;cursor:default}
 .alert strong{display:block;font:500 13.5px/1.35 var(--sans)}
 .alert p{margin:0;font:12px/1.4 var(--sans);color:var(--dim)}
 .alert :is(small,strong,p,.task span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alert.keep p{white-space:normal;text-wrap:pretty}
 .side{display:flex;align-items:center;gap:2px;align-self:center}
 button{border:0;cursor:pointer;font:500 12.5px var(--sans);color:inherit;background:none}
 .side .go{padding:8px 15px;color:var(--bg);background:var(--red);border-radius:calc(12px*var(--round))}
@@ -131,7 +132,7 @@ function taskRows(n,a){
 function addAlert(a){
  // The next alert about the same thing takes the place of the last one.
  if(a.key)[...alerts.children].filter(x=>x.dataset.key===a.key).forEach(x=>{clearTimeout(x.timer);clearInterval(x.clock);x.remove()});
- const n=node("div","","alert "+(a.start?"meeting":a.tasks?"tasks":"")),stay=(a.stay||8)*1000;
+ const n=node("div","","alert "+(a.start?"meeting":a.tasks?"tasks":"")+(a.keep?" keep":"")),stay=(a.stay||8)*1000;
  if(a.key)n.dataset.key=a.key;
  if(a.tasks)n.append(taskRows(n,a));
  else{
@@ -148,15 +149,20 @@ function addAlert(a){
  n.onclick=()=>{retire(n);send("open",a.id)};
  const side=node("div","","side"),shut=node("button","×","shut");
  if(a.button){const b=node("button",a.button,"go");b.onclick=e=>{e.stopPropagation();retire(n);send("act",a.id)};side.append(b)}
- shut.title="Close";shut.setAttribute("aria-label","Close");shut.onclick=e=>{e.stopPropagation();retire(n)};
+ shut.title="Close";shut.setAttribute("aria-label","Close");shut.onclick=e=>{e.stopPropagation();retire(n);if(a.keep)send("shut",a.id)};
  side.append(shut);n.append(side);
- // It waits while the pointer is on it.
- n.onmouseenter=()=>clearTimeout(n.timer);
- n.onmouseleave=()=>{clearTimeout(n.timer);n.timer=setTimeout(()=>retire(n),4000)};
  alerts.prepend(n);
- [...alerts.children].filter(x=>!x.classList.contains("going")).slice(3).forEach(retire);
- n.timer=setTimeout(()=>retire(n),stay);
+ // A card that stays is never the one to make room.
+ const live=[...alerts.children].filter(x=>!x.classList.contains("going")),kept=live.filter(x=>x.classList.contains("keep"));
+ live.filter(x=>!kept.includes(x)).slice(Math.max(0,3-kept.length)).forEach(retire);
+ if(!a.keep){
+   // It waits while the pointer is on it.
+   n.onmouseenter=()=>clearTimeout(n.timer);
+   n.onmouseleave=()=>{clearTimeout(n.timer);n.timer=setTimeout(()=>retire(n),4000)};
+   n.timer=setTimeout(()=>retire(n),stay);
+ }
  measure();
+ if(a.keep)send("shown",a.id);
 }
 function clearAll(){for(const n of [...strip.children,...alerts.children]){clearTimeout(n.timer);n.remove()}last=0}
 function setLook(v){

@@ -50,6 +50,8 @@ assert(r.next(base).title=="Next","the one about to start wins")
 assert(r.next(base-600).title=="Now")
 local none,coming=r.next(base+3600);assert(none==nil and coming.title=="Later")
 assert(r.next(base+86400)==nil)
+assert(r.on(base) and not r.on(base-1201) and not r.on(base+2400),"only while a meeting you can join is on")
+r.meetings({meeting("Day",-60,1440,{link="d"}),meeting("No link",-5,30)});assert(not r.on(base),"a whole day is not a call")
 local times={"10:00","9:00","16:00"}
 assert(r.slot(base-3601,times)==nil)
 assert(r.slot(base-60,times)=="2026-12-27 09:00")

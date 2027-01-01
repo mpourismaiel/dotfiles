@@ -1,5 +1,6 @@
 -- One surface under the Pill for the change strip and up to three alerts.
-return function(hs,html,opened)
+-- told hears "shown" once a card that stays is drawn, and "shut" when its × is clicked.
+return function(hs,html,opened,told)
     local api={}
     local wide=400
     local port=hs.webview.usercontent.new("overlay")
@@ -40,7 +41,8 @@ return function(hs,html,opened)
             height=tonumber(m.value) or 0
             if height>0 then view:frame(frame());view:show() else view:hide() end
         elseif m.action=="open" or m.action=="act" then opened(m.value,m.action=="act")
-        elseif m.action=="done" and type(m.value)=="table" then opened(m.value.id,false,tonumber(m.value.index)) end
+        elseif m.action=="done" and type(m.value)=="table" then opened(m.value.id,false,tonumber(m.value.index))
+        elseif (m.action=="shown" or m.action=="shut") and told then told(m.action,m.value) end
     end)
     view:html(html)
     return api
