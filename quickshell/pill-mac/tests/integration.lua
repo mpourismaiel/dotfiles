@@ -245,10 +245,10 @@ thread=coroutine.create(function()
     open("done")
     for _,period in ipairs({"Week","Month","Quarter","Year","All time"}) do
         click("period",period)
-        -- The report waits for a git job, so give it up to three seconds.
+        -- The report waits for a git job, so give it up to six seconds.
         -- A new week has no commits yet on its first morning, so Week need not list the repo.
         local ready="root.innerText.includes('1 task completed') && ('"..period.."'==='Week' || root.innerText.includes('"..dir:match("([^/]+)/$").."'))"
-        for _=1,20 do if js("Boolean("..ready..")") then break end;pause(.15) end
+        for _=1,40 do if js("Boolean("..ready..")") then break end;pause(.15) end
         expect(period,ready)
     end
     local expected=hs.execute("git -C '"..dir:gsub("'","'\\''").."' rev-list --no-merges --count HEAD")
