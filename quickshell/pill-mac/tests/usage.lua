@@ -4,7 +4,7 @@ local clock=os.time({year=2026,month=12,day=28,hour=10,min=0})
 local lastInput,locked,mic,size=clock,false,false,nil
 local front={name="Browser",id="app.browser"}
 local desk="Work"
-local renamed,tickFunction
+local renamed,tickFunction,testing
 local function encode(row)
     local keys={}
     for k in pairs(row) do keys[#keys+1]=k end
@@ -39,7 +39,7 @@ local env=setmetatable({hs=hs,os=setmetatable({time=function(t) if t then return
     rename=function(a,b) renamed={a,b} end},{__index=os})},{__index=_G})
 local path=os.tmpname()
 os.remove(path)
-local usage=assert(loadfile(dir.."../hammerspoon/usage.lua","t",env))()(hs,path,function() return desk end)
+local usage=assert(loadfile(dir.."../hammerspoon/usage.lua","t",env))()(hs,path,function() return desk end,function() return testing end)
 usage.tick() -- the first look, a moment after the start
 local function rows()
     local out,f={},io.open(path,"r")
@@ -141,14 +141,27 @@ usage.action("org",{action="toggle",done=false,name="SECRET-FOUR"})
 r=last();assert(r.action=="org" and r.detail=="done",show(r))
 usage.action("org",{action="toggle",done=true,name="SECRET-FOUR"})
 assert(last().detail=="undone")
-usage.action("quick","volume");assert(last().detail=="volume")
+usage.action("quick","volume",40);assert(last().detail=="volume")
+-- The page asks for these by itself when it opens. That is not someone using a control.
+before=count()
+for _,name in ipairs({"sound","wifi","bluetooth"}) do usage.action("quick",name) end
+usage.action("utility","Devices");usage.action("utility","Activity");usage.action("summary");usage.action("suggestDrawn",{id="x",html="x"});usage.action("shelf",{action="refresh"})
+assert(count()==before,"the page talking to itself was written")
+usage.action("quick","wifi",false);r=last();assert(count()==before+1 and r.detail=="wifi",show(r))
+usage.action("viewed","calendar:persian");r=last();assert(r.action=="viewed" and r.detail=="calendar:persian",show(r))
+usage.action("viewed",("x"):rep(41));assert(last().detail==nil,"a long name")
+usage.action("suggest",{["do"]="try",id="tools:SECRET-FIVE"});assert(last().detail=="try")
 f=io.open(path);text=f:read("a");f:close()
 assert(not text:find("SECRET",1,true),"a title reached the file")
+
+-- While a live test drives the Pill, nothing is written.
+before=count();testing=true;usage.action("look","orbit");usage.page("menu");clock=clock+5;usage.page("idle");testing=false
+assert(count()==before,"a test was taken for use")
 
 -- The summary counts every kind of row, and a full file is set aside, not overwritten.
 local counts=usage.summary()
 assert(counts["app seconds Editor"]==90 and counts["app seconds Browser"]==100 and counts["habit added"]==1 and counts["task add"]==1,"summary")
-size=6000000;usage.action("quick","volume")
+size=6000000;usage.action("quick","volume",1)
 assert(renamed and renamed[1]==path and renamed[2]:find(path..".",1,true)==1 and not renamed[2]:find("%.old$"),"rotation")
 os.remove(path)
 print("PASS usage: apps while in use, idle, lock, call, sleep, habits, tasks without titles, rotation")

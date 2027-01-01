@@ -24,6 +24,7 @@ Scope {
     property bool privateMode: false       // no controls are written and no hints shown
 
     property var hints: []                 // [{id, name, why}]
+    property bool here: false              // someone is there: WebPill.qml may ask about a suggestion
     signal card(var what)                  // {title, text}: show it until it is answered
     signal drop()                          // take it down again
 
@@ -39,8 +40,8 @@ Scope {
 
     function say(line) { if (bridge.running) bridge.write(JSON.stringify(line) + "\n"); }
     function page(name, bar) { say({ page: name, from: bar }); }
-    function action(name, value) {
-        const row = privateMode ? null : Usage.action(name, value);
+    function action(name, value, control) {
+        const row = privateMode ? null : Usage.action(name, value, control);
         if (row) say(row);
     }
     // Tasks and meetings of the web pages: only what was done and how far from its day.
@@ -94,10 +95,11 @@ Scope {
                 if (said.hints) root.hints = said.hints;
                 if (said.card) root.card(said.card);
                 if (said.drop) root.drop();
+                if ("here" in said) root.here = said.here === true;
             }
         }
         stderr: SplitParser { onRead: line => console.info(line) }
-        onExited: if (root.on) again.restart()
+        onExited: { root.here = false; if (root.on) again.restart(); }
     }
     // It ended by itself, and the binding of `running` does not start it again.
     Timer { id: again; interval: 60000; onTriggered: bridge.running = Qt.binding(() => root.on) }

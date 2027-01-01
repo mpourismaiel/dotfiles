@@ -139,7 +139,10 @@ thread=coroutine.create(function()
     end
     click("open","appearance")
     pause(.55)
-    expect("palette layout","root.className==='appearance' && [...root.querySelectorAll('nav [data-action=browse]')].map(b=>b.dataset.value).join()===['All',...lookGroups(),'Colours','Bar'].join() && !!root.querySelector('.looks [aria-pressed=true]')")
+    expect("palette layout","root.className==='appearance' && [...root.querySelectorAll('nav [data-action=browse]')].map(b=>b.dataset.value).join()===['All',...lookGroups(),'Colours','Bar','For you'].join() && !!root.querySelector('.looks [aria-pressed=true]')")
+    click("browse","For you")
+    expect("for you","root.innerText.includes('local.lua') && !root.querySelector('.suggestion,.madeChange')")
+    click("browse","All")
     click("browse","Colours")
     expect("palettes","root.querySelectorAll('.choices button').length===10")
     for _,theme in ipairs({"sky","matcha","tide","berry","lilac","cobalt","ember","auto","own"}) do

@@ -27,11 +27,16 @@ const panes = ["network", "audio", "bluetooth", "battery", "inbox", "clipboard",
 function pane(menu) { return panes[menu] || "other"; }
 
 // These are the page talking to itself, not the person using it.
-const quiet = ["ready", "region", "surface", "hang", "launcherIcons", "weather", "findCity", "forecast", "city", "sync", "calendarView", "connect", "open", "save", "journal"];
+const quiet = ["ready", "region", "surface", "hang", "launcherIcons", "weather", "findCity", "forecast", "city", "sync", "calendarView", "connect", "open", "save", "journal",
+               "summary", "utility", "suggestDrawn"];
 // Only these say more than their name, and only one word out of a fixed few.
-const named = ["look", "theme", "layout", "openBar", "closedBar", "quick", "tool", "native", "settings", "clip", "focusMode", "org", "windowAction"];
-function action(name, value) {
-    if (quiet.includes(name)) return null;
+const named = ["look", "theme", "layout", "openBar", "closedBar", "quick", "tool", "native", "settings", "clip", "focusMode", "org", "windowAction", "suggest"];
+// `control` is what a quick control was told to do. Without it the page only reads a value,
+// as it does for sound, Wi-Fi and Bluetooth each time the Tray opens.
+function action(name, value, control) {
+    if (quiet.includes(name) || name === "quick" && (control === undefined || control === null)) return null;
+    // The view a visit to a page ended in, such as calendar:persian.
+    if (name === "viewed") return /^(calendar|done|inbox):[A-Za-z ]{1,12}$/.test(value) ? { action: name, detail: value } : null;
     const v = value && typeof value === "object" ? value.kind || value.do || value.verb || value.action : value;
     return named.includes(name) && typeof v === "string" && /^\w{1,20}$/.test(v) ? { action: name, detail: v } : { action: name };
 }

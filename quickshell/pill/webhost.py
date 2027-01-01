@@ -5,15 +5,18 @@ WebPill.qml starts this for `run-pill.sh --web` and stays in charge: it owns the
 notifications, the data and every action. This process only draws, opens and closes
 pages, and passes on what was asked. It talks one JSON object per line.
 
-stdin   {"start": {prefs}, "screen": {name,x,y,width,height}}   always first
+stdin   {"start": {prefs}, "screen": {name,x,y,width,height}, "record": folder}   always first
         {"set": {key: value}}      data for the pages, merged with what is there
         {"call": name, "data": x}  one of webui.CALLS
         {"show": page} {"toggle": page}, with "keys": false to leave the keyboard alone
+        {"suggest": {"on", "here", "blocked"}}  the usage record is on, someone is there, no card now
+        {"answer": "shown"|"closed"|"try"|"no"}  what happened to the card of a suggestion
         {"still": true|false}      less motion, also when the desktop has it on
         {"screen": {...}} {"hide": true|false} {"apps": {path: icon}} {"quit": true}
 stdout  {"event": "up", "bar": h} {"event": "page", "page": p, "bottom": y} {"event": "prefs", ...}
         {"event": "action", "action": a, "value": v, "control": c}
         {"event": "used", "action": a, "value": v}  this process did it itself; for the usage record
+        {"event": "ask", "title": t, "why": w} {"event": "asked"}   show the card of a suggestion, take it down
         {"event": "released"}      the keyboard is free again, nobody has it
         {"event": "gone", "why": w}  the page's process stopped; it is loaded again
 exit    0 stdin closed or quit · 3 the page keeps stopping · 4 WebKitGTK is missing
@@ -22,9 +25,12 @@ import base64
 import json
 import os
 import secrets
+import subprocess
 import sys
+import threading
 import time
 
+import suggest
 import webui
 
 try:
@@ -45,6 +51,7 @@ FOLD_MS = 530       # the longest closing animation
 MEMORY_MB = 250     # WebKit starts to free memory from here on
 STUCK_S = 10        # a page that answers nothing for this long is loaded again
 CRASHES, WITHIN_S = 3, 60
+LOOK_S = 15         # seconds between two looks for a suggestion and the part of the day
 NO_PIN = ("original", "fan")
 MAX_LINE = 32 << 20
 KEPT = {"save": "entries", "journal": "journal"}  # what a page changes itself, by action
@@ -100,6 +107,8 @@ class Host:
         prefs = start.get("start") or {}
         self.picked, self.pinned = webui.Picked(self.ui, prefs), prefs.get("pinned") is True
         self.pictures, self.apps, self.state = Pictures(), {}, {}
+        self.folder = start.get("record")
+        self.suggest = suggest.Suggest(self, prefs.get("suggest"))
         self.page, self.ready, self.hidden, self.inside = "idle", False, False, False
         self.hovering = self.stay = self.stilled = False
         self.pointer = self.rested = self.bridge = None  # where it is, where it lies still, the gap it lies in
@@ -111,6 +120,7 @@ class Host:
         self.win.show_all()
         self.region([])
         self.load()
+        GLib.timeout_add_seconds(LOOK_S, self.look)
 
     # ---- the window ----
     def window(self):
@@ -381,7 +391,7 @@ class Host:
         self.call("update", {
             **s, "edits": self.edits, "page": self.page, "width": g["width"], "height": g["height"], "layout": g["mode"], "bar": bar,
             "dock": g.get("dock"), "panel": g.get("panel"), "look": p.look, "theme": p.theme, "openBar": p.open,
-            "closedBar": p.closed, "pinned": self.pinned,
+            "closedBar": p.closed, "pinned": self.pinned, "suggest": self.suggest.page(s.get("private") is True),
             "icons": [self.pictures.get(n) for n in s.get("icons") or []],
             "extras": [{**e, "icon": self.pictures.get(e.get("icon"))} for e in s.get("extras") or []],
             "alertIcons": {k: self.pictures.get(n) for k, n in (s.get("alertIcons") or {}).items()}})
@@ -427,6 +437,12 @@ class Host:
             say("used", action="pin", value=None)
         elif action == "launcherIcons":
             self.call("launcherArt", {p: self.pictures.get(self.apps[p]) for p in value if p in self.apps})
+        elif action == "suggest":
+            if not self.state.get("private"):
+                self.suggest.act(value["do"], value.get("id"))
+                say("used", action=action, value=value)
+        elif action == "viewed":
+            say("used", action=action, value=value)
         elif action == "used":
             say("used", action="tool", value=value)
         elif self.picked.act(action, value):
@@ -436,8 +452,46 @@ class Host:
             say("action", action=action, value=value, control=control)
 
     def prefs(self):
-        say("prefs", **self.picked.saved(), pinned=self.pinned)
-        self.show(self.page)
+        self.changed(True)
+
+    # ---- suggestions, see suggest.py ----
+    def look(self):
+        if self.ready:
+            self.suggest.tick()
+        return True
+
+    def has(self):
+        """What the finder compares the record with. One side has nothing left of the middle."""
+        bars = {name: bar.get("name", name) for name, bar in self.ui.bars.items()}
+        return {"tiles": webui.HOST["tiles"], "hide": self.state.get("hide"), "dock": self.picked.open not in ("original", "side"),
+                "look": self.picked.look, "bar": self.picked.open, "looks": self.ui.look_names, "bars": bars}
+
+    def find(self, state, done):
+        """In a thread: the record can hold weeks, and the bar must not wait for it."""
+        if not isinstance(self.folder, str):
+            return
+
+        def run():
+            rows = None
+            try:
+                found = subprocess.run([sys.executable, "-I", "-B", os.path.join(webui.DIR, "suggestions.py"), "--folder", self.folder],
+                                       input=json.dumps(state), capture_output=True, text=True, timeout=60)
+                rows = json.loads(found.stdout) if found.returncode == 0 else None
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                print(f"webhost: no search today: {type(error).__name__}", file=sys.stderr)
+            GLib.idle_add(lambda: done(rows) and False)
+        threading.Thread(target=run, daemon=True).start()
+
+    def ask(self, title, why):
+        say("ask", title=title, why=why)
+
+    def unask(self):
+        say("asked")
+
+    def changed(self, keys=None):
+        """Save and draw again. A change that no click on the page made leaves the keyboard alone."""
+        say("prefs", **self.picked.saved(), pinned=self.pinned, suggest=self.suggest.kept)
+        self.show(self.page, self.win.is_active() if keys is None else keys)
 
     # ---- pointer and keyboard ----
     def enter(self, _, event):
@@ -501,6 +555,11 @@ class Host:
             if said["call"] == "historyRows":
                 data = {**data, "rows": [{**r, "image": self.pictures.get(r["image"], 640, 360)} if r.get("image") else r for r in data["rows"]]}
             self.call(said["call"], data)
+        if isinstance(said.get("suggest"), dict):
+            self.suggest.hear(said["suggest"])
+            self.refresh()
+        if said.get("answer") in ("shown", "closed", "try", "no"):
+            self.suggest.act(said["answer"])
         if isinstance(said.get("still"), bool):
             self.still(said["still"])
         if "hide" in said:

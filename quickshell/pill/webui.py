@@ -48,7 +48,8 @@ class Ui:
         self.object_looks = json.loads(re.search(r"\nconst objectLooks=(\{[^}]*\})", themes)[1])
         self.worlds = set(json.loads(re.search(r"\nconst worldLooks=(\[.*?\])", themes)[1]))
         self.stage = int(re.search(r"\nconst stageHeight=(\d+)", themes)[1])
-        self.looks = set(re.findall(r"^  (\w+):\[", re.search(r"\nconst looks = \{([\s\S]*?)\n\}", themes)[1], re.M))
+        self.look_names = dict(re.findall(r'^  (\w+):\["([^"]+)"', re.search(r"\nconst looks = \{([\s\S]*?)\n\}", themes)[1], re.M))
+        self.looks = set(self.look_names)
         self.themes = {"own", "auto", "sky"} | set(re.findall(r"^  (\w+): \[", re.search(r"const palettes = \{([\s\S]*?)\n\}", themes)[1], re.M))
 
     def read(self, name):
@@ -242,7 +243,8 @@ ACTIONS = {
     # for webhost.py itself
     "ready": nothing, "region": many(many(number(-10000, 20000), 4, 4), 12), "hang": fields({"h": number(0, 200)}), "surface": nothing, "used": text(20),
     "open": text(20), "look": text(20), "layout": text(20), "openBar": text(20), "closedBar": text(20), "theme": text(20), "pin": nothing,
-    "launcherIcons": many(text(300), 100),
+    "launcherIcons": many(text(300), 100), "viewed": text(40),
+    "suggest": fields({"do": one_of("on", "off", "try", "no", "undo")}, {"id": text(80)}),
     # for Quickshell
     "native": one_of(*sorted(NATIVE)), "spotlight": nothing, "capture": nothing, "presentation": nothing, "accounts": nothing,
     "weather": text(80), "findCity": text(60), "city": either(number(1, 6), lambda v: int(v) if v in list("123456") else None, one_of("auto")), "forecast": nothing,
@@ -288,4 +290,4 @@ def allowed(message):
 
 # The functions of the page that Quickshell may call, each with one JSON value.
 CALLS = {"accountUpdate", "orgUpdate", "quickStatus", "utilityUpdate", "netUpdate", "report", "pullReport", "historyRows", "launcherApps", "launcherArt", "launcherSaved",
-         "weatherUpdate", "weatherChoices", "paintBattery", "updateAlerts", "focusTick", "openTool"}
+         "weatherUpdate", "weatherChoices", "paintBattery", "updateAlerts", "focusTick", "openTool", "openShelf"}

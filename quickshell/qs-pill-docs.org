@@ -1159,6 +1159,38 @@ Code: [[file:pill/UsageState.qml][=pill/UsageState.qml=]] ·
 [[file:pill/HabitHints.qml][=pill/HabitHints.qml=]] ·
 [[file:pill-ui/usage_report.py][=pill-ui/usage_report.py=]]
 
+** suggest.py + pill-ui/suggestions.py + pill-ui/suggest.js
+*** Description
+Changes to the web pill that fit how it is used: the order of Tools and of the bar, the view
+a page opens with, a theme or bar for a part of the day. Only with =--web= and the usage
+record on. The native bar does not read the accepted changes.
+
+*Who does what.* =suggestions.py= reads the record and returns a list, the most certain
+first. =suggest.py= decides when to ask and keeps the answers. It runs in =webhost.py=,
+because that process knows the theme, the bars and the pages. The search runs in a thread
+with its own Python, so the bar never waits for a long record. =usagebridge.py= only adds
+={"here": bool}=: someone is there and no habit card is up. =WebPill.qml= passes that on with
+=cardsWait=, shows the card through =postLocal= and sends the answer back. While that card is
+up =usageState.blocked= is true, so the habit card waits for it.
+
+*Why steps and not an order.* An accepted change is kept as "Clipboard before Calendar".
+The order is worked out from the default each time. A tile that is gone is skipped, a new
+one shows in its own place, and any step can be undone without touching the others.
+
+*Why it doesn't flip.* Four days at least, half of the days with use, one and a half times
+and four more uses than what is passed, and ten uses at most count on one day. Each id is
+suggested once: accepted, refused or undone, it is never found again.
+
+*Part of the day.* =Suggest.part= changes the theme once when a part begins, and keeps what
+was there before. When the part ends it goes back only where nobody picked something else.
+
+The same rules in Lua are in =pill-mac/hammerspoon/suggest.lua=. Change both.
+*** Code
+Code: [[file:pill/suggest.py][=pill/suggest.py=]] ·
+[[file:pill-ui/suggestions.py][=pill-ui/suggestions.py=]] ·
+[[file:pill-ui/suggest.js][=pill-ui/suggest.js=]] ·
+[[file:tests/test_suggest.py][=tests/test_suggest.py=]]
+
 ** UpdatesMenu.qml + UpdateState.qml + UpdateLip.qml + updatebridge.py + updatehelper.py
 
 [[file:pill/UpdatesMenu.qml][=pill/UpdatesMenu.qml=]],

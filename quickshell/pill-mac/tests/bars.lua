@@ -50,4 +50,9 @@ for _,bad in ipairs({{"openBar","stub"},{"openBar","gone"},{"closedBar","gone"},
     picked=start()
     assert(picked.act(bad[1],bad[2])==false and picked.open=="capsules" and picked.closed=="island" and picked.look=="orbit",bad[1].." "..bad[2].." is refused")
 end
+-- Back to what was saved before. What is not named, or is gone, stays.
+picked=start();picked.act("look","ink");picked.put({look="orbit",before=false,open="capsules",closed="island"})
+assert(picked.look=="orbit" and picked.before==nil and picked.open=="capsules" and picked.closed=="island","put")
+picked.put({});picked.put({open="gone",closed="gone"});assert(picked.look=="orbit" and picked.open=="capsules" and picked.closed=="island","put nothing")
+picked.put({closed="line"});assert(picked.open=="capsules" and picked.closed=="line","put one")
 print("PASS theme and bar rules")

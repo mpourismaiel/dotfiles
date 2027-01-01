@@ -4,20 +4,23 @@
 -- meeting title, or amount. Off unless local.lua turns it on.
 -- Every row is one JSON line. "at" is the second it ended. A row is one of:
 --   {page=,seconds=,by=}          time on a Pill page
---   {action=,detail=}              a control used
+--   {action=,detail=}              a control used. "viewed" is the view a visit to Calendar,
+--                                  Done or Inbox ended in, such as calendar:persian
 --   {app=,seconds=,space=}         an app in front while the Mac was in use, and the
 --                                  workspace of the desktop it was on
 --   {habit=,day=,state=}           0 none, 1 done, 2 missed, 3 frozen; or added, removed
 --   {task=,kind=,due=}             add, done, undone or remove. due is the days from
 --                                  today to the task's day, negative when it is past
-return function(hs,path,space)
+-- paused: true while a live test drives the Pill, so a test is never taken for use.
+return function(hs,path,space,paused)
     local api={}
-    local named={look=true,theme=true,layout=true,closedBar=true,quick=true,tool=true,alert=true,clip=true,join=true,key=true,focusMode=true,org=true}
+    local named={look=true,theme=true,layout=true,closedBar=true,quick=true,tool=true,alert=true,clip=true,join=true,key=true,focusMode=true,org=true,viewed=true,suggest=true}
     -- These are the page talking to itself, not the person using it.
-    local quiet={ready=true,surface=true,launcherIcons=true,weather=true,sync=true,connect=true,open=true,meetings=true,hang=true,hangMove=true,journal=true}
+    local quiet={ready=true,surface=true,launcherIcons=true,weather=true,sync=true,connect=true,open=true,meetings=true,hang=true,hangMove=true,journal=true,summary=true,suggestDrawn=true}
     local AWAY,PIECE,SHORTEST,STEP=300,300,2,15
     local opened
     local function write(row)
+        if paused and paused() then return end
         row.at=row.at or os.time()
         local size=hs.fs.attributes(path,"size")
         -- A full file is set aside under its date. Nothing is ever overwritten.
@@ -32,13 +35,19 @@ return function(hs,path,space)
         end
         if not opened or opened.name~=name then opened={name=name,at=os.time(),how=how} end
     end
-    function api.action(name,detail)
-        if quiet[name] then return end
+    -- asked: what a quick control was told to do. Without it the page only reads a value, as
+    -- it does for sound, Wi-Fi and Bluetooth each time the Tray opens.
+    local function reads(name,detail,asked)
+        return quiet[name] or name=="quick" and asked==nil or name=="utility" and (detail=="Devices" or detail=="Activity")
+            or name=="shelf" and type(detail)=="table" and detail.action=="refresh"
+    end
+    function api.action(name,detail,asked)
+        if reads(name,detail,asked) then return end
         if name=="org" and type(detail)=="table" then
             -- The page sends the state before the click, so a ticked task is now undone.
             detail=detail.action=="toggle" and (detail.done and "undone" or "done") or detail.action
         elseif type(detail)=="table" then detail=detail.kind or detail["do"] end
-        write({action=name,detail=named[name] and type(detail)=="string" and #detail<=20 and detail or nil})
+        write({action=name,detail=named[name] and type(detail)=="string" and #detail<=(name=="viewed" and 40 or 20) and detail or nil})
     end
 
     -- Apps. The app in front counts while the Mac is in use. It stops at a lock, after

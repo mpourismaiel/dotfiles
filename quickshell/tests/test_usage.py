@@ -163,6 +163,12 @@ class Pill(Base):
         self.assertEqual([{k: v for k, v in r.items() if k != "at"} for r in self.rows("action") + self.rows("task")],
                          [{"action": "quick", "detail": "sound"}, {"action": "launchPath"}, {"task": "done", "kind": "task", "due": -2}, {"task": "add", "kind": "finance"}])
 
+    def test_views(self):
+        self.hear(action="viewed", detail="calendar:persian")
+        self.hear(action="viewed", detail="calendar:gregorian-and-more")
+        self.hear(action="tool", detail="a word that is too long")
+        self.assertEqual([r.get("detail") for r in self.rows("action")], ["calendar:persian", "calendar:gregorian-and-more", None])
+
     def test_nothing_else_is_written(self):
         """A mistake in the shell may send more. It is left out, whatever it is."""
         for said in [{"action": "quick", "detail": "https://SECRET"}, {"action": "quick", "detail": "SECRET " * 9}, {"action": "quick", "detail": {"title": "SECRET"}},
@@ -235,6 +241,21 @@ class Card(Base):
         self.assertEqual((self.b.habits.kept["card"], self.b.habits.kept["said"]), ({}, []), "nothing shown, nothing marked")
         self.assertEqual(self.card("Stop by midnight")["text"], "why late")
 
+    def test_tells_when_a_suggestion_may_ask(self):
+        """It waits for the same things as a habit, and for a habit card."""
+        told = lambda: [s["here"] for s in self.said if "here" in s][-1:]  # noqa: E731
+        self.assertEqual(told(), [True])
+        for state in ({"mic": True}, {"idle": True}, {"away": True}):
+            self.hear(**state)
+            self.assertEqual(told(), [False], state)
+            self.hear(**{k: False for k in state})
+            self.assertEqual(told(), [True])
+        self.go(30)
+        self.assertEqual(told(), [False], "a habit card is up")
+        self.hear(shown=True)
+        self.hear(answered=True)
+        self.assertEqual(told(), [True])
+
     def test_waits_until_the_habits_are_known(self):
         self.start()
         self.hear(blocked=False, away=False)
@@ -278,7 +299,7 @@ class Card(Base):
     def test_private_mode_takes_it_down_and_it_returns(self):
         self.card("Stop by midnight")
         self.hear(blocked=True)
-        self.assertEqual(self.said, [{"drop": True}])
+        self.assertIn({"drop": True}, self.said)
         self.quiet("hidden")
         self.hear(blocked=False)
         self.card("Stop by midnight")
@@ -298,7 +319,7 @@ class Card(Base):
         self.card("Stop by midnight")
         self.hear(dismiss="late")
         self.assertIn({"drop": True}, self.said)
-        self.assertEqual(self.said[-1], {"hints": []})
+        self.assertIn({"hints": []}, self.said)
         self.said.clear()
         self.start()
         self.free()

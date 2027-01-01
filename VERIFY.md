@@ -122,6 +122,18 @@ KDE: the record, the finder and the card's rules passed offline with a pretend c
 - [ ] **Mac: report (Amir)** — in `quickshell/pill-mac` run `python3 ../pill-ui/usage_report.py 7`. Late nights count for the day before.
 - [ ] **Bar drawings (owner and Amir)** — open Appearance in the web pill or on the Mac and scroll through the bars. Each small picture has its shape at once, without a jump.
 
+## Changes that fit how you work (web pill + Mac)
+
+Tested offline and in headless Chrome with made-up data. The KDE side never ran: not the QML, not `webhost.py` with GTK. Before you start: `quickshell/pill/check.sh`, `python3 quickshell/tests/test_suggest.py`.
+
+- [ ] **Nothing new without the record (owner)** — after `pill/deploy.sh`, start `run-pill.sh --web` with "Find habits" off. Tools, the bar and the calendar are as before. Tools → Appearance → For you says how to turn the record on. Start the pill without `--web`: nothing changed there.
+- [ ] **The card (owner)** — turn the record on. Quit the pill. In `web.json` in the shell's state folder put this in `prefs`: `"suggest": {"found": {"day": "<today>", "list": [{"id": "tools:Clipboard", "kind": "tools", "name": "Clipboard", "before": "Calendar", "title": "Clipboard first in Tools", "why": "A test"}]}}`. Start with Do Not Disturb on: no card. Turn it off: within half a minute the card comes and stays. Share the screen: it goes. Stop: it returns. Press Try it: Clipboard is the first tool. In For you press Undo: it is back in its place. Restart: the same.
+- [ ] **A click on the card (owner)** — put the test back with another `id`. Click the card, not a button: For you opens with a small picture of now and after, and the keyboard works there.
+- [ ] **Part of the day (owner)** — put `"made": [{"id": "look:evening:orbit", "kind": "look", "part": "evening", "value": "orbit", "title": "Orbit in the evening", "why": "A test"}]` in the same `suggest`. Start before 18:00: nothing. At 18:00 the theme changes without taking the keyboard from the window you type in. Pick another theme: it stays.
+- [ ] **The record (owner)** — open the Tray three times, then look at the end of `usage.jsonl`: no `quick` or `utility` rows from that alone. Change the volume there: one row. Open Calendar, switch to Persian, close it: a `viewed` row with `calendar:persian`.
+- [ ] **Mac: suggestion card (Amir)** — pull, reload Hammerspoon, then `hs -c "pill.findSuggestions()"`. If something fits, a card comes within half a minute, once a day at most. Try it, look at the page it names, then Undo in Appearance → For you.
+- [ ] **Mac: shortcuts (Amir)** — after a button of the bar moved: the letters and shortcuts still open the same pages, with every bar.
+
 ## mpv
 
 - [ ] **mpv rework (2026-10-13)** — launch bare `mpv`: a Library window of `~/Videos` should appear (sections per folder, thumbnails fill in via ffmpeg into `~/.cache/mpv/shelf`). Click a card → plays; Tab / middle-click / uosc "Library" button reopens it over the video (Resume/Close buttons); library returns at playlist end. Top-left ☰ Actions (F1) → cascading dropdown of every input.conf action with hotkeys, items run on click; window controls at top-right (uosc top bar disabled). Single click on video = pause (drag/double-click ignored), double-click = fullscreen, right-click = uosc menu (same sections). Check Wayland HiDPI scale (cards + thumbs regenerate per pixel size), that uosc's controls hide while the library is open and come back after, and that history/bookmark keys (h/r/b/ctrl+b) still work since input.conf no longer rebinds them. Extra dirs: `dirs=` in `script-opts/shelf.conf`.

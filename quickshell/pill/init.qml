@@ -181,8 +181,12 @@ ShellRoot {
             usage: usageState
             sharing: root.screenRecording
             camera: root.cameraInUse
+            waits: root.cardsWait
         }
     }
+    // A habit card and the card of a suggestion stay away now.
+    readonly property bool cardsWait: finance.privacy || notifs.dnd || root.privacyActive || root.activeFullscreen || root.voiceActive
+        || capture.editing || capture.mode === "recording" || Usage.meetingOn(calEvents.events, sysclock.date.getTime())
 
     function volumeStep(sign) {
         const audio = Pipewire.defaultAudioSink?.audio;
@@ -399,8 +403,7 @@ ShellRoot {
             const g = root.activeWindow === "" ? null : root.appGroups.find(g => g.wins.some(w => w.uuid === root.activeWindow));
             return g ? Usage.appName(g.entry ? g.entry.name : "", g.wins[0].cls) : "";
         }
-        blocked: finance.privacy || notifs.dnd || root.privacyActive || root.activeFullscreen || root.voiceActive
-            || capture.editing || capture.mode === "recording" || Usage.meetingOn(calEvents.events, sysclock.date.getTime())
+        blocked: root.cardsWait || (root.web ? root.web.asking : false) // one of these cards at a time
         // One card in the pill's own deck. It stays until someone opens or closes it.
         onCard: c => notifs.postLocal({
             appName: "Habits", appIcon: "view-calendar-tasks", tag: "habits", keep: true, summary: c.title, body: c.text,

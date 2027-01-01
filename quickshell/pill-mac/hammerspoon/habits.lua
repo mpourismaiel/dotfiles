@@ -58,6 +58,7 @@ return function(hs,root,notify,names,is)
         end
         return true
     end
+    api.here=here
     local offered
     -- The card's page says when it is drawn. Only then does it count as shown.
     function api.shown()

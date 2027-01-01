@@ -142,12 +142,13 @@ function lookTile(id){
 // One tap on a theme changes its pages, and for an object theme the bar too.
 function appearance(){
   const groups=lookGroups(), inGroup=g=>Object.keys(looks).filter(id=>looks[id][2]===g);
-  if(!["All","Colours","Bar",...groups].includes(lookShelf))lookShelf="All";
+  if(!["All","Colours","Bar","For you",...groups].includes(lookShelf))lookShelf="All";
   const tab=(id,label,count)=>btn("<span>"+label+"</span>"+(count?"<em>"+count+"</em>":""),"browse",id,lookShelf===id?"active":"");
-  const settings='<hr>'+tab("Colours","Colours")+tab("Bar","Bar");
+  const settings='<hr>'+tab("Colours","Colours")+tab("Bar","Bar")+tab("For you","For you",data.suggest?.next&&!data.private?1:"");
   const nav='<nav>'+tab("All","All themes",Object.keys(looks).length)+groups.map(g=>tab(g,g,inGroup(g).length)).join("")+settings+'</nav>';
   if(lookShelf==="Colours")return nav+'<div class="shelf"><h4>Colours</h4>'+colourChoices()+'</div>';
   if(lookShelf==="Bar")return nav+barChoices();
+  if(lookShelf==="For you")return nav+suggestPage();
   const shown=groups.filter(g=>lookShelf==="All"||lookShelf===g), [name,,,,,riddle]=looks[look], does=lookWords(look);
   const lists=shown.map(g=>'<h4>'+g+(g===groups[0]?" · the bar changes too":"")+'</h4><div class="looks">'+inGroup(g).map(lookTile).join("")+'</div>').join("");
   // Satellites is a bar, so it goes with every theme. One tap picks it, from the first page.

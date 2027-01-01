@@ -56,6 +56,13 @@ _Avoid_: ribbon, HUD
 
 **Habit card** — The alert for new habit hints. It waits until you are at the Mac and stays until you open or close it.
 
+**Suggestion** — A change to the Pill itself that fits how you use it, such as a tool that could come first. Nothing changes before you accept it.
+_Avoid_: recommendation, tip
+
+**Suggestion card** — The alert that asks about one suggestion, with a small picture of now and after, and Try it or No. One a day at most.
+
+**For you** — The list in Appearance with the suggestion that waits, and every change you accepted with its Undo.
+
 **App group** — The Inbox card that holds all alerts from one app.
 
 **Chat** — One row in an app group: the alerts with the same title, which is a person, a channel or a group.
@@ -75,7 +82,7 @@ _Avoid_: calendar day
 
 **Habit hint** — A habit the Pill suggests after finding it in your usage record. You can rename it, track it as a habit, or dismiss it for good.
 
-**Usage record** — The local file of what you used: Pill pages, apps and their time, habit ticks and task changes. It never holds titles or text, and never leaves the Mac.
+**Usage record** — The local file of what you used: Pill pages and the view you left them in, apps and their time, habit ticks and task changes. It never holds titles or text, and never leaves the Mac.
 
 **Carried task** — An unfinished task from an earlier day. It stays on today, marked with the day it was for, until it is ticked. Its own date does not change.
 _Avoid_: overdue, rolled over

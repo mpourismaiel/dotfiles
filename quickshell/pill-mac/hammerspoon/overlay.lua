@@ -1,5 +1,6 @@
 -- One surface under the Pill for the change strip and up to three alerts.
--- told hears "shown" once a card that stays is drawn, and "shut" when its × is clicked.
+-- told hears "shown" once a card that stays is drawn, "shut" when its × is clicked and
+-- "no" when its second button is.
 return function(hs,html,opened,told)
     local api={}
     local wide=400
@@ -25,6 +26,7 @@ return function(hs,html,opened,told)
         if height>0 then view:frame(frame()) end
     end
     function api.alert(item) call("addAlert",item) end
+    function api.drop(key) call("dropAlert",key) end
     function api.change(item) call("addChange",item) end
     function api.look(value) look=value;call("setLook",value) end
     function api.close() height=0;view:hide();call("clearAll",true) end
@@ -42,7 +44,7 @@ return function(hs,html,opened,told)
             if height>0 then view:frame(frame());view:show() else view:hide() end
         elseif m.action=="open" or m.action=="act" then opened(m.value,m.action=="act")
         elseif m.action=="done" and type(m.value)=="table" then opened(m.value.id,false,tonumber(m.value.index))
-        elseif (m.action=="shown" or m.action=="shut") and told then told(m.action,m.value) end
+        elseif (m.action=="shown" or m.action=="shut" or m.action=="no") and told then told(m.action,m.value) end
     end)
     view:html(html)
     return api

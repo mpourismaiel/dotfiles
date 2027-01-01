@@ -26,6 +26,7 @@ stdin   {"app": name or ""} {"idle": bool}   nothing touched for AWAY seconds
         {"names": [habits that exist]} {"blocked": bool}   private, quiet, a meeting, …
         {"shown": true} {"answered": true} {"dismiss": id}
 stdout  {"hints": [{id, name, why}]} {"card": {title, text}} {"drop": true}
+        {"here": bool}   someone is there and no habit card is up, so a suggestion may ask
 exit    0 when stdin closes or on SIGTERM. What was open is written first.
 """
 import datetime
@@ -142,7 +143,7 @@ class Record:
 
     def action(self, name, detail=None):
         if word(name):
-            detail = word(detail)
+            detail = word(detail, 40 if name == "viewed" else 20)
             self.write(action=name, **({"detail": detail} if detail else {}))
 
     def task(self, verb, kind, due):
@@ -262,6 +263,7 @@ class Bridge:
     def __init__(self, folder, say, clock=time.time, find=None):
         self.record = Record(folder, clock)
         self.habits = Habits(folder, self.record, say, find, clock)
+        self.say, self.here = say, False
 
     def hear(self, said):
         r, h = self.record, self.habits
@@ -292,10 +294,19 @@ class Bridge:
         if "dismiss" in said:
             h.dismiss(said["dismiss"])
             h.tell()
+        self.look()
+
+    def look(self):
+        r, h = self.record, self.habits
+        here = not (h.away or r.locked or r.idle or r.mic or h.up or h.offered)
+        if here != self.here:
+            self.here = here
+            self.say({"here": here})
 
     def tick(self):
         self.record.tick()
         self.habits.tick()
+        self.look()
 
 
 class Lock:

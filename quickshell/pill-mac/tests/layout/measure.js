@@ -3,7 +3,8 @@
 const pages=["idle","home","launcher","launcher&q=calen","launcher&q=12*(3%2B4)","clock","tray","menu","appearance","inbox","windows",
   "weather","agenda","emoji","done","finance","calendar","clipboard","tools&tool=Habits","tools&tool=Games","tools&tool=Clocks",
   "tray&net=wifi&ask=1","tray&net=bluetooth","tray&net=bluetooth&deny=1","tools&tool=Capture","tools&tool=Capture&rec=1","tools&tool=Voice","idle&rec=1","tools&tool=Devices","home&bar=original","idle&bar=original","home&short=1",
-  ...["satellites","island","line","side","beads","fan"].flatMap(b=>["idle","home","tray"].map(p=>p+"&bar="+b)),...["sword","lightblade","racer","koobideh","slinger","ink","blackhole","blast","katana","nichirin"].flatMap(b=>["idle","home","tray","home&short=1"].map(p=>p+"&bar="+b)),"home&bar=line&short=1","home&bar=side&short=1","home&bar=satellites&short=1"];
+  ...["satellites","island","line","side","beads","fan"].flatMap(b=>["idle","home","tray"].map(p=>p+"&bar="+b)),...["sword","lightblade","racer","koobideh","slinger","ink","blackhole","blast","katana","nichirin"].flatMap(b=>["idle","home","tray","home&short=1"].map(p=>p+"&bar="+b)),"appearance&shelf=For you&suggest=tools&made=dock,view,look,bar","appearance&shelf=For you&off=1","appearance&shelf=For you&suggest=bar",
+  "home&made=dock","tray&made=dock&bar=side","home&made=dock&bar=fan","home&made=dock&bar=satellites","tray&made=dock&bar=ink","menu&made=tools","home&bar=line&short=1","home&bar=side&short=1","home&bar=satellites&short=1"];
 const fits=["tray","menu","launcher"];
 (async()=>{
   let bad=0,count=0;
@@ -55,7 +56,7 @@ const fits=["tray","menu","launcher"];
     f.remove();
   }
   // What is selected must be readable, in every Theme and in the Living sky by day.
-  for(const page of ["tray&net=wifi&ask=1","tray&net=bluetooth&deny=1","tools&tool=Capture","tools&tool=Voice","tools&tool=Devices","tools&tool=Habits","inbox","tray","appearance","done","finance","agenda","calendar","clipboard","emoji","windows"]){
+  for(const page of ["tray&net=wifi&ask=1","tray&net=bluetooth&deny=1","tools&tool=Capture","tools&tool=Voice","tools&tool=Devices","tools&tool=Habits","inbox","tray","appearance","appearance&shelf=For you&suggest=tools&made=dock","done","finance","agenda","calendar","clipboard","emoji","windows"]){
     const f=document.createElement("iframe");
     f.style="width:1000px;height:700px";f.src="pill.html?page="+page;document.body.append(f);
     await new Promise(r=>f.onload=r);const d=f.contentDocument,run=code=>f.contentWindow.eval(code);
@@ -110,6 +111,36 @@ const fits=["tray","menu","launcher"];
     }
     if(q==="habit"){card.querySelector(".shut").click();if(sent("shut")!==1||sent("open"))say("closing it must not open it")}
     else{card.click();if(sent("open")!==1||sent("shut"))say("a click must open it")}
+    f.remove();
+  }
+  // A suggestion: both answers show, nothing is cut, it stays, and each click says one thing.
+  for(const look of looksList)for(const [i,q] of ["tools","dock","view","done","look","bar","inbox"].entries()){
+    const f=document.createElement("iframe");
+    f.style="width:400px;height:400px";f.src="alerts.html?alerts=1&suggest="+q+"&look="+look;document.body.append(f);
+    await new Promise(r=>f.onload=r);await f.contentDocument.fonts.ready;count++;
+    const w=f.contentWindow,d=f.contentDocument,say=m=>{bad++;console.log("BAD "+look+" suggestion "+q+" "+m)};
+    for(let n=0;n<100&&!d.querySelector(".asks");n++)await new Promise(r=>setTimeout(r,50));
+    const card=d.querySelector(".asks");if(!card){say("no card");f.remove();continue}
+    const box=card.getBoundingClientRect(),sent=()=>(w.sent||[]).filter(m=>m.value==="suggest").map(m=>m.action).join();
+    card.querySelectorAll(".mock,.mockSide,.mockBar,button").forEach(b=>{const r=b.getBoundingClientRect();if(r.left<box.left-1||r.right>box.right+1||r.bottom>box.bottom+1)say("outside: "+b.className)});
+    card.querySelectorAll(":is(strong,p,.mockName,.mockBar,.mockChips,.mockMonth,.mockShape)").forEach(b=>{if(b.scrollWidth>b.clientWidth+1)say("cut off: "+b.className+b.textContent)});
+    if([...card.querySelectorAll("button")].map(b=>b.textContent).join()!=="No,Try it"||card.querySelector(".shut"))say("its answers");
+    if(sent()!=="shown")say("said "+sent());
+    [card.querySelector(".no"),card.querySelector(".go"),card][i%3].click();
+    if(sent()!=="shown,"+["no","act","open"][i%3])say("a click said "+sent());
+    f.remove();
+  }
+  // Accepting one while the page is open moves the keys at once, and they still work.
+  {
+    const f=document.createElement("iframe");f.style="width:1000px;height:700px";f.src="pill.html?page=menu";document.body.append(f);
+    await new Promise(r=>f.onload=r);const run=code=>f.contentWindow.eval(code);count++;
+    const first=()=>run('[root.querySelector(".menuGrid button").textContent,dock.querySelectorAll("[data-action=dock]")[3].dataset.value].join()');
+    const say=m=>{bad++;console.log("BAD accepted: "+m)};
+    if(first()!=="Calendar,inbox")say("before "+first());
+    run('update({...data,suggest:{on:true,record:true,next:null,changes:[SUGGEST.tools,SUGGEST.dock]}})');
+    if(first()!=="Clipboard,tray")say("after "+first());
+    run('update({...data,suggest:{on:true,record:true,next:null,changes:[]}})');
+    if(first()!=="Calendar,inbox")say("undone "+first());
     f.remove();
   }
   console.log("DONE "+count+" bad "+bad);

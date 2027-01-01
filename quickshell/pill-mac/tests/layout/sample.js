@@ -3,6 +3,15 @@
 // SIZES comes from ui.json. Query: ?look= &page= &layout= &tool= &q= &short= &shelf=
 // &high=32 sets the height of the menu bar, &battery=10 the charge and &alerts=0 how many alerts there are.
 // &hour=19 sets the clock (build.js). &play=0.4 freezes the easter egg at 40 percent.
+// &suggest=tools shows that kind of suggestion, and &made=tools,dock what was accepted before.
+const SUGGEST={
+ tools:{id:"tools:Clipboard",kind:"tools",name:"Clipboard",before:"Calendar",title:"Clipboard first in Tools",why:"You open Clipboard most, so it could come first. You used it on 6 of 9 days."},
+ dock:{id:"dock:tray",kind:"dock",name:"tray",before:"inbox",title:"Tray closer to the middle",why:"You open Tray more than what is beside it on the bar, on 7 of 9 days."},
+ view:{id:"view:calendar:persian",kind:"view",page:"calendar",value:"persian",title:"Calendar opens in the Persian view",why:"You leave Calendar in this view almost every time, on 6 of 9 days."},
+ done:{id:"view:done:Month",kind:"view",page:"done",value:"Month",title:"Done opens on Month",why:"You leave Done in this view almost every time, on 5 of 9 days."},
+ look:{id:"look:evening:orbit",kind:"look",part:"evening",value:"orbit",title:"Orbit in the evening",why:"You picked it after 18:00 on 5 of 9 days. It could come by itself, and go again at 06:00."},
+ bar:{id:"bar:evening:line",kind:"bar",part:"evening",value:"line",title:"Line bar in the evening",why:"You picked it after 18:00 on 5 of 9 days. It could come by itself, and go again at 06:00."},
+ inbox:{id:"view:inbox:Work",kind:"view",page:"inbox",value:"Work",title:"Inbox opens on Work",why:"You leave Inbox in this view almost every time, on 6 of 9 days."}};
 const ICONS=["data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjU2IiBoZWlnaHQ9IjU2IiByeD0iMTQiIGZpbGw9IiNlODYzMmIiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIxNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zMiAxN3EtOSAxNSAwIDMwTTE3IDMyaDMwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+","data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjU2IiBoZWlnaHQ9IjU2IiByeD0iMTQiIGZpbGw9IiM1YjU2ZDYiLz48cGF0aCBkPSJNMTggNDRWMjJsMTQgMTMgMTQtMTN2MjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=","data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjU2IiBoZWlnaHQ9IjU2IiByeD0iMTQiIGZpbGw9IiMyMzI4MmUiLz48cGF0aCBkPSJNMTggMjNsMTAgOS0xMCA5TTM0IDQyaDEzIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+","data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjU2IiBoZWlnaHQ9IjU2IiByeD0iMTQiIGZpbGw9IiMyYjYzYzkiLz48cGF0aCBkPSJNMTcgMjBoMzB2MjBIMzBsLTggOHYtOGgtNXoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4="];
 const D=(h,m=0,o=0)=>{const d=new Date();d.setDate(d.getDate()+o);d.setHours(h,m,0,0);return +d};
 const K=o=>{const d=new Date();d.setDate(d.getDate()+o);return key(d)};
@@ -55,6 +64,7 @@ const st={...base,theme:Q.get("theme")||"own",look:Q.get("look")||"editorial",la
  openBar:bars[bar].open?bar:bar==="original"?bar:"capsules",closedBar:bar,bar,width:s[0]+(rest?24:68),height:s[1]};
 if(lay==="capsules")Object.assign(st,sampleBar(bar,pg,s,labels,+Q.get("high")||37));
 if(Q.get("battery"))st.battery={...base.battery,level:+Q.get("battery")};if(Q.get("alerts"))st.alerts=base.alerts.slice(0,+Q.get("alerts"));
+st.suggest={on:!Q.get("off"),record:!Q.get("norecord"),next:SUGGEST[Q.get("suggest")],changes:(Q.get("made")||"").split(",").map(k=>SUGGEST[k]).filter(Boolean)};
 update(st);if(pg==="clipboard")historyRows({saved:true,rows:[
  {id:"p",text:"git push --force-with-lease",app:"iTerm2",at:T/1000-9e4,count:14,pin:"b",long:27},
  {id:"1",text:"The new build is on staging. Can you take a look before lunch?\nI changed how recipes are sorted, so please try a few with long names.",app:"Discord",at:T/1000-60,count:1,long:134},

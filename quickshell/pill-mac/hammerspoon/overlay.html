@@ -23,6 +23,11 @@ body{margin:0;overflow:hidden;background:none;user-select:none;cursor:default}
 .alert p{margin:0;font:12px/1.4 var(--sans);color:var(--dim)}
 .alert :is(small,strong,p,.task span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alert.keep p{white-space:normal;text-wrap:pretty}
+/* A suggestion: what was noticed, a picture of now and after, and two answers. It has no ×. */
+.alert.asks{grid-template-columns:auto minmax(0,1fr);gap:11px 13px;padding:13px 14px 12px}
+.asks .mock,.asks .side{grid-column:1/-1}
+.asks .side{justify-self:end;gap:6px}
+.side .no{padding:8px 15px;color:var(--ink);background:var(--tile);border-radius:calc(12px*var(--round));box-shadow:inset 0 0 0 1px var(--rule)}.side .no:hover{background:var(--wash)}
 .side{display:flex;align-items:center;gap:2px;align-self:center}
 button{border:0;cursor:pointer;font:500 12.5px var(--sans);color:inherit;background:none}
 .side .go{padding:8px 15px;color:var(--bg);background:var(--red);border-radius:calc(12px*var(--round))}
@@ -53,6 +58,7 @@ button:focus-visible{outline:1px solid var(--gold)}
 @keyframes in{from{opacity:0;transform:translateY(-10px)}}
 [data-theme=cyberpunk] :is(.change,.alert){clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);border-left:3px solid var(--red)}
 [data-theme=system84] :is(.change,.alert){box-shadow:0 0 0 1px #000,2px 2px 0 1px #000}
+[data-theme=system84] .mark{color:var(--bg)}[data-theme=system84] .no:hover{color:var(--bg)}
 [data-theme=phosphor] :is(.change,.alert){text-shadow:0 0 6px #41ff7f66;background:repeating-linear-gradient(0deg,#0000 0 2px,#0005 2px 3px),var(--bg)}
 [data-theme=phosphor] :is(.change,.alert,.change em,.alert small,.alert strong,.alert p,.task){font-size:16px;line-height:1.05}
 [data-theme=robot] :is(.change,.alert){background:linear-gradient(var(--glow),var(--bg));box-shadow:inset 0 1px #68727c,0 2px #171a1d}
@@ -69,7 +75,7 @@ const icons={
  brightness:"M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2M12 20v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
  desktop:"M2 4h20v14H2zM8 21h8M12 18v3",keyboard:"M2 5h20v14H2zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8",
  power:"M13 2 5 13h6l-1 9 9-12h-6z",mic:"M9 6a3 3 0 1 1 6 0v5a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v3M9 21h6"};
-const glyphs={meeting:"M4 6h16v15H4zM4 10h16M8 3v4m8-4v4",tasks:"M4 6l2 2 3-4M4 14l2 2 3-4M13 6h7M13 14h7",finance:"M3 7h18v12H3zM3 7l13-3v3M16 13h2",habits:"M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6M12 14c0-3-2-5-6-5 0 3 2 5 6 5",note:"M12 7v6M12 17h.1M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0"};
+const glyphs={meeting:"M4 6h16v15H4zM4 10h16M8 3v4m8-4v4",tasks:"M4 6l2 2 3-4M4 14l2 2 3-4M13 6h7M13 14h7",finance:"M3 7h18v12H3zM3 7l13-3v3M16 13h2",habits:"M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6M12 14c0-3-2-5-6-5 0 3 2 5 6 5",suggest:"M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.5 18.5h5",note:"M12 7v6M12 17h.1M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0"};
 const glyph=name=>'<svg viewBox="0 0 24 24"><path d="'+(glyphs[name]||icons.power)+'"/></svg>';
 let last=-1;
 function measure(){
@@ -132,7 +138,7 @@ function taskRows(n,a){
 function addAlert(a){
  // The next alert about the same thing takes the place of the last one.
  if(a.key)[...alerts.children].filter(x=>x.dataset.key===a.key).forEach(x=>{clearTimeout(x.timer);clearInterval(x.clock);x.remove()});
- const n=node("div","","alert "+(a.start?"meeting":a.tasks?"tasks":"")+(a.keep?" keep":"")),stay=(a.stay||8)*1000;
+ const n=node("div","","alert "+(a.start?"meeting":a.tasks?"tasks":"")+(a.keep?" keep":"")+(a.mock?" asks":"")),stay=(a.stay||8)*1000;
  if(a.key)n.dataset.key=a.key;
  if(a.tasks)n.append(taskRows(n,a));
  else{
@@ -146,11 +152,15 @@ function addAlert(a){
    body.append(node("strong",a.title),node("p",a.text));
    n.append(body);
  }
+ // The Pill's own page drew this one, and escaped every name in it.
+ if(a.mock)n.insertAdjacentHTML("beforeend",a.mock);
  n.onclick=()=>{retire(n);send("open",a.id)};
  const side=node("div","","side"),shut=node("button","×","shut");
+ if(a.no){const b=node("button",a.no,"no");b.onclick=e=>{e.stopPropagation();retire(n);send("no",a.id)};side.append(b)}
  if(a.button){const b=node("button",a.button,"go");b.onclick=e=>{e.stopPropagation();retire(n);send("act",a.id)};side.append(b)}
  shut.title="Close";shut.setAttribute("aria-label","Close");shut.onclick=e=>{e.stopPropagation();retire(n);if(a.keep)send("shut",a.id)};
- side.append(shut);n.append(side);
+ if(!a.no)side.append(shut);
+ n.append(side);
  alerts.prepend(n);
  // A card that stays is never the one to make room.
  const live=[...alerts.children].filter(x=>!x.classList.contains("going")),kept=live.filter(x=>x.classList.contains("keep"));
@@ -164,6 +174,7 @@ function addAlert(a){
  measure();
  if(a.keep)send("shown",a.id);
 }
+function dropAlert(key){[...alerts.children].filter(x=>x.dataset.key===key).forEach(retire)}
 function clearAll(){for(const n of [...strip.children,...alerts.children]){clearTimeout(n.timer);n.remove()}last=0}
 function setLook(v){
  const d=document.documentElement;d.dataset.theme=v.look;const c=Array.isArray(v.colors)?v.colors:[];

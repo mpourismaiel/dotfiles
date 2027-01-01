@@ -83,7 +83,8 @@ exact manual steps. Only the user ticks rows.
   Screenshot/whiteboard images: `python3 quickshell/tests/test_studio.py`.
   Web pill: `python3 quickshell/tests/test_web.py`. Favorites and pins:
   `node quickshell/tests/test_ids.js`. Usage record and habit card:
-  `python3 quickshell/tests/test_usage.py` and `node quickshell/tests/test_usage.js`. All are offline.
+  `python3 quickshell/tests/test_usage.py` and `node quickshell/tests/test_usage.js`. Suggestions of the
+  web pill: `python3 quickshell/tests/test_suggest.py`. All are offline.
 - Web pill in a private KWin (bubblewrap, empty home, no network, nothing live):
   `quickshell/tests/web/rig.sh test_shell.py`, see `quickshell/tests/web/README.md`.
   Mac pages: `sh quickshell/pill-mac/tests/static.sh`.
@@ -189,6 +190,8 @@ init.qml (root, one PanelWindow/screen)
       habiqbridge.py — habit tracker (wraps the external `habiq` CLI)
       usagebridge.py — opt-in usage record and the habit card (finder: pill-ui/usage_report.py,
                         shared with the Mac). Never add a title, text, link or amount to it
+      suggest.py     — inside webhost.py: suggested changes (finder: pill-ui/suggestions.py;
+                        the same rules in pill-mac/hammerspoon/suggest.lua, change both)
       aulabridge.py  — AULA F75 Max keyboard (wraps the external `aulactl`)
       studiobridge.py — image work for screenshots and the whiteboard
       worldclock.py  — time zones for the Clock panel

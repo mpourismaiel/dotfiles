@@ -36,6 +36,7 @@ Scope {
     required property var usage          // UsageState: pages and controls, when it is on
     required property bool sharing       // the screen is shared or recorded
     required property bool camera
+    required property bool waits         // private, quiet, a meeting, …: no card now
 
     // The bar's monitor: the first one, and the next first one when it is unplugged.
     readonly property var screen: Quickshell.screens.length ? Quickshell.screens[0] : null
@@ -44,6 +45,7 @@ Scope {
     property bool failed: false
     property string page: "idle"
     property real bottom: 0              // lower edge of the bar or page, for what goes below it
+    property bool asking: false          // the card of a suggestion is up (suggest.py)
     property bool hidden: false          // set by the monitor's window (fullscreen, capture, …)
 
     // native: a page or tile that Quickshell has. capture: take a screenshot.
@@ -98,18 +100,20 @@ Scope {
         }
         stderr: SplitParser { onRead: line => console.info("webhost:", line) }
         onStarted: {
-            root.say({ start: store.prefs, screen: root.screenLine() });
+            root.say({ start: store.prefs, screen: root.screenLine(), record: Quickshell.stateDir + "/usage" });
             // Only here: from now on the pages change these. Sent back later, an older
             // list could replace a newer one, and the next edit would save that.
             root.say({ set: { entries: root.demo ? [] : store.entries, journal: root.demo ? {} : store.journal } });
             if (root.hidden) root.say({ hide: true });
             if (root.still) root.say({ still: true });
+            root.say({ suggest: root.asks });
             late.restart();
         }
         onExited: code => {
             root.ready = false;
             root.page = "idle";
             root.usage.page("idle", "web");
+            root.unask();
             late.stop();
             if (code === 4) root.giveUp("It needs webkit2gtk-4.1, gtk-layer-shell and python-gobject.");
             else if (code === 3 || root.starts.length >= 3) root.giveUp("It stopped several times in a row.");
@@ -135,14 +139,30 @@ Scope {
         case "page": pageIs(said.page, said.bottom); break;
         case "prefs":
             store.prefs = { look: said.look, theme: said.theme, open: said.open, closed: said.closed,
-                            before: said.before, pinned: said.pinned };
+                            before: said.before, pinned: said.pinned, suggest: said.suggest };
             break;
-        case "action": usage.action(said.action, said.value); act(said.action, said.value, said.control); break;
+        case "action": usage.action(said.action, said.value, said.control); act(said.action, said.value, said.control); break;
         case "used": usage.action(said.action, said.value); break;
+        case "ask": ask(said.title, said.why); break;
+        case "asked": unask(); break;
         case "released": if (!handing.running) shell.restoreFocus(); break;
         case "gone": ready = false; page = "idle"; usage.page("idle", "web"); break;
         }
     }
+    // ---- suggestions: suggest.py decides, this shows its card ------------------
+    readonly property var asks: ({ on: usage.on, here: usage.here, blocked: waits })
+    onAsksChanged: say({ suggest: asks })
+    // The card has no picture. A click on it opens the page that has one.
+    function ask(title, why) {
+        asking = true;
+        const end = what => { asking = false; say({ answer: what }); };
+        notifs.postLocal({ appName: "Pill", appIcon: "preferences-desktop-theme", tag: "suggestion", keep: true, summary: title, body: why,
+            onClick: () => { end("closed"); call("openShelf", "For you"); show("appearance"); },
+            actions: [{ text: "Try it", invoke: () => end("try") }, { text: "No", invoke: () => end("no") }],
+            whenShown: () => say({ answer: "shown" }), whenClosed: () => end("closed") });
+    }
+    function unask() { asking = false; notifs.dropLocal("suggestion"); }
+
     function pageIs(name, edge) {
         bottom = edge;
         if (name === page) return;
