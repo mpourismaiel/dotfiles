@@ -26,4 +26,6 @@ Pictures and logs land in `OUT`. Use a new folder for each run. `SCALE=1.5` and 
 
 `test_shell.py` installs a copy with `copy-pill.sh`, as `deploy.sh` does, and replaces only what needs an account or hardware: the calendar cache, and NetworkManager, BlueZ, UPower and brightness (`fakes.py`). `probe.py` is `webhost.py` with a socket to look into the page. It is only for these tests and is never copied to a config.
 
+Point at a part of the bar, never at a fixed place. The gaps of Satellites move with the width of the clock's digits, so the middle of the screen is a gap for about four hours of the day, and Line is only 5 pixels high. `state()["rects"]` holds the parts that take the pointer now; `middle()` in `test_motion.py` picks one. A check that needs the bar open must also see that it opened. To fix the clock in the page, replace `Date.prototype.toTimeString` as `test_motion.py` does.
+
 The offline tests are in `../test_web.py` and `../test_ids.js`.

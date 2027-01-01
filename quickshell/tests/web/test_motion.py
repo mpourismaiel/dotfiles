@@ -17,11 +17,20 @@ def film(act, after=.6): js("roll();0"); act(); time.sleep(after); return js("(r
 low = lambda f, i: round(min(r[i] for r in f), 2)
 def calm(name):
     ok = wait(lambda: not js("document.querySelectorAll('.leaving').length+document.getAnimations().filter(a=>a.id==='bar'||a.id==='resize').length"), 2); check(name, ok, js("document.querySelectorAll('.leaving').length"))
-def hover(on): fi.move(W / 2 - 8, 10 if on else 500); fi.move(W / 2, 10 if on else 500, 2)  # two moves, as a hand makes them
+# The parts of the bar that take the pointer now. Satellites has real gaps between them, and the
+# clock's digits move those: at 17:47 the middle of the screen is one. Line is only 5 high. So aim at a
+# part, never at a fixed place.
+parts = lambda: sorted(r for r in state()["rects"] if r[1] == 0)
+middle = lambda: min(((r[0] + r[2] / 2, min(10, r[3] // 2)) for r in parts()), key=lambda at: abs(at[0] - W / 2))
+inside = lambda x, r: any(a[0] + 1 < x < a[0] + a[2] - 1 for a in r)
+def gap(): a, b = (parts() * 2)[:2]; return (a[0] + a[2] + b[0]) / 2  # the first one; without any, the middle of the bar, and then the checks fail
+def point(x, y): fi.move(x - 8, y); fi.move(x, y, 2)  # two moves, as a hand makes them
+def hover(on): point(*middle() if on else (fi.x, 500))
+opened = lambda f: any(r[3] == "home" for r in f)
 
 for bar in ("satellites", "capsules", "island", "beads", "line", "side"):
     js(f"send('layout','{bar}');0"); time.sleep(.5)
-    f = film(lambda: hover(True)); g = film(lambda: hover(False), 1); check(f"{bar}: opening and folding never leaves the top empty", page() == "idle" and low(f, 1) >= .3 and low(g, 1) >= .3, [low(f, 1), low(g, 1), len(f)])
+    f = film(lambda: hover(True)); g = film(lambda: hover(False), 1); check(f"{bar}: opening and folding never leaves the top empty", opened(f) and page() == "idle" and low(f, 1) >= .3 and low(g, 1) >= .3, [opened(f), low(f, 1), low(g, 1), len(f)])
 js("send('layout','satellites');0"); time.sleep(.5)
 
 # ---- pages ----
@@ -37,9 +46,21 @@ check("a key keeps its place and the keyboard when a count changes", button and 
 # ---- turning back halfway ----
 js("roll();0")
 for i, pause in enumerate((.16, .2, .24, .3, .14, .36, .18, .44, .15, .22, .33, .17)): hover(True); time.sleep(pause); hover(False); time.sleep(pause * .8)
-f = js("(rolling=false,film)"); jump = max(abs(b[1] - a[1]) for a, b in zip(f, f[1:]) if b[0] - a[0] < 40); check("twelve quick turns: the bar is always there", low(f, 1) >= .3, low(f, 1)); check("and changes step by step", jump < .55, round(jump, 2))
+f = js("(rolling=false,film)"); jump = max(abs(b[1] - a[1]) for a, b in zip(f, f[1:]) if b[0] - a[0] < 40); check("twelve quick turns: the bar is always there", opened(f) and low(f, 1) >= .3, [opened(f), low(f, 1)]); check("and changes step by step", jump < .55, round(jump, 2))
 check("it ends folded", wait(lambda: page() == "idle")); calm("with nothing left behind")
-hover(True); wait(lambda: page() == "home"); hover(False); time.sleep(.2); hover(True); time.sleep(.6); check("coming back in time keeps it open", page() == "home"); hover(False); wait(lambda: page() == "idle"); time.sleep(.6)
+# The same at a few times of day: the narrowest and the widest clock, and two that put a gap in the middle of the screen.
+js("window.real=Date.prototype.toTimeString;0"); pages = lambda: [m["page"] for m in p.got("page")]
+def leave_and_return(where):
+    """Open the bar, leave it, and come back to where() before it folds. Says what the pages did since, and whether it was about to fold."""
+    rest = parts(); hover(True); wait(lambda: page() == "home" and parts() != rest); x, n = where(), len(pages()); point(fi.x, 500); time.sleep(.2); left = "hover" in state()["timers"]
+    point(x, 10) if inside(x, parts()) else fi.move(x, 10); time.sleep(.6); return pages()[n:], left, x, parts()
+for at in ("11:11", "11:12", "17:47", "22:24"):
+    js(f"Date.prototype.toTimeString=()=>'{at}:00';update(data);0"); time.sleep(.3); rest, x = parts(), gap()
+    n, c = len(pages()), len(clicks()); fi.move(x, 10); time.sleep(.6); fi.button(1); fi.button(0); time.sleep(.2); check(f"{at}: the gap at rest is not the bar, and a click there lands in the app", pages()[n:] == [] and len(clicks()) == c + 1, [x, rest, pages()[n:]]); fi.move(x, 500); wait(lambda: page() == "idle")
+    did, left, x, r = leave_and_return(lambda: middle()[0]); check(f"{at}: coming back in time keeps it open", page() == "home" and left and did == [] and inside(x, r), [did, left, x, r])
+    hover(False); check("and leaving for good folds it", wait(lambda: page() == "idle")); time.sleep(.6)
+    did, left, x, r = leave_and_return(gap); check("coming back to an open gap does not", did == ["idle"] and left, [did, left, x, r]); fi.move(x, 500); time.sleep(.6)
+js("Date.prototype.toTimeString=real;update(data);0"); time.sleep(.3)
 
 # ---- many fast page changes, then a click beside the bar ----
 for bar in ("satellites", "capsules"):
@@ -73,6 +94,7 @@ if "film" in sys.argv:
 # ---- less motion ----
 p.send(still=True); p.show("home"); check("the setting reaches the page", wait(lambda: js("reduced.matches"))); f = film(lambda: p.send(show="tray"), .4) + film(lambda: p.send(show="clock"), .4) + film(lambda: p.send(show="idle"), .4)
 check("with less motion nothing fades and nothing is copied", all(r[1] in (0, 1) and r[2] in (0, 1) and not r[4] for r in f) and low(f, 1) == 1, [low(f, 1), max(r[4] for r in f)])
+n = len(pages())
 for i in range(8): hover(True); time.sleep(.2); hover(False); time.sleep(.15)
-check("and quick turns end folded", wait(lambda: page() == "idle")); p.send(still=False); check("it can be turned off again", wait(lambda: not js("reduced.matches")))
+check("and quick turns end folded", wait(lambda: page() == "idle") and "home" in pages()[n:], pages()[n:]); p.send(still=False); check("it can be turned off again", wait(lambda: not js("reduced.matches")))
 check("nothing unexpected on stderr", "Traceback" not in open(OUT + "host.err").read()); p.stop(); other.terminate(); finish()
